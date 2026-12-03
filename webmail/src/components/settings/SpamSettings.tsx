@@ -1,0 +1,262 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Shield, Save, Loader2, AlertCircle } from 'lucide-react';
+import {
+  getSpamPrefs,
+  saveSpamPrefs,
+  resolveMailboxId,
+  parseAddressList,
+  formatAddressList,
+  validateSpamPrefs,
+  type SpamPrefsPayload,
+} from '../../lib/spamPrefs';
+
+interface SpamSettingsProps {
+  userEmail: string;
+  onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
+}
+
+interface FormState {
+  enabled: boolean;
+  reject: string;
+  header: string;
+  greylist: string;
+  whitelist: string;
+  blacklist: string;
+}
+
+const EMPTY_FORM: FormState = {
+  enabled: true,
+  reject: '',
+  header: '',
+  greylist: '',
+  whitelist: '',
+  blacklist: '',
+};
+
+function thresholdToInput(value: number | null): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+function inputToThreshold(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : null;
+}
+
+export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify }) => {
+  const [mailboxId, setMailboxId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const id = await resolveMailboxId(userEmail);
+      setMailboxId(id);
+      const prefs = await getSpamPrefs(id);
+      setForm({
+        enabled: prefs.enabled,
+        reject: thresholdToInput(prefs.reject_threshold),
+        header: thresholdToInput(prefs.header_threshold),
+        greylist: thresholdToInput(prefs.greylist_threshold),
+        whitelist: formatAddressList(prefs.whitelist ?? []),
+        blacklist: formatAddressList(prefs.blacklist ?? []),
+      });
+      setLoadFailed(false);
+    } catch (err) {
+      setLoadFailed(true);
+      onNotify(err instanceof Error ? err.message : 'Could not load spam settings', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [userEmail, onNotify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mailboxId) {
+      onNotify('Spam settings are not available yet', 'error');
+      return;
+    }
+
+    const payload: SpamPrefsPayload = {
+      enabled: form.enabled,
+      reject_threshold: inputToThreshold(form.reject),
+      header_threshold: inputToThreshold(form.header),
+      greylist_threshold: inputToThreshold(form.greylist),
+      whitelist: parseAddressList(form.whitelist),
+      blacklist: parseAddressList(form.blacklist),
+    };
+
+    const invalid = validateSpamPrefs(payload);
+    if (invalid) {
+      onNotify(invalid, 'error');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveSpamPrefs(mailboxId, payload);
+      onNotify('Spam settings saved', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not save spam settings', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputClass =
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-sm text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue disabled:opacity-50';
+  const labelClass = 'block text-xs font-medium text-[#444746] dark:text-[#C4C7C5]';
+  const cardClass =
+    'rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]';
+
+  if (loading) {
+    return (
+      <div className="max-w-md w-full flex items-center gap-2 py-6 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        Loading spam settings…
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-md w-full space-y-5">
+      <div>
+        <div className="flex items-center gap-2">
+          <Shield className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">Spam Filtering</h3>
+        </div>
+        <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+          Tune how incoming mail to <span className="font-medium">{userEmail}</span> is scored, tagged
+          and blocked. Changes are enforced by the mail server.
+        </p>
+      </div>
+
+      {loadFailed && (
+        <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 p-3 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span className="flex items-center gap-2">
+            Could not load saved spam settings.
+            <button type="button" onClick={() => void load()} className="underline font-medium">
+              Retry
+            </button>
+          </span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className={cardClass}>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.enabled}
+              onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+              className="checkbox checkbox-sm checkbox-primary mt-0.5"
+            />
+            <div>
+              <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+                Enable spam filtering for this mailbox
+              </span>
+              <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+                When off, no reject, tagging or greylist actions apply to your mail.
+              </p>
+            </div>
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className={labelClass}>
+              Reject at score
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.1"
+                disabled={!form.enabled}
+                placeholder="Server default"
+                value={form.reject}
+                onChange={(e) => setForm({ ...form, reject: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              Tag at score
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.1"
+                disabled={!form.enabled}
+                placeholder="Server default"
+                value={form.header}
+                onChange={(e) => setForm({ ...form, header: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              Greylist at score
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                step="0.1"
+                disabled={!form.enabled}
+                placeholder="Server default"
+                value={form.greylist}
+                onChange={(e) => setForm({ ...form, greylist: e.target.value })}
+                className={inputClass}
+              />
+            </label>
+          </div>
+          <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+            Score thresholds use the spam score scale (0–1000). Leave a field empty to use the server
+            default.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className={labelClass}>
+              Whitelist — always deliver
+              <textarea
+                rows={4}
+                disabled={!form.enabled}
+                placeholder="friend@example.com"
+                value={form.whitelist}
+                onChange={(e) => setForm({ ...form, whitelist: e.target.value })}
+                className={`${inputClass} h-auto py-2 resize-y font-mono text-xs`}
+              />
+            </label>
+            <label className={labelClass}>
+              Blacklist — always block
+              <textarea
+                rows={4}
+                disabled={!form.enabled}
+                placeholder="spammer@example.com"
+                value={form.blacklist}
+                onChange={(e) => setForm({ ...form, blacklist: e.target.value })}
+                className={`${inputClass} h-auto py-2 resize-y font-mono text-xs`}
+              />
+            </label>
+          </div>
+          <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+            One address per line (or comma-separated). Up to 100 entries per list.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving || !mailboxId}
+          className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? 'Saving…' : 'Save Spam Settings'}
+        </button>
+      </form>
+    </div>
+  );
+};

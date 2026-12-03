@@ -42,7 +42,13 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOpts = {}):
   const payload = await res.json().catch(() => null);
   if (!res.ok || payload?.status === 'error') {
     if (res.status === 401) clearToken();
-    throw new Error(payload?.error || `HTTP ${res.status}`);
+    // PHP API returns a string error; the Rust API nests {error:{code,message}}.
+    const raw = payload?.error;
+    const message =
+      typeof raw === 'string'
+        ? raw
+        : raw?.message || payload?.message || `HTTP ${res.status}`;
+    throw new Error(message);
   }
   // Envelope-agnostic: the PHP API wrapped payloads in {data}, the Rust
   // backend returns them at the top level.

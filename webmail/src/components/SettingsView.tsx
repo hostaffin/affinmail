@@ -16,6 +16,7 @@ import {
   Smartphone,
   Mail,
   Activity,
+  Shield,
 } from 'lucide-react';
 import {
   buildVacationSieve,
@@ -37,6 +38,7 @@ import { ForwardingSettings } from './settings/ForwardingSettings';
 import { AppPasswordsSettings } from './settings/AppPasswordsSettings';
 import { ClientConfigSettings } from './settings/ClientConfigSettings';
 import { DomainActivitySettings } from './settings/DomainActivitySettings';
+import { SpamSettings } from './settings/SpamSettings';
 
 interface SettingsViewProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
@@ -50,6 +52,7 @@ type Section =
   | 'filters'
   | 'vacation'
   | 'forwarding'
+  | 'spam'
   | 'app_passwords'
   | 'client_setup'
   | 'dns'
@@ -236,6 +239,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
     { id: 'filters', label: 'Filters', icon: Filter },
     { id: 'vacation', label: 'Vacation responder', icon: Calendar },
     { id: 'forwarding', label: 'Email forwarding', icon: CornerUpRight },
+    { id: 'spam', label: 'Spam', icon: Shield },
     { id: 'app_passwords', label: 'App passwords', icon: Smartphone },
     { id: 'client_setup', label: 'Client setup', icon: Mail },
     { id: 'dns', label: 'DNS setup & verify', icon: Globe },
@@ -508,6 +512,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         )}
 
         {section === 'forwarding' && <ForwardingSettings onNotify={onNotify} />}
+
+        {section === 'spam' && <SpamSettings userEmail={userEmail} onNotify={onNotify} />}
 
         {section === 'app_passwords' && <AppPasswordsSettings onNotify={onNotify} />}
 
