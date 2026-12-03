@@ -6,13 +6,14 @@
 
 use axum::{
     body::Bytes,
+    extract::Path,
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
 use base64::Engine;
 use chrono::{TimeZone, Utc};
-use mail_parser::{Addr, Address, MessageParser};
+use mail_parser::{Addr, Address, MessageParser, MimeHeaders};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use tokio_postgres::Client;
@@ -366,6 +367,73 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
     })
 }
 
+/// GET /jmap/download/{accountId}/{blobId}/{name}
+/// `blobId` is `<folder>:<uid>:<index>` (see `attachments_to_json`). The raw
+/// message is refetched and the MIME part streamed back — the only honest way
+/// to serve a real attachment through the IMAP-backed store.
+pub async fn download(
+    headers: HeaderMap,
+    Path((account_id, blob_id, name)): Path<(String, String, String)>,
+) -> Response {
+    let (email, password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if account_id != email {
+        return unauthorized();
+    }
+
+    let mut parts = blob_id.rsplitn(3, ':');
+    let index: usize = match parts.next().and_then(|s| s.parse().ok()) {
+        Some(i) => i,
+        None => return (StatusCode::BAD_REQUEST, "bad blobId").into_response(),
+    };
+    let uid: u32 = match parts.next().and_then(|s| s.parse().ok()) {
+        Some(u) => u,
+        None => return (StatusCode::BAD_REQUEST, "bad blobId").into_response(),
+    };
+    let folder = match parts.next() {
+        Some(f) if !f.is_empty() => f.to_string(),
+        _ => return (StatusCode::BAD_REQUEST, "bad blobId").into_response(),
+    };
+
+    let raw = match mail_imap::fetch_message(email.clone(), password, folder, uid).await {
+        Ok(b) => b,
+        Err(_) => return (StatusCode::NOT_FOUND, "message not found").into_response(),
+    };
+    let parsed = match MessageParser::default().parse(&raw) {
+        Some(m) => m,
+        None => return (StatusCode::UNPROCESSABLE_ENTITY, "unparseable message").into_response(),
+    };
+    let part = match parsed.attachment(index) {
+        Some(p) => p,
+        None => return (StatusCode::NOT_FOUND, "attachment not found").into_response(),
+    };
+    let bytes = part.contents().to_vec();
+    let ctype = part
+        .content_type()
+        .map(|ct| {
+            let sub = ct.c_subtype.as_deref().unwrap_or("octet-stream");
+            format!("{}/{}", ct.c_type, sub)
+        })
+        .unwrap_or_else(|| "application/octet-stream".to_string());
+    let filename = name.replace(['"', '\r', '\n'], "_");
+
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, ctype),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{filename}\""),
+            ),
+            (header::CONTENT_LENGTH, bytes.len().to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 async fn thread_get(email: &str, _password: &str, args: &Value) -> Value {
     let ids = args
         .get("ids")
@@ -468,6 +536,209 @@ fn keywords_from_flags(flags: &[String]) -> Value {
     Value::Object(keywords)
 }
 
+/// One method's result inside an `Authentication-Results` header.
+#[derive(Debug, Clone, PartialEq)]
+struct AuthMethod {
+    result: String,
+    domain: Option<String>,
+    key_bits: Option<u32>,
+}
+
+/// Display rank for an auth result: a `pass` must win over any other
+/// observation when several hops stamped their own Authentication-Results.
+fn auth_result_rank(result: &str) -> u8 {
+    match result.to_ascii_lowercase().as_str() {
+        "pass" => 0,
+        "fail" | "hardfail" => 1,
+        "softfail" => 2,
+        "neutral" => 3,
+        "temperror" => 4,
+        "permerror" => 5,
+        "policy" => 6,
+        "none" => 7,
+        _ => 8,
+    }
+}
+
+/// Read `name=value` from a clause; the value ends at whitespace or `;()`
+/// and the `name` must sit on a token boundary.
+fn auth_prop(clause: &str, name: &str) -> Option<String> {
+    let lower = clause.to_ascii_lowercase();
+    let needle = format!("{name}=");
+    let mut from = 0usize;
+    while let Some(rel) = lower[from..].find(&needle) {
+        let start = from + rel;
+        let boundary = start == 0
+            || clause[..start]
+                .chars()
+                .last()
+                .map(|c| c.is_whitespace() || c == ';' || c == '(')
+                .unwrap_or(true);
+        if boundary {
+            let val: String = clause[start + needle.len()..]
+                .chars()
+                .take_while(|c| !c.is_whitespace() && *c != ';' && *c != '(' && *c != ')')
+                .collect();
+            if !val.is_empty() {
+                return Some(val);
+            }
+        }
+        from = start + needle.len();
+    }
+    None
+}
+
+/// Pull a key size out of a DKIM reason comment, e.g. `(2048-bit key)`.
+fn auth_key_bits(clause: &str) -> Option<u32> {
+    let idx = clause.to_ascii_lowercase().find("-bit")?;
+    let digits: String = clause[..idx]
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    digits.parse().ok()
+}
+
+/// Split an Authentication-Results value on `;` at the top level only — a
+/// `;` inside a `(...)` reason (e.g. `(2048-bit key; secure)`) is part of the
+/// same clause, not a separator.
+fn auth_clauses(raw: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut in_quote = false;
+    let mut start = 0usize;
+    for (i, c) in raw.char_indices() {
+        match c {
+            '"' => in_quote = !in_quote,
+            '(' if !in_quote => depth += 1,
+            ')' if !in_quote => depth = (depth - 1).max(0),
+            ';' if !in_quote && depth == 0 => {
+                out.push(&raw[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&raw[start..]);
+    out
+}
+
+/// Parse a single `method=result [reason] [prop=value ...]` clause. Returns
+/// `None` when the clause is not a recognisable auth method observation.
+fn parse_auth_clause(clause: &str) -> Option<(String, AuthMethod)> {
+    let clause = clause.trim();
+    let eq = clause.find('=')?;
+    let method = clause[..eq].trim().to_ascii_lowercase();
+    if method.is_empty()
+        || !method
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return None;
+    }
+    let rest = clause[eq + 1..].trim();
+    let result: String = rest
+        .split(|c: char| c.is_whitespace() || c == '(')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches(';')
+        .to_ascii_lowercase();
+    if result.is_empty() {
+        return None;
+    }
+
+    let domain = match method.as_str() {
+        "spf" => auth_prop(rest, "smtp.mailfrom").or_else(|| auth_prop(rest, "smtp.helo")),
+        "dkim" => auth_prop(rest, "header.d").or_else(|| {
+            auth_prop(rest, "header.i").map(|v| v.trim_start_matches('@').to_string())
+        }),
+        "dmarc" => auth_prop(rest, "header.from").or_else(|| auth_prop(rest, "header.d")),
+        _ => None,
+    };
+    let key_bits = if method == "dkim" {
+        auth_key_bits(rest)
+    } else {
+        None
+    };
+
+    Some((
+        method,
+        AuthMethod {
+            result,
+            domain,
+            key_bits,
+        },
+    ))
+}
+
+/// Turn every `Authentication-Results` value into the JMAP `authResults`
+/// object. Absent or malformed input yields `Value::Null` — never a fake pass.
+fn parse_authentication_results(raw_values: &[String]) -> Value {
+    let mut best: HashMap<String, AuthMethod> = HashMap::new();
+    for raw in raw_values {
+        for clause in auth_clauses(raw) {
+            if let Some((method, m)) = parse_auth_clause(clause) {
+                if !matches!(method.as_str(), "spf" | "dkim" | "dmarc") {
+                    continue;
+                }
+                let replace = match best.get(&method) {
+                    Some(existing) => auth_result_rank(&m.result) < auth_result_rank(&existing.result),
+                    None => true,
+                };
+                if replace {
+                    best.insert(method, m);
+                }
+            }
+        }
+    }
+    if best.is_empty() {
+        return Value::Null;
+    }
+    let mut obj = serde_json::Map::new();
+    for method in ["spf", "dkim", "dmarc"] {
+        if let Some(m) = best.get(method) {
+            let mut j = serde_json::Map::new();
+            j.insert("result".into(), json!(m.result));
+            if let Some(d) = &m.domain {
+                j.insert("domain".into(), json!(d));
+            }
+            if let Some(k) = m.key_bits {
+                j.insert("keyBits".into(), json!(k));
+            }
+            obj.insert(method.into(), Value::Object(j));
+        }
+    }
+    Value::Object(obj)
+}
+
+/// Real attachments with a `blobId` (`<folder>:<uid>:<index>`) the download
+/// route resolves back to the MIME part. Sizes and types come from the
+/// parsed message, never guessed.
+fn attachments_to_json(parsed: &mail_parser::Message<'_>, folder: &str, uid: u32) -> Value {
+    let mut list = Vec::new();
+    for (i, part) in parsed.attachments().enumerate() {
+        let name = part.attachment_name().unwrap_or("attachment").to_string();
+        let ctype = part
+            .content_type()
+            .map(|ct| {
+                let sub = ct.c_subtype.as_deref().unwrap_or("octet-stream");
+                format!("{}/{}", ct.c_type, sub)
+            })
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        list.push(json!({
+            "blobId": format!("{folder}:{uid}:{i}"),
+            "type": ctype,
+            "name": name,
+            "size": part.len(),
+        }));
+    }
+    Value::Array(list)
+}
+
 fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) -> Option<Value> {
     let parsed = match MessageParser::default().parse(raw) {
         Some(m) => m,
@@ -505,9 +776,18 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
 
     let preview = text_body.chars().take(200).collect::<String>().trim().to_string();
 
-    // hasAttachment: attachments field is Vec<MessagePartId>
+    // hasAttachment + real attachment metadata (name/size/type) for the reader.
     let has_attachment = !parsed.attachments.is_empty();
-    let attachments = json!([]);
+    let attachments = attachments_to_json(&parsed, folder, uid);
+
+    // SPF/DKIM/DMARC come from the message's own Authentication-Results
+    // header(s) stamped inbound by Rspamd. No header → null → honest "none".
+    let auth_raw: Vec<String> = parsed
+        .headers_raw()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("Authentication-Results"))
+        .map(|(_, value)| value.to_string())
+        .collect();
+    let auth_results = parse_authentication_results(&auth_raw);
 
     // mailboxIds — the folder the message belongs to
     let mut mailbox_ids = serde_json::Map::new();
@@ -526,6 +806,7 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
         "preview": preview,
         "hasAttachment": has_attachment,
         "attachments": attachments,
+        "authResults": auth_results,
         "bodyValues": Value::Object(body_values),
         "textBody": if !text_body.is_empty() {
             json!([{ "partId": "text", "type": "text/plain" }])
@@ -1786,5 +2067,109 @@ mod tests {
         });
         let resolved = resolve_result_refs(&args, &prior);
         assert_eq!(resolved["ids"], json!(["e1", "e2"]));
+    }
+
+    #[test]
+    fn parses_full_rspamd_authentication_results() {
+        // Shape Rspamd stamps: three methods, domains, and a key-size comment.
+        let raw = "mx.affinmail.com; \
+            spf=pass (mailfrom) smtp.mailfrom=example.com; \
+            dkim=pass (2048-bit key; secure) header.d=example.com header.i=@example.com header.b=abc; \
+            dmarc=pass (p=reject sp=reject dis=none) header.from=example.com";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "pass");
+        assert_eq!(out["spf"]["domain"], "example.com");
+        assert_eq!(out["dkim"]["result"], "pass");
+        assert_eq!(out["dkim"]["domain"], "example.com");
+        assert_eq!(out["dkim"]["keyBits"], 2048);
+        assert_eq!(out["dmarc"]["result"], "pass");
+        assert_eq!(out["dmarc"]["domain"], "example.com");
+    }
+
+    #[test]
+    fn parses_failures_without_inventing_dkim_key_size() {
+        let raw = "mx.example.net; spf=fail smtp.mailfrom=bad.example; \
+            dkim=fail header.d=bad.example; dmarc=fail header.from=bad.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "fail");
+        assert_eq!(out["dkim"]["result"], "fail");
+        assert_eq!(out["dkim"]["domain"], "bad.example");
+        assert!(out["dkim"].get("keyBits").is_none());
+        assert_eq!(out["dmarc"]["result"], "fail");
+    }
+
+    #[test]
+    fn absent_or_malformed_results_stay_null_never_pass() {
+        assert_eq!(parse_authentication_results(&[]), Value::Null);
+        assert_eq!(
+            parse_authentication_results(&["this is not an auth header".to_string()]),
+            Value::Null
+        );
+        // A method with no result token is not a pass.
+        let out = parse_authentication_results(&["mx; spf=".to_string()]);
+        assert_eq!(out, Value::Null);
+    }
+
+    #[test]
+    fn pass_wins_over_fail_across_hops() {
+        let raw = "hop1; dkim=fail header.d=a.example; hop2; dkim=pass header.d=a.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["dkim"]["result"], "pass");
+    }
+
+    #[test]
+    fn unrelated_methods_are_ignored() {
+        let raw = "mx; arc=pass; spf=pass smtp.mailfrom=a.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "pass");
+        assert!(out.get("arc").is_none());
+    }
+
+    // A crafted message with a real Authentication-Results header and one
+    // attachment must expose both through the JMAP mapping (server-side
+    // exposure), without needing a live mail server.
+    #[test]
+    fn rfc822_exposes_auth_results_and_real_attachments() {
+        let raw = b"From: Alice <alice@example.com>\r\n\
+To: bob@affinmail.local\r\n\
+Subject: Hi\r\n\
+Date: Fri, 1 Dec 2026 10:00:00 +0000\r\n\
+Authentication-Results: mx.affinmail.local; spf=pass smtp.mailfrom=example.com; dkim=pass (2048-bit key) header.d=example.com; dmarc=pass header.from=example.com\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=\"b\"\r\n\
+\r\n\
+--b\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+\r\n\
+Hello world\r\n\
+--b\r\n\
+Content-Type: application/pdf; name=\"doc.pdf\"\r\n\
+Content-Transfer-Encoding: base64\r\n\
+Content-Disposition: attachment; filename=\"doc.pdf\"\r\n\
+\r\n\
+JVBERi0xLjQK\r\n\
+--b--\r\n";
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 7, &[]).unwrap();
+        assert_eq!(out["authResults"]["spf"]["result"], "pass");
+        assert_eq!(out["authResults"]["spf"]["domain"], "example.com");
+        assert_eq!(out["authResults"]["dkim"]["keyBits"], 2048);
+        assert_eq!(out["authResults"]["dmarc"]["result"], "pass");
+        assert_eq!(out["attachments"][0]["name"], "doc.pdf");
+        assert_eq!(out["attachments"][0]["type"], "application/pdf");
+        assert_eq!(out["attachments"][0]["blobId"], "INBOX:7:0");
+        assert!(out["attachments"][0]["size"].as_u64().unwrap() > 0);
+    }
+
+    #[test]
+    fn rfc822_without_auth_results_is_null_never_pass() {
+        let raw = b"From: a@b.com\r\n\
+To: c@d.com\r\n\
+Subject: x\r\n\
+Date: Fri, 1 Dec 2026 10:00:00 +0000\r\n\
+\r\n\
+body\r\n";
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 1, &[]).unwrap();
+        assert_eq!(out["authResults"], Value::Null);
+        assert_eq!(out["attachments"].as_array().unwrap().len(), 0);
     }
 }

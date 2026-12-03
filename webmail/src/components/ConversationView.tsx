@@ -1,7 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Star,
-  ShieldCheck,
   Reply,
   ReplyAll,
   Forward,
@@ -13,15 +12,16 @@ import {
   ChevronDown,
   MoreVertical,
   Columns2,
-  CheckCircle2,
   Trash2,
   Link2,
   X,
 } from 'lucide-react';
-import { EmailThread } from '../types';
+import { Attachment, EmailThread } from '../types';
 import { ContactHovercard } from './ContactHovercard';
 import { SenderAvatar } from './SenderAvatar';
-import { downloadBlob } from '../lib/jmap';
+import { downloadBlob, fetchBlobUrl } from '../lib/jmap';
+import { authRows, AuthTone } from '../lib/authResults';
+import { sanitizeEmailHtml } from '../lib/emailHtml';
 
 interface ConversationViewProps {
   thread: EmailThread;
@@ -45,6 +45,112 @@ const MENU_ITEM =
   'w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors';
 const OUTLINED_BUTTON =
   'flex items-center gap-2 px-5 py-2 rounded-lg border border-[#C4C7C5] dark:border-[#5F6368] text-sm font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors';
+
+const AUTH_TONE: Record<AuthTone, string> = {
+  pass: 'text-[#0F7A4D] dark:text-[#6EE7B7]',
+  fail: 'text-[#B42318] dark:text-[#F97066]',
+  none: 'text-[#5E5E5E] dark:text-[#9AA0A6]',
+};
+
+/**
+ * Render untrusted email HTML inside a sandboxed iframe. The sandbox blocks
+ * scripts (no allow-scripts) so even sanitizer gaps cannot execute; the
+ * iframe body is sanitised first as defence in depth.
+ */
+const HtmlBody: React.FC<{ html: string }> = ({ html }) => {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(140);
+
+  const srcDoc = useMemo(() => {
+    const clean = sanitizeEmailHtml(html);
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+      html,body{margin:0;padding:0;background:#fff;}
+      body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1F1F1F;word-break:break-word;overflow-wrap:anywhere;}
+      img{max-width:100%;height:auto;}
+      table{max-width:100%;}
+      a{color:#0B57D0;}
+    </style></head><body>${clean}</body></html>`;
+  }, [html]);
+
+  const handleLoad = () => {
+    const doc = frameRef.current?.contentDocument;
+    if (doc?.documentElement) {
+      setHeight(Math.max(140, doc.documentElement.scrollHeight));
+    }
+  };
+
+  return (
+    <iframe
+      ref={frameRef}
+      title="Message body"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={srcDoc}
+      onLoad={handleLoad}
+      style={{ width: '100%', height }}
+      className="block w-full border-0"
+    />
+  );
+};
+
+function formatSize(bytes: number): string {
+  if (!bytes || bytes < 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** One attachment as a flat, square card: real size, type, working download. */
+const AttachmentCard: React.FC<{ att: Attachment }> = ({ att }) => {
+  const [previewUrl, setPreviewUrl] = useState<string>();
+  const isImage = Boolean(att.type?.startsWith('image/') && att.blobId);
+
+  useEffect(() => {
+    if (!isImage || !att.blobId) return;
+    let cancelled = false;
+    let created: string | undefined;
+    fetchBlobUrl(att.blobId, att.name)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        created = url;
+        setPreviewUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [isImage, att.blobId, att.name]);
+
+  return (
+    <div className="group w-full max-w-[14rem] sm:w-56 border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
+      <div className="h-24 bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center overflow-hidden">
+        {previewUrl ? (
+          <img src={previewUrl} alt={att.name} className="h-full w-full object-contain" />
+        ) : (
+          <FileText className="w-10 h-10 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
+        )}
+      </div>
+      <div className="p-3 border-t border-[#E0E2E7] dark:border-[#333538]">
+        <p className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate" title={att.name}>
+          {att.name}
+        </p>
+        <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F] font-mono tabular-nums mt-0.5">
+          {formatSize(att.size)} · {(att.type || 'application/octet-stream').split('/')[1]?.toUpperCase()}
+        </p>
+        <button
+          onClick={() => downloadBlob(att.blobId ?? att.id, att.name)}
+          className="mt-2 w-full flex items-center justify-center gap-1.5 border border-[#C4C7C5] dark:border-[#5F6368] px-3 py-1.5 text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
+        >
+          <Download className="w-3.5 h-3.5 stroke-[1.5]" />
+          <span>Download</span>
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const ConversationView: React.FC<ConversationViewProps> = ({
   thread,
@@ -89,6 +195,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     (n, m) => n + (m.attachments ?? []).length,
     0
   );
+
+  // Auth is per-message; the header names the latest sender, so show that
+  // message's real Authentication-Results (never a static badge).
+  const messages = thread.messages ?? [];
+  const latestAuth = messages[messages.length - 1]?.authResults;
+  const auth = authRows(latestAuth);
 
   return (
     <div
@@ -236,26 +348,38 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                         {thread.senderEmail.split('@')[1] ?? ''}
                       </span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">Security</span>
-                      <div className="flex items-center gap-2 text-[#137333] dark:text-[#81C995]">
-                        <ShieldCheck className="w-4 h-4 stroke-[1.5]" />
-                        <span>Standard encryption (TLS 1.3)</span>
-                      </div>
                     </div>
 
-                    <div className="pt-3 mt-2 border-t border-[#E0E2E7] dark:border-[#333538] flex flex-wrap gap-3 text-xs font-mono">
-                      <span className="flex items-center gap-1 text-[#137333] dark:text-[#81C995]">
-                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.5]" /> SPF pass
-                      </span>
-                      <span className="flex items-center gap-1 text-[#137333] dark:text-[#81C995]">
-                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.5]" /> DKIM 2048-bit pass
-                      </span>
-                      <span className="flex items-center gap-1 text-[#137333] dark:text-[#81C995]">
-                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.5]" /> DMARC pass
-                      </span>
-                    </div>
+                    <p className="mt-3 text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+                      SPF, DKIM and DMARC are shown below the sender, read from this
+                      message&apos;s own Authentication-Results header.
+                    </p>
                   </div>
                 )}
+              </div>
+
+              {/* Real auth strip: SPF / DKIM / DMARC from the message header */}
+              <div className="mt-2 inline-flex flex-wrap items-stretch border border-[#DADCE0] dark:border-[#3C4043] bg-white dark:bg-[#1E1F20] divide-x divide-[#DADCE0] dark:divide-[#3C4043]">
+                {auth.map((row) => (
+                  <div
+                    key={row.key}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono uppercase tracking-wide ${AUTH_TONE[row.tone]}`}
+                    title={
+                      row.detail
+                        ? `${row.label}: ${row.value} (${row.detail})`
+                        : `${row.label}: ${row.value}`
+                    }
+                  >
+                    <span className="font-semibold">{row.label}</span>
+                    <span className="text-[#9AA0A6] dark:text-[#5F6368]">·</span>
+                    <span>{row.value}</span>
+                    {row.detail && (
+                      <span className="normal-case tracking-normal text-[#5E5E5E] dark:text-[#9AA0A6]">
+                        {row.detail}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -346,12 +470,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 text-sm text-[#1F1F1F] dark:text-[#E3E3E3] leading-relaxed space-y-4 font-normal select-text break-words [&_img]:max-w-full [&_table]:max-w-full">
-          {(thread.messages ?? []).length > 0 ? (
-            (thread.messages ?? []).map((msg) => (
+        <div className="p-4 sm:p-6 text-sm text-[#1F1F1F] dark:text-[#E3E3E3] leading-relaxed space-y-4 font-normal select-text break-words">
+          {messages.length > 0 ? (
+            messages.map((msg) => (
               <div key={msg.id} className="space-y-3 min-w-0">
                 {msg.bodyHtml ? (
-                  <div dangerouslySetInnerHTML={{ __html: msg.bodyHtml }} />
+                  <HtmlBody html={msg.bodyHtml} />
                 ) : (
                   <p className="whitespace-pre-wrap break-words">{msg.bodyText || msg.snippet}</p>
                 )}
@@ -378,32 +502,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-2 sm:gap-4">
-              {(thread.messages ?? []).flatMap((m, mi) =>
+              {messages.flatMap((m, mi) =>
                 (m.attachments ?? []).map((att, ai) => (
-                  <div
-                    key={`${mi}-${ai}-${att.id}`}
-                    className="group relative w-full max-w-[14rem] sm:w-56 rounded-xl border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20] overflow-hidden transition-colors hover:border-[#C4C7C5] dark:hover:border-[#4A4D51]"
-                  >
-                    <div className="h-28 bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center relative overflow-hidden">
-                      <FileText className="w-12 h-12 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-3 transition-opacity">
-                        <button
-                          onClick={() => downloadBlob(att.blobId ?? att.id, att.name)}
-                          className="p-2 bg-white/90 hover:bg-white text-[#1F1F1F] rounded-full shadow"
-                          title="Download"
-                        >
-                          <Download className="w-4 h-4 stroke-[1.5]" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-3">
-                      <p className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">{att.name}</p>
-                      <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F] font-mono tabular-nums mt-0.5">
-                        {Math.max(1, Math.round(att.size / 1024))} KB
-                      </p>
-                    </div>
-                  </div>
+                  <AttachmentCard key={`${mi}-${ai}-${att.id}`} att={att} />
                 ))
               )}
             </div>
