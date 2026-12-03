@@ -8,7 +8,6 @@ import { ConversationView } from './components/ConversationView';
 import { DockedComposeModal, ComposePayload } from './components/DockedComposeModal';
 import { ToastAlert, ToastMessage } from './components/ToastAlert';
 import { AdminPanel } from './components/AdminPanel';
-import { ClientPanel } from './components/ClientPanel';
 import { SplashScreen } from './components/SplashScreen';
 import { Login } from './components/Login';
 import { CalendarView } from './components/CalendarView';
@@ -42,7 +41,7 @@ import {
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
 
-type AppView = 'mail' | 'calendar' | 'contacts' | 'settings' | 'import' | 'panel';
+type AppView = 'mail' | 'calendar' | 'contacts' | 'settings' | 'import';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -126,14 +125,12 @@ function toMessage(email: JmapEmail): EmailMessage {
 }
 
 export const App: React.FC = () => {
-  // Admin Mode detection (Port 2087, /admin, or ?mode=admin)
-  const [isAdminMode, setIsAdminMode] = useState<boolean>(() => {
+  // Surface separation: the admin panel exists ONLY on the :2087 port.
+  // The webmail (:443) never switches into admin or domain-panel views —
+  // the three tiers are separate surfaces, reached by their own ports.
+  const [isAdminMode] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return (
-        window.location.port === '2087' ||
-        window.location.pathname.startsWith('/admin') ||
-        window.location.search.includes('mode=admin')
-      );
+      return window.location.port === '2087';
     }
     return false;
   });
@@ -832,7 +829,9 @@ export const App: React.FC = () => {
         <AdminPanel
           theme={theme}
           onToggleTheme={toggleTheme}
-          onSwitchToWebmail={() => setIsAdminMode(false)}
+          onSwitchToWebmail={() => {
+            window.location.href = `${window.location.protocol}//${window.location.hostname}/`;
+          }}
           onNotify={addToast}
         />
         <ToastAlert toasts={toasts} onDismiss={removeToast} />
@@ -864,15 +863,6 @@ export const App: React.FC = () => {
     }
   })();
 
-  // Domain-owner self-service panel (full-screen, same mount pattern as AdminPanel).
-  if (view === 'panel') {
-    return (
-      <div className="h-dvh w-full overflow-hidden bg-base-100">
-        <ClientPanel onNotify={addToast} onBack={() => setView('mail')} userEmail={currentUser.email} />
-        <ToastAlert toasts={toasts} onDismiss={removeToast} />
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col h-dvh w-full overflow-hidden bg-gmail-canvas dark:bg-gmail-dark-canvas select-none">
@@ -896,12 +886,10 @@ export const App: React.FC = () => {
         searchInputRef={searchInputRef}
         user={currentUser}
         quota={quota}
-        onSwitchToAdmin={() => setIsAdminMode(true)}
         onLogout={handleLogout}
         onOpenSettings={() => setView('settings')}
         onOpenCalendar={() => setView('calendar')}
         onOpenContacts={() => setView('contacts')}
-        onOpenPanel={() => setView('panel')}
         onToggleSidebar={() => {
           if (window.innerWidth < 768) {
             setIsMobileNavOpen((prev) => !prev);
