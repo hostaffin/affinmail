@@ -418,30 +418,47 @@ pub async fn mailbox_sso(
 
 #[derive(Deserialize)]
 pub struct SetOwnerPayload {
-    pub email: String,
-    pub password: String,
+    pub email: Option<String>,
+    pub password: Option<String>,
 }
 
-/// POST /api/v1/admin/domains/{id}/owner — admin sets the :2083 login
-/// for a domain (provisioning step). {id} is the mail_domains id.
+/// POST /api/v1/domains/{id}/owner (and the legacy /admin/domains/{id}/owner)
+/// — admin sets or resets the :2083 owner login. {id} is the mail_domains id
+/// ("dom_<n>") or the domain name. Email defaults to owner@<domain>; when no
+/// password is given a one-time CSPRNG password is generated. The credential
+/// is returned once and stored only as a bcrypt hash.
 pub async fn admin_set_owner(
     State(_state): State<AppState>,
-    Path(id): Path<i32>,
+    Path(id): Path<String>,
     Json(payload): Json<SetOwnerPayload>,
 ) -> Result<impl IntoResponse, ApiErr> {
-    if payload.password.len() < 10 {
-        return Err(err(400, "owner password must be at least 10 characters"));
+    if let Some(p) = payload.password.as_deref() {
+        if !p.trim().is_empty() && p.len() < 10 {
+            return Err(err(400, "owner password must be at least 10 characters"));
+        }
     }
     let client = crate::provision_db::connect_db().await.map_err(db_err)?;
-    if crate::provision_db::get_domain_by_id(&client, id)
-        .await
-        .map_err(db_err)?
-        .is_none()
-    {
+    let db_id = id.strip_prefix("dom_").and_then(|s| s.parse::<i32>().ok());
+    let dom = if let Some(did) = db_id {
+        crate::provision_db::get_domain_by_id(&client, did).await.map_err(db_err)?
+    } else {
+        crate::provision_db::get_domain_by_name(&client, &id).await.map_err(db_err)?
+    };
+    let Some(dom) = dom else {
         return Err(err(404, "Domain not found"));
-    }
-    crate::domain_panel::set_owner(&client, id, payload.email.trim(), &payload.password)
-        .await
-        .map_err(db_err)?;
-    Ok(Json(json!({ "status": "success" })))
+    };
+    let (email, password) = crate::domain_panel::reset_owner(
+        &client,
+        dom.id,
+        &dom.domain,
+        payload.email.as_deref(),
+        payload.password.as_deref(),
+    )
+    .await
+    .map_err(db_err)?;
+    Ok(Json(json!({
+        "status": "success",
+        "owner_login": { "email": email, "temporary_password": password },
+        "note": "Shown once — copy now. The password is stored only as a bcrypt hash and is never returned again.",
+    })))
 }

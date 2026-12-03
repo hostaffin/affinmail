@@ -184,12 +184,40 @@ export const listDomains = async (): Promise<{ domains: Domain[]; count: number 
   return { domains, count: r?.count ?? domains.length };
 };
 
-export const createDomain = (body: {
+export interface OwnerLogin {
+  email: string;
+  temporary_password: string;
+}
+
+export interface CreateDomainResult {
+  domain: Domain;
+  /** Present only the first time a domain (owner) is created. */
+  ownerLogin: OwnerLogin | null;
+  /** True when an owner already existed and was left unchanged. */
+  ownerExists: boolean;
+}
+
+export const createDomain = async (body: {
   domain: string;
   maxMailboxes?: number;
   diskQuotaMb?: number;
   maxAttachmentMb?: number;
-}) => apiFetch<Domain>('/domains', { method: 'POST', body });
+}): Promise<CreateDomainResult> => {
+  const r = await apiFetch<{
+    domain?: Record<string, unknown>;
+    owner_login?: { email?: string; temporary_password?: string } | null;
+    owner_exists?: boolean;
+  }>('/domains', { method: 'POST', body });
+  const ol = r.owner_login;
+  return {
+    domain: normalizeDomain(r.domain ?? {}),
+    ownerLogin:
+      ol && ol.email && ol.temporary_password
+        ? { email: ol.email, temporary_password: ol.temporary_password }
+        : null,
+    ownerExists: r.owner_exists ?? false,
+  };
+};
 
 export const deleteDomain = (domain: string) =>
   apiFetch<{ deleted: string }>(`/domains/${encodeURIComponent(domain)}`, { method: 'DELETE' });

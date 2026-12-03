@@ -65,6 +65,111 @@ pub async fn owner_email(client: &Client, domain_id: i32) -> Option<String> {
     Some(row.get(0))
 }
 
+/// A one-time temporary owner password: 20 chars from a CSPRNG, with at
+/// least one lowercase, uppercase, digit and symbol. Shown once to the admin;
+/// only the bcrypt hash is ever persisted and the plaintext is never logged.
+pub fn generate_temp_password() -> String {
+    use ring::rand::{SecureRandom, SystemRandom};
+    const CLASSES: [&[u8]; 4] = [
+        b"abcdefghijkmnpqrstuvwxyz",
+        b"ABCDEFGHJKLMNPQRSTUVWXYZ",
+        b"23456789",
+        b"!@#$%^&*-_=+",
+    ];
+    let all: Vec<u8> = CLASSES.iter().flat_map(|c| c.iter().copied()).collect();
+    let rng = SystemRandom::new();
+    let mut out: Vec<u8> = Vec::with_capacity(20);
+    let mut b = [0u8; 1];
+    for class in CLASSES {
+        rng.fill(&mut b).expect("csprng unavailable");
+        out.push(class[b[0] as usize % class.len()]);
+    }
+    while out.len() < 20 {
+        rng.fill(&mut b).expect("csprng unavailable");
+        out.push(all[b[0] as usize % all.len()]);
+    }
+    for i in (1..out.len()).rev() {
+        rng.fill(&mut b).expect("csprng unavailable");
+        let j = b[0] as usize % (i + 1);
+        out.swap(i, j);
+    }
+    String::from_utf8(out).expect("ascii password")
+}
+
+/// Result of provisioning a domain owner.
+pub struct OwnerProvision {
+    pub email: String,
+    /// Present only when a fresh credential was just created; shown once.
+    pub temporary_password: Option<String>,
+    /// True when an owner already existed and was left untouched.
+    pub owner_exists: bool,
+}
+
+fn resolve_owner_email(email: Option<&str>, domain: &str) -> String {
+    email
+        .map(|e| e.trim())
+        .filter(|e| !e.is_empty())
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| format!("owner@{domain}"))
+}
+
+/// Create the :2083 owner for a domain unless one already exists. Never
+/// overwrites: an existing owner row is left in place and no credential is
+/// returned. `email` defaults to owner@<domain>; `password` is generated when
+/// absent.
+pub async fn ensure_owner(
+    client: &Client,
+    domain_id: i32,
+    domain: &str,
+    email: Option<&str>,
+    password: Option<&str>,
+) -> Result<OwnerProvision, String> {
+    ensure_tables(client).await?;
+    if let Some(existing) = owner_email(client, domain_id).await {
+        return Ok(OwnerProvision {
+            email: existing,
+            temporary_password: None,
+            owner_exists: true,
+        });
+    }
+    let email = resolve_owner_email(email, domain);
+    let temp = match password {
+        Some(p) if !p.trim().is_empty() => p.to_string(),
+        _ => generate_temp_password(),
+    };
+    if temp.len() < 10 {
+        return Err("owner password must be at least 10 characters".to_string());
+    }
+    set_owner(client, domain_id, &email, &temp).await?;
+    Ok(OwnerProvision {
+        email,
+        temporary_password: Some(temp),
+        owner_exists: false,
+    })
+}
+
+/// Admin set/reset of a domain owner. Always writes; returns the one-time
+/// credential to show back to the admin exactly once.
+pub async fn reset_owner(
+    client: &Client,
+    domain_id: i32,
+    domain: &str,
+    email: Option<&str>,
+    password: Option<&str>,
+) -> Result<(String, String), String> {
+    ensure_tables(client).await?;
+    let email = resolve_owner_email(email, domain);
+    let temp = match password {
+        Some(p) if !p.trim().is_empty() => p.to_string(),
+        _ => generate_temp_password(),
+    };
+    if temp.len() < 10 {
+        return Err("owner password must be at least 10 characters".to_string());
+    }
+    set_owner(client, domain_id, &email, &temp).await?;
+    Ok((email, temp))
+}
+
 /// Verify owner credentials; returns (domain_id, domain name).
 pub async fn verify_owner(
     client: &Client,
@@ -168,4 +273,21 @@ pub async fn delete_api_key(client: &Client, domain_id: i32, key_id: i32) -> Res
         .await
         .map_err(|e| e.to_string())?;
     Ok(n > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn temp_password_shape_and_uniqueness() {
+        let a = generate_temp_password();
+        let b = generate_temp_password();
+        assert!(a.len() >= 16, "length {}", a.len());
+        assert!(a.chars().any(|c| c.is_ascii_lowercase()), "lowercase");
+        assert!(a.chars().any(|c| c.is_ascii_uppercase()), "uppercase");
+        assert!(a.chars().any(|c| c.is_ascii_digit()), "digit");
+        assert!(a.chars().any(|c| !c.is_ascii_alphanumeric()), "symbol");
+        assert_ne!(a, b, "generator must not repeat");
+    }
 }
