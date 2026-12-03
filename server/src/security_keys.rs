@@ -45,12 +45,29 @@ pub fn dkim_key_file_path(domain: &str, selector_suffix: &str) -> String {
 /// Caller must ensure the directory /var/lib/rspamd/dkim/ exists and is writable.
 /// If the write fails, the caller should log the error and continue — domain
 /// creation must not fail because of permissions (PM handles deploy-time setup).
+///
+/// The write is atomic: the PEM lands in a sibling temp file and is renamed
+/// over the target, so a live signer either reads the old key or the new one,
+/// never a half-written file. Never delete the old key before this returns Ok.
 pub fn write_dkim_key_file(domain: &str, selector_suffix: &str, pem: &str) -> io::Result<()> {
     validate_key_name_part(domain)?;
     validate_key_name_part(selector_suffix)?;
     let path = dkim_key_file_path(domain, selector_suffix);
-    std::fs::write(&path, pem)?;
+    let tmp = format!("{}.tmp.{}", path, std::process::id());
+    std::fs::write(&tmp, pem)?;
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
     Ok(())
+}
+
+/// Read the PEM private key for `domain`/`selector_suffix` from the Rspamd DKIM
+/// dir. Validates the name parts so a crafted domain cannot escape the dir.
+pub fn read_dkim_key_file(domain: &str, selector_suffix: &str) -> io::Result<String> {
+    validate_key_name_part(domain)?;
+    validate_key_name_part(selector_suffix)?;
+    std::fs::read_to_string(dkim_key_file_path(domain, selector_suffix))
 }
 
 /// Delete the Rspamd DKIM key file for a given domain and selector suffix (best‑effort).
@@ -81,6 +98,42 @@ pub fn delete_all_dkim_keys_for_domain(domain: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Derive the DKIM DNS public key (base64 of the raw RSA modulus+exponent) from
+/// a PEM private key, via the system `openssl` CLI. Empty string on failure.
+/// This is the same derivation the generator uses, so the published TXT record
+/// always matches the key Rspamd signs with.
+pub fn public_key_from_pem(pem: &str) -> String {
+    if pem.is_empty() {
+        return String::new();
+    }
+    std::process::Command::new("openssl")
+        .args(["rsa", "-pubout", "-outform", "DER"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .and_then(|mut c| {
+            use std::io::Write;
+            c.stdin.as_mut().unwrap().write_all(pem.as_bytes())?;
+            let out = c.wait_with_output()?;
+            Ok(out)
+        })
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| {
+            let der = o.stdout;
+            // Strip the 24-byte RSA SubjectPublicKeyInfo header to get the
+            // raw modulus+exponent blob that DKIM TXT records expect.
+            let key = if der.len() > 24 && &der[..9] == [0x30, 0x82, 0x01, 0x22, 0x30, 0x0d, 0x06, 0x09, 0x2a] {
+                der[24..].to_vec()
+            } else {
+                der
+            };
+            use base64::Engine;
+            base64::engine::general_purpose::STANDARD.encode(key)
+        })
+        .unwrap_or_default()
+}
+
 /// Generate a 2048-bit RSA keypair for `domain` with `label` as selector.
 /// DNS records include the DKIM TXT plus the standard MX/SPF/DMARC/CNAME set
 /// so the caller can render the full "copy all" table.
@@ -96,37 +149,7 @@ pub fn generate_dkim_keypair(domain: &str, label: &str) -> DkimKeypair {
         .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
         .unwrap_or_default();
 
-    // Public key DER → base64 (what goes into the TXT record).
-    let public_key = if pem.is_empty() {
-        String::new()
-    } else {
-        std::process::Command::new("openssl")
-            .args(["rsa", "-pubout", "-outform", "DER"])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .and_then(|mut c| {
-                use std::io::Write;
-                c.stdin.as_mut().unwrap().write_all(pem.as_bytes())?;
-                let out = c.wait_with_output()?;
-                Ok(out)
-            })
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| {
-                let der = o.stdout;
-                // Strip the 24-byte RSA SubjectPublicKeyInfo header to get the
-                // raw modulus+exponent blob that DKIM TXT records expect.
-                let key = if der.len() > 24 && &der[..9] == [0x30, 0x82, 0x01, 0x22, 0x30, 0x0d, 0x06, 0x09, 0x2a] {
-                    der[24..].to_vec()
-                } else {
-                    der
-                };
-                use base64::Engine;
-                base64::engine::general_purpose::STANDARD.encode(key)
-            })
-            .unwrap_or_default()
-    };
+    let public_key = public_key_from_pem(&pem);
 
     let dns_records = vec![
         json!({ "type": "MX", "host": "@", "value": format!("mail.{}", domain), "priority": 10 }),

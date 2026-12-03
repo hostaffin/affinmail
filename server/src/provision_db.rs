@@ -299,6 +299,33 @@ pub async fn delete_domain_by_id(client: &Client, id: i32) -> DbResult<()> {
     Ok(())
 }
 
+/// Mirror a domain's DKIM state into the parallel `domains` table so the admin
+/// panel and the :2083 domain panel agree. The Rspamd key files under
+/// /var/lib/rspamd/dkim/ stay the live signing source; this row is only the
+/// persisted record (F-023/F-035), keyed by domain_name because `domains` is a
+/// different table from `mail_domains`. Upsert, never a second insert path.
+pub async fn upsert_domain_dkim(
+    client: &Client,
+    domain: &str,
+    selector: &str,
+    public_key: &str,
+    private_key: &str,
+) -> DbResult<()> {
+    client
+        .execute(
+            "INSERT INTO domains (domain_name, dkim_selector, dkim_public_key, dkim_private_key)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (domain_name) DO UPDATE
+               SET dkim_selector = EXCLUDED.dkim_selector,
+                   dkim_public_key = EXCLUDED.dkim_public_key,
+                   dkim_private_key = EXCLUDED.dkim_private_key,
+                   updated_at = NOW()",
+            &[&domain, &selector, &public_key, &private_key],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Mailboxes
 pub async fn create_mailbox(
     client: &Client,

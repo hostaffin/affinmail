@@ -9,7 +9,7 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::state::AppState;
 use crate::types::ErrorResponse;
@@ -482,4 +482,161 @@ pub async fn admin_set_owner(
         "owner_login": { "email": email, "temporary_password": password },
         "note": "Shown once — copy now. The password is stored only as a bcrypt hash and is never returned again.",
     })))
+}
+
+/* ------------------------------------------------------------------ */
+/* Per-domain DKIM (P4, plan item 4)                                   */
+/* ------------------------------------------------------------------ */
+
+/// The live Rspamd signing selector. Rspamd's dkim_signing.conf signs with
+/// selector "affin"; the key file is /var/lib/rspamd/dkim/<domain>.affin.key.
+/// This is the selector the customer must publish and the one mail validates
+/// against, so it is NOT configurable per request.
+const DKIM_LIVE_SELECTOR: &str = "affin";
+
+/// Real DNS TXT lookup over Google DoH. `Err` means the resolver could not be
+/// reached (state unknown); `Ok(empty)` means the name has no TXT (missing).
+async fn dns_txt(host: &str) -> Result<Vec<String>, ()> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .map_err(|_| ())?;
+    let resp = client
+        .get("https://dns.google/resolve")
+        .query(&[("name", host), ("type", "TXT")])
+        .send()
+        .await
+        .map_err(|_| ())?;
+    let v: Value = resp.json().await.map_err(|_| ())?;
+    Ok(v.get("Answer")
+        .and_then(|a| a.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|a| a.get("data").and_then(|d| d.as_str()).map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+fn txt_bare(v: &str) -> String {
+    v.replace('"', "").replace(' ', "").replace('\n', "")
+}
+
+/// Build the DKIM state for one domain. Reads only its OWN `affin` key file —
+/// never any other domain's. The public key is derived from that live file so
+/// the advertised record always matches what Rspamd signs with. The private
+/// key is never placed in the returned JSON.
+async fn dkim_state_value(domain: &str) -> Value {
+    let selector = DKIM_LIVE_SELECTOR;
+    let pem = crate::security_keys::read_dkim_key_file(domain, selector).unwrap_or_default();
+    let public_key = if pem.trim().is_empty() {
+        String::new()
+    } else {
+        crate::security_keys::public_key_from_pem(&pem)
+    };
+
+    if public_key.is_empty() {
+        return json!({
+            "domain": domain,
+            "selector": selector,
+            "enabled": false,
+            "dns_host": Value::Null,
+            "dns_record": Value::Null,
+            "public_key": Value::Null,
+            "verification": "unsigned",
+            "verification_detail": "No signing key is installed for this domain yet.",
+        });
+    }
+
+    let host = format!("{}._domainkey.{}", selector, domain);
+    let record = crate::security_keys::dkim_dns_record(&public_key);
+    let (verification, detail) = match dns_txt(&host).await {
+        Err(_) => ("unknown", "DNS resolver unreachable — publication unknown.".to_string()),
+        Ok(recs) if recs.iter().any(|r| txt_bare(r).contains(&public_key)) => {
+            ("verified", "Published TXT matches the signing key.".to_string())
+        }
+        Ok(recs) if recs.is_empty() => {
+            ("missing", format!("No TXT record found at {}.", host))
+        }
+        Ok(_) => (
+            "mismatch",
+            format!("A TXT record exists at {} but does not match the signing key.", host),
+        ),
+    };
+
+    json!({
+        "domain": domain,
+        "selector": selector,
+        "enabled": true,
+        "dns_host": host,
+        "dns_record": record,
+        "public_key": public_key,
+        "verification": verification,
+        "verification_detail": detail,
+    })
+}
+
+/// GET /api/v1/domain/dkim — current DKIM state for the caller's OWN domain:
+/// selector, whether a signing key exists, the TXT record to publish, and a
+/// live DNS verification of that record. Session only.
+pub async fn dkim_state(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    Ok(Json(dkim_state_value(&c.domain).await))
+}
+
+/// POST /api/v1/domain/dkim/rotate — install a fresh DKIM key for the caller's
+/// OWN domain. Idempotent intent: when no key exists this is the enable, when
+/// one exists it rotates. The new key is written atomically over the live
+/// `affin` file; the old key is never removed first, so the domain is never
+/// left unsigned. Session only.
+pub async fn dkim_rotate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+
+    // 1. Generate the new keypair. Nothing is touched yet.
+    let key = crate::security_keys::generate_dkim_keypair(&c.domain, "affinmail");
+    if key.private_key_pem.trim().is_empty() || key.public_key.is_empty() {
+        return Err(err(500, "DKIM key generation failed — the existing key was left in place"));
+    }
+
+    // 2. Write the dated-selector file under its own (new) name.
+    crate::security_keys::write_dkim_key_file(&c.domain, &key.selector, &key.private_key_pem)
+        .map_err(|e| err(500, format!("failed to install DKIM key: {e}")))?;
+
+    // 3. Atomically replace the live `affin` key. Until this succeeds the old
+    //    key is still the one Rspamd signs with.
+    crate::security_keys::write_dkim_key_file(&c.domain, DKIM_LIVE_SELECTOR, &key.private_key_pem)
+        .map_err(|e| err(500, format!("failed to install live DKIM key: {e}")))?;
+
+    // 4. Mirror into the parallel `domains` table so the admin panel agrees.
+    //    Best-effort: the key is already live, so a mirror failure must not
+    //    report the rotation as failed (the domain remains signed).
+    if crate::provision_db::database_configured() {
+        match crate::provision_db::connect_db().await {
+            Ok(client) => {
+                if let Err(e) = crate::provision_db::upsert_domain_dkim(
+                    &client,
+                    &c.domain,
+                    &key.selector,
+                    &key.public_key,
+                    &key.private_key_pem,
+                )
+                .await
+                {
+                    eprintln!("WARNING: DKIM key installed for {} but domains mirror failed: {}", c.domain, e);
+                }
+            }
+            Err(e) => eprintln!("WARNING: DKIM key installed for {} but DB connect failed: {}", c.domain, e),
+        }
+    }
+
+    let mut body = dkim_state_value(&c.domain).await;
+    body["status"] = json!("success");
+    body["note"] = json!("Publish the TXT record below at your DNS provider. Verification is live and will turn verified once it propagates.");
+    Ok(Json(body))
 }

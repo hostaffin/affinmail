@@ -536,6 +536,8 @@ pub fn create_app(state: AppState) -> Router {
             get(routes::domain::list_api_keys).post(routes::domain::create_api_key),
         )
         .route("/api/v1/domain/api-keys/{id}", delete(routes::domain::delete_api_key))
+        .route("/api/v1/domain/dkim", get(routes::domain::dkim_state))
+        .route("/api/v1/domain/dkim/rotate", post(routes::domain::dkim_rotate))
         .route("/api/v1/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/admin/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/api-keys", get(routes::api_keys::list_api_keys).post(routes::api_keys::create_api_key))

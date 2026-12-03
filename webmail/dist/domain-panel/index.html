@@ -49,8 +49,8 @@ button,input{font:inherit;color:inherit}
 label{font-size:11px;font-weight:600;color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 input{width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;
   font-size:13.5px;transition:border-color .12s}
-input::-moz-placeholder{color:var(--muted-2)}
 input::placeholder{color:var(--muted-2)}
+input::-moz-placeholder{color:var(--muted-2)}
 input:focus{outline:none;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 
 /* ---------- buttons: square, flat ---------- */
@@ -180,6 +180,7 @@ tbody tr:last-child td{border-bottom:none}
 .reveal-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);padding:9px 11px;
   font-family:var(--mono);font-size:12.5px;word-break:break-all;color:var(--ink)}
+.dkim-lbl{flex:none;width:44px;font-size:11px;font-weight:600;color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 
 /* dialog */
 .dialog{border:1px solid var(--line);padding:0;width:min(430px,92vw);color:var(--ink);
@@ -269,6 +270,10 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
       <button class="nav-item" data-view="keys">
         <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg></span>
         <span>API Keys</span>
+      </button>
+      <button class="nav-item" data-view="dkim">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <span>DKIM</span>
       </button>
     </nav>
     <div class="side-foot">
@@ -410,6 +415,51 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
           </div>
         </div>
       </section>
+
+      <!-- dkim -->
+      <section id="view-dkim" class="view hidden">
+        <div class="card pad">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">DKIM signing</h3>
+              <p class="card-desc">Sign outgoing mail for <span id="dkimDomain">this domain</span> and prove it with a DNS TXT record. Publishing the record lets receivers verify your mail.</p>
+            </div>
+            <span class="tag tag-warn" id="dkimTag">Loading</span>
+          </div>
+          <div class="field">
+            <label>Selector</label>
+            <code class="key" id="dkimSelector">—</code>
+          </div>
+          <div class="field">
+            <label>Live DNS status</label>
+            <p class="muted" id="dkimVerify" style="margin:0">Checking…</p>
+          </div>
+          <div id="dkimRecordWrap" class="hidden">
+            <div class="reveal">
+              <strong>Publish this TXT record at your DNS provider</strong>
+              <div class="reveal-row" style="margin-bottom:10px">
+                <span class="dkim-lbl">Host</span>
+                <code class="key" id="dkimHost">—</code>
+                <button class="btn btn-sm btn-ghost" id="copyHost" type="button">Copy</button>
+              </div>
+              <div class="reveal-row">
+                <span class="dkim-lbl">Value</span>
+                <code class="key" id="dkimValue">—</code>
+                <button class="btn btn-sm btn-ghost" id="copyValue" type="button">Copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="reveal-row" style="margin-top:18px">
+            <button class="btn btn-primary" id="dkimEnable" type="button">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="m5 12 5 5L19 7"/></svg> Enable DKIM
+            </button>
+            <button class="btn btn-ghost" id="dkimRotate" type="button">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg> Rotate key
+            </button>
+          </div>
+          <div class="msg" id="dkimMsg"></div>
+        </div>
+      </section>
     </main>
   </div>
 </div>
@@ -481,9 +531,10 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     overview: ['Overview', 'A snapshot of your mail domain.'],
     mailboxes: ['Mailboxes', 'Create and manage mailboxes for this domain.'],
     aliases: ['Aliases', 'Forward an address to one or more destinations.'],
-    keys: ['API Keys', 'Issue credentials for programmatic access.']
+    keys: ['API Keys', 'Issue credentials for programmatic access.'],
+    dkim: ['DKIM', 'Sign outgoing mail and publish the DNS record.']
   };
-  var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys'];
+  var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys', 'dkim'];
 
   function showView(name) {
     if (VIEWS.indexOf(name) < 0) name = 'overview';
@@ -494,6 +545,7 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     $('viewTitle').textContent = TITLES[name][0];
     $('viewSub').textContent = TITLES[name][1];
     document.getElementById('panelView').classList.remove('sidebar-open');
+    if (name === 'dkim') loadDkim().catch(function (e) { setMsg('dkimMsg', e.message, false); });
   }
 
   document.addEventListener('click', function (e) {
@@ -563,6 +615,75 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     renderAliases(res[2].aliases || []);
     renderKeys(res[3].api_keys || []);
   }
+
+  /* ---------- DKIM ---------- */
+  var DKIM_TAG = {
+    verified: ['Verified', 'tag tag-ok'],
+    missing: ['Not published', 'tag tag-warn'],
+    mismatch: ['Mismatch', 'tag tag-warn'],
+    unknown: ['Unknown', 'tag tag-warn'],
+    unsigned: ['Not enabled', 'tag tag-warn']
+  };
+
+  function renderDkim(d) {
+    $('dkimDomain').textContent = d.domain || $('hdrDomain').textContent;
+    $('dkimSelector').textContent = d.selector || '—';
+    var v = d.verification || 'unknown';
+    var tag = DKIM_TAG[v] || [v, 'tag tag-warn'];
+    $('dkimTag').textContent = tag[0];
+    $('dkimTag').className = tag[1];
+    $('dkimVerify').textContent = d.verification_detail || '';
+    if (d.enabled && d.dns_record) {
+      $('dkimRecordWrap').classList.remove('hidden');
+      $('dkimHost').textContent = d.dns_host || '';
+      $('dkimValue').textContent = d.dns_record || '';
+    } else {
+      $('dkimRecordWrap').classList.add('hidden');
+    }
+    $('dkimEnable').disabled = !!d.enabled;
+    $('dkimRotate').disabled = !d.enabled;
+  }
+
+  async function loadDkim() {
+    renderDkim(await api('/domain/dkim'));
+  }
+
+  function wireCopy(btnId, srcId) {
+    var b = $(btnId);
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var txt = $(srcId).textContent || '';
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(txt).then(function () {
+        var old = b.textContent;
+        b.textContent = 'Copied';
+        setTimeout(function () { b.textContent = old; }, 1500);
+      });
+    });
+  }
+  wireCopy('copyHost', 'dkimHost');
+  wireCopy('copyValue', 'dkimValue');
+
+  async function dkimAction(btn, confirmText, doneText) {
+    if (!confirm(confirmText)) return;
+    busy(btn, true);
+    setMsg('dkimMsg', '', true);
+    try {
+      var d = await api('/domain/dkim/rotate', { method: 'POST' });
+      renderDkim(d);
+      setMsg('dkimMsg', doneText, true);
+    } catch (err) { setMsg('dkimMsg', err.message, false); }
+    busy(btn, false);
+  }
+
+  $('dkimEnable').addEventListener('click', function () {
+    var dom = $('hdrDomain').textContent || 'your domain';
+    dkimAction(this, 'Enable DKIM signing for ' + dom + '?', 'DKIM enabled. Publish the TXT record below, then we will verify it live.');
+  });
+  $('dkimRotate').addEventListener('click', function () {
+    var dom = $('hdrDomain').textContent || 'your domain';
+    dkimAction(this, 'Rotate the DKIM key for ' + dom + '? Mail stays signed throughout, but you must publish the new TXT record.', 'DKIM key rotated. Publish the new TXT record below.');
+  });
 
   /* ---------- row actions ---------- */
   var pwTarget = null;
