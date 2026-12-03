@@ -495,6 +495,7 @@ pub fn create_app(state: AppState) -> Router {
             "/jmap/download/{accountId}/{blobId}/{name}",
             get(jmap::download),
         )
+        .route("/jmap/upload/{accountId}/{name}", post(jmap::upload))
         // Scheduled send (HTTP Basic mailbox auth, same model as /jmap)
         .route(
             "/jmap/scheduled",
