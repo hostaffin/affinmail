@@ -104,6 +104,10 @@ fn is_public(path: &str) -> bool {
         || path == "/api/v1/auth/sso-exchange"
         || path == "/api/v1/domain/login"
         || path.starts_with("/jmap")
+        // Quarantine endpoints authenticate with HTTP Basic (mailbox email:password)
+        // via IMAP, same model as /jmap, so they sit outside the Bearer-token guard.
+        || (path.starts_with("/api/v1/client/mailboxes/")
+            && path.contains("/quarantine"))
 }
 
 /// Authorization guard for the panel API. Passes with the static

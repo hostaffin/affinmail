@@ -38,8 +38,6 @@ pub struct AppState {
     pub mailbox_login_history: Arc<RwLock<HashMap<String, Vec<LoginHistoryEntry>>>>,
     /// F-090: active client sessions
     pub client_sessions: Arc<RwLock<HashMap<String, Vec<ClientSession>>>>,
-    /// F-091: quarantine messages per mailbox
-    pub quarantine_messages: Arc<RwLock<HashMap<String, Vec<QuarantineMessage>>>>,
     /// F-092: user + domain whitelist/blacklist
     pub list_entries: Arc<RwLock<Vec<ListEntry>>>,
     /// F-094: PGP/S/MIME keys per mailbox
@@ -310,7 +308,6 @@ impl AppState {
             // Module I & J state
             mailbox_login_history: Arc::new(RwLock::new(HashMap::new())),
             client_sessions: Arc::new(RwLock::new(HashMap::new())),
-            quarantine_messages: Arc::new(RwLock::new(HashMap::new())),
             list_entries: Arc::new(RwLock::new(Vec::new())),
             pgp_keys: Arc::new(RwLock::new(HashMap::new())),
             audit_log: Arc::new(RwLock::new(Vec::new())),

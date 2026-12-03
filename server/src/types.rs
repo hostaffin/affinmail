@@ -320,18 +320,6 @@ pub struct ClientSession {
     pub idle_seconds: Option<i64>,
 }
 
-/// F-091: Quarantine message
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct QuarantineMessage {
-    pub id: String,
-    pub mailbox_id: String,
-    pub sender: String,
-    pub subject: String,
-    pub spam_score: f64,
-    pub received_at: String,
-    pub size_bytes: i64,
-}
-
 /// F-092: Whitelist/Blacklist entry
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListEntry {

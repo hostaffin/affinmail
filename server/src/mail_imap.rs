@@ -22,6 +22,9 @@ pub struct MessageSummary {
     pub subject: String,
     pub date: String,
     pub size: u32,
+    /// Spam score header (e.g. X-Spam-Score) when the message carries one,
+    /// otherwise None.
+    pub spam_score: Option<String>,
 }
 
 type ImapSession = imap::Session<native_tls::TlsStream<TcpStream>>;
@@ -404,12 +407,14 @@ fn list_messages_b(
     let fetches = s
         .uid_fetch(
             &set,
-            "(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])",
+            "(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE X-Spam-Score)])",
         )
         .map_err(|e| format!("imap fetch: {e}"))?;
     let mut out = Vec::new();
     for f in fetches.iter() {
         let headers = f.header().unwrap_or(&[]);
+        let spam_raw = header_field(headers, "X-Spam-Score");
+        let spam_score = if spam_raw.is_empty() { None } else { Some(spam_raw) };
         out.push(MessageSummary {
             uid: f.uid.unwrap_or(0),
             flags: f.flags().iter().map(flag_name).collect(),
@@ -418,6 +423,7 @@ fn list_messages_b(
             subject: header_field(headers, "Subject"),
             date: header_field(headers, "Date"),
             size: f.size.unwrap_or(0),
+            spam_score,
         });
     }
     out.sort_by(|a, b| b.uid.cmp(&a.uid));
@@ -634,6 +640,36 @@ fn delete_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<(), S
     s.uid_expunge(uid.to_string())
         .map_err(|e| format!("imap expunge: {e}"))?;
     Ok(())
+}
+
+/// M7-style real move: RFC 6851 UID MOVE. Copies the message from `from_folder`
+/// into `to_folder` and removes it from the source in one atomic server action,
+/// then implicitly expunges the source. Returns 404-equivalent for unknown UIDs
+/// (server reports NO).
+fn move_message_b(
+    email: &str,
+    password: &str,
+    from_folder: &str,
+    uid: u32,
+    to_folder: &str,
+) -> Result<(), String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    s.select(from_folder)
+        .map_err(|e| format!("imap select: {e}"))?;
+    s.uid_mv(uid.to_string(), to_folder)
+        .map_err(|e| format!("imap move: {e}"))?;
+    Ok(())
+}
+
+// Check whether uid exists in folder without downloading the message.
+fn message_exists_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<bool, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    s.select(folder)
+        .map_err(|e| format!("imap select: {e}"))?;
+    let fetches = s
+        .uid_fetch(uid.to_string(), "(UID)")
+        .map_err(|e| format!("imap fetch: {e}"))?;
+    Ok(!fetches.is_empty())
 }
 
 // ---------- SMTP submission (hand-rolled, STARTTLS + AUTH PLAIN) ----------
@@ -875,6 +911,29 @@ pub async fn delete_message(
     uid: u32,
 ) -> Result<(), String> {
     task::spawn_blocking(move || delete_b(&email, &password, &folder, uid))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+pub async fn move_message(
+    email: String,
+    password: String,
+    folder: String,
+    uid: u32,
+    to_folder: String,
+) -> Result<(), String> {
+    task::spawn_blocking(move || move_message_b(&email, &password, &folder, uid, &to_folder))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+pub async fn message_exists(
+    email: String,
+    password: String,
+    folder: String,
+    uid: u32,
+) -> Result<bool, String> {
+    task::spawn_blocking(move || message_exists_b(&email, &password, &folder, uid))
         .await
         .map_err(|e| format!("join: {e}"))?
 }

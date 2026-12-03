@@ -1,3 +1,4 @@
+use crate::mail_imap;
 use crate::provision_db;
 use crate::state::AppState;
 use crate::types::{Alias, AppPassword, ErrorResponse, Mailbox, McpToken};
@@ -7,6 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use base64::Engine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -1208,40 +1210,159 @@ pub async fn revoke_all_client_sessions(
     Json(json!({ "revokedAll": removed }))
 }
 
-/// GET /api/v1/client/mailboxes/{id}/quarantine — F-091: spam quarantine list.
+fn extract_basic_auth(headers: &HeaderMap) -> Option<(String, String)> {
+    let auth = headers.get(header::AUTHORIZATION)?;
+    let auth_str = auth.to_str().ok()?;
+    let (scheme, b64) = auth_str.split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("Basic") {
+        return None;
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let (email, password) = text.split_once(':')?;
+    Some((email.to_string(), password.to_string()))
+}
+
+fn find_folder_role(folders: &[crate::mail_imap::FolderEntry], role: &str) -> Option<String> {
+    folders.iter().find(|f| f.role == role).map(|f| f.name.clone())
+}
+
+// F-091: quarantine is a view over the mailbox's Junk folder — spam lands there
+// natively (Stalwart). Resolve the Junk and INBOX folder names via IMAP LIST.
+async fn get_mailbox_folders(email: &str, password: &str) -> Result<(String, String), String> {
+    let folders = mail_imap::list_folders(email.to_string(), password.to_string()).await?;
+    let junk = find_folder_role(&folders, "junk")
+        .ok_or_else(|| "Junk folder not found".to_string())?;
+    let inbox = find_folder_role(&folders, "inbox")
+        .ok_or_else(|| "INBOX folder not found".to_string())?;
+    Ok((junk, inbox))
+}
+
+/// Pure mapping: "6.5" -> Some(6.5), "" -> None, garbage -> None.
+fn spam_score_value(s: &str) -> Option<f64> {
+    s.trim().parse::<f64>().ok()
+}
+
+fn basic_auth_err() -> (StatusCode, Json<Value>) {
+    (StatusCode::UNAUTHORIZED, Json(json!({"error": {"code": 401, "message": "Basic auth required: email:password"}})))
+}
+
+/// GET /api/v1/client/mailboxes/{id}/quarantine — F-091: list Junk folder messages.
 pub async fn list_quarantine(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Path(id): Path<String>,
-) -> impl IntoResponse {
-    let entries: Vec<crate::types::QuarantineMessage> = state
-        .quarantine_messages
-        .read()
-        .unwrap()
-        .get(&id)
-        .cloned()
-        .unwrap_or_default();
-    Json(json!({ "mailboxId": id, "messages": entries, "count": entries.len() }))
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let (email, password) = match extract_basic_auth(&headers) {
+        Some(c) => c,
+        None => return Err(basic_auth_err()),
+    };
+
+    let (junk_folder, _inbox) = match get_mailbox_folders(&email, &password).await {
+        Ok(f) => f,
+        Err(e) => return Err((StatusCode::NOT_FOUND, Json(json!({"error": {"code": 404, "message": e}})))),
+    };
+
+    let messages = match mail_imap::list_messages(email, password, junk_folder, 100, 0).await {
+        Ok(msgs) => msgs,
+        Err(e) => return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": {"code": 500, "message": format!("list messages failed: {e}")}})))),
+    };
+
+    let entries: Vec<Value> = messages.into_iter().map(|m| {
+        let spam_score = m.spam_score.as_deref().and_then(spam_score_value);
+        json!({
+            "id": m.uid.to_string(),
+            "mailbox_id": id.clone(),
+            "sender": m.from,
+            "subject": m.subject,
+            "spam_score": spam_score,
+            "received_at": m.date,
+            "size_bytes": m.size as i64,
+        })
+    }).collect();
+
+    Ok(Json(json!({
+        "mailboxId": id,
+        "messages": entries,
+        "count": entries.len(),
+    })))
 }
 
-/// POST /api/v1/client/mailboxes/{id}/quarantine/{mid}/release — F-091: move to inbox.
+/// POST /api/v1/client/mailboxes/{id}/quarantine/{mid}/release — F-091: real move to INBOX.
 pub async fn release_quarantine(
-    State(state): State<AppState>,
-    Path((id, mid)): Path<(String, String)>,
-) -> impl IntoResponse {
-    let mut msgs = state.quarantine_messages.write().unwrap();
-    let list = msgs.get_mut(&id);
-    let released = list.map(|l| l.retain(|m| m.id != mid)).map(|()| true).unwrap_or(false);
-    Json(json!({ "released": mid, "revoked": released, "note": "Release = move to Junk/INBOX via Stalwart SpamSettings quarantine handling. Actual JMAP move is delegated to the mail server." }))
+    State(_state): State<AppState>,
+    Path((_id, mid)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let (email, password) = match extract_basic_auth(&headers) {
+        Some(c) => c,
+        None => return Err(basic_auth_err()),
+    };
+
+    let uid: u32 = match mid.parse() {
+        Ok(u) => u,
+        Err(_) => return Err((StatusCode::BAD_REQUEST, Json(json!({"error": {"code": 400, "message": "invalid message uid"}})))),
+    };
+
+    let (junk_folder, inbox_folder) = match get_mailbox_folders(&email, &password).await {
+        Ok(f) => f,
+        Err(e) => return Err((StatusCode::NOT_FOUND, Json(json!({"error": {"code": 404, "message": e}})))),
+    };
+
+    let exists = match mail_imap::message_exists(email.clone(), password.clone(), junk_folder.clone(), uid).await {
+        Ok(b) => b,
+        Err(e) => return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": {"code": 500, "message": format!("check failed: {e}")}})))),
+    };
+    if !exists {
+        return Err((StatusCode::NOT_FOUND, Json(json!({"error": {"code": 404, "message": "message not found in Junk"}}))));
+    }
+
+    mail_imap::move_message(email.clone(), password.clone(), junk_folder, uid, inbox_folder).await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": {"code": 500, "message": format!("move to INBOX failed: {e}")}}))))?;
+
+    Ok(Json(json!({
+        "released": mid,
+        "movedTo": "INBOX",
+    })))
 }
 
-/// DELETE /api/v1/client/mailboxes/{id}/quarantine/{mid} — F-091: permanent delete.
+/// DELETE /api/v1/client/mailboxes/{id}/quarantine/{mid} — F-091: delete from Junk.
 pub async fn delete_quarantine(
-    State(state): State<AppState>,
-    Path((id, mid)): Path<(String, String)>,
-) -> impl IntoResponse {
-    let mut msgs = state.quarantine_messages.write().unwrap();
-    let deleted = msgs.get_mut(&id).map(|l| l.retain(|m| m.id != mid)).map(|()| true).unwrap_or(false);
-    Json(json!({ "deleted": mid, "deletedOk": deleted }))
+    State(_state): State<AppState>,
+    Path((_id, mid)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let (email, password) = match extract_basic_auth(&headers) {
+        Some(c) => c,
+        None => return Err(basic_auth_err()),
+    };
+
+    let uid: u32 = match mid.parse() {
+        Ok(u) => u,
+        Err(_) => return Err((StatusCode::BAD_REQUEST, Json(json!({"error": {"code": 400, "message": "invalid message uid"}})))),
+    };
+
+    let (junk_folder, _inbox) = match get_mailbox_folders(&email, &password).await {
+        Ok(f) => f,
+        Err(e) => return Err((StatusCode::NOT_FOUND, Json(json!({"error": {"code": 404, "message": e}})))),
+    };
+
+    let exists = match mail_imap::message_exists(email.clone(), password.clone(), junk_folder.clone(), uid).await {
+        Ok(b) => b,
+        Err(e) => return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": {"code": 500, "message": format!("check failed: {e}")}})))),
+    };
+    if !exists {
+        return Err((StatusCode::NOT_FOUND, Json(json!({"error": {"code": 404, "message": "message not found in Junk"}}))));
+    }
+
+    mail_imap::delete_message(email, password, junk_folder, uid)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": {"code": 500, "message": format!("delete from Junk failed: {e}")}}))))?;
+
+    Ok(Json(json!({
+        "deleted": mid,
+        "deletedOk": true,
+    })))
 }
 
 /// GET /api/v1/client/mailboxes/{id}/whitelist — F-092: user whitelist.
@@ -2279,5 +2400,62 @@ pub async fn set_spam_prefs(
     Ok(Json(
         serde_json::to_value(prefs).unwrap(),
     ))
+}
+
+#[cfg(test)]
+mod quarantine_tests {
+    use super::*;
+    use crate::mail_imap::FolderEntry;
+
+    #[test]
+    fn test_extract_basic_auth_valid() {
+        let mut headers = HeaderMap::new();
+        let b64 = base64::engine::general_purpose::STANDARD.encode("user@example.com:secret123");
+        headers.insert(header::AUTHORIZATION, format!("Basic {b64}").parse().unwrap());
+        let result = extract_basic_auth(&headers);
+        assert_eq!(result, Some(("user@example.com".to_string(), "secret123".to_string())));
+    }
+
+    #[test]
+    fn test_extract_basic_auth_missing() {
+        let headers = HeaderMap::new();
+        assert!(extract_basic_auth(&headers).is_none());
+    }
+
+    #[test]
+    fn test_extract_basic_auth_wrong_scheme() {
+        let mut headers = HeaderMap::new();
+        let b64 = base64::engine::general_purpose::STANDARD.encode("user:pass");
+        headers.insert(header::AUTHORIZATION, format!("Bearer {b64}").parse().unwrap());
+        assert!(extract_basic_auth(&headers).is_none());
+    }
+
+    #[test]
+    fn test_find_folder_role() {
+        let folders = vec![
+            FolderEntry { name: "INBOX".into(), role: "inbox".into() },
+            FolderEntry { name: "Junk".into(), role: "junk".into() },
+            FolderEntry { name: "Sent".into(), role: "sent".into() },
+        ];
+        assert_eq!(find_folder_role(&folders, "junk"), Some("Junk".into()));
+        assert_eq!(find_folder_role(&folders, "inbox"), Some("INBOX".into()));
+    }
+
+    #[test]
+    fn test_find_folder_role_none() {
+        let folders = vec![
+            FolderEntry { name: "INBOX".into(), role: "inbox".into() },
+            FolderEntry { name: "Sent".into(), role: "sent".into() },
+        ];
+        assert_eq!(find_folder_role(&folders, "junk"), None);
+    }
+
+    #[test]
+    fn test_spam_score_value() {
+        assert_eq!(spam_score_value("6.5"), Some(6.5));
+        assert_eq!(spam_score_value(" 12 "), Some(12.0));
+        assert_eq!(spam_score_value(""), None);
+        assert_eq!(spam_score_value("n/a"), None);
+    }
 }
 

@@ -533,7 +533,7 @@ pub async fn spam_settings(State(_state): State<AppState>) -> impl IntoResponse 
         "settings": settings,
         "dnsblCount": dnsbls.unwrap_or(Value::Null),
         "ruleCount": rules.unwrap_or(Value::Null),
-        "quarantine": "spam messages land in the recipient's Junk folder (Stalwart native); no separate admin quarantine store is configured",
+        "quarantine": "Spam messages land in each recipient's Junk folder natively (Stalwart). The /quarantine endpoint lists, moves (to INBOX), and deletes Junk messages via IMAP — there is no separate quarantine store.",
         "note": "Live configuration from Stalwart (x:SpamSettings). Bayes training data is not present on this instance.",
     }))
 }
