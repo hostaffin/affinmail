@@ -13,7 +13,10 @@ use axum::{
 use base64::Engine;
 use chrono::{TimeZone, Utc};
 use mail_parser::{Addr, Address, MessageParser};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+use std::collections::HashMap;
+use tokio_postgres::Client;
+use uuid::Uuid;
 
 use crate::{mail_imap, provision_db};
 
@@ -90,7 +93,9 @@ pub async fn session(headers: HeaderMap) -> Response {
             "urn:ietf:params:jmap:core": {},
             "urn:ietf:params:jmap:mail": {},
             "urn:ietf:params:jmap:submission": {},
-            "urn:ietf:params:jmap:quota": {}
+            "urn:ietf:params:jmap:quota": {},
+            "urn:ietf:params:jmap:calendars": {},
+            "urn:ietf:params:jmap:contacts": {}
         }
     });
     Json(body).into_response()
@@ -127,9 +132,14 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
         .unwrap_or_default();
 
     let mut responses = Vec::with_capacity(calls.len());
+    // RFC 8620 §5.3: later calls may reference earlier results via "#args"
+    // (the webmail's CalendarEvent/get and ContactCard/get both do). Keep the
+    // arguments of each prior response keyed by its call id so they resolve.
+    let mut prior: HashMap<String, Value> = HashMap::new();
     for call in calls {
         let name = call.get(0).and_then(|v| v.as_str()).unwrap_or("");
-        let args = call.get(1).cloned().unwrap_or(Value::Null);
+        let raw_args = call.get(1).cloned().unwrap_or(Value::Null);
+        let args = resolve_result_refs(&raw_args, &prior);
         let cid = call.get(2).cloned().unwrap_or(Value::Null);
 
         let resp = match name {
@@ -165,6 +175,12 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
                 let result = quota_get(&email, &password, &args).await;
                 json!(["Quota/get", result, cid])
             }
+            "Calendar/get" | "CalendarEvent/query" | "CalendarEvent/get"
+            | "CalendarEvent/set" | "AddressBook/get" | "ContactCard/query"
+            | "ContactCard/get" | "ContactCard/set" => {
+                let result = collab_method(&email, name, &args).await;
+                json!([name, result, cid])
+            }
             other => json!([
                 "error",
                 {
@@ -174,6 +190,12 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
                 cid
             ]),
         };
+        // Record the response arguments for back-reference resolution.
+        if let (Some(key), Some(arr)) = (cid.as_str(), resp.as_array()) {
+            if arr.len() > 1 {
+                prior.insert(key.to_string(), arr[1].clone());
+            }
+        }
         responses.push(resp);
     }
 
@@ -839,6 +861,888 @@ async fn mailbox_quota_mb(email: &str) -> i64 {
     }
 }
 
+// ---------------------------------------------------------------------------
+// JMAP Calendars + Contacts (RFC 8984 / JSContact shapes), PostgreSQL backed.
+// The webmail (webmail/src/lib/collab.ts) is the spec: these methods answer the
+// exact shapes it sends and reads. Objects are stored verbatim as JSONB; the
+// account's default calendar + address book are auto-created on first access.
+// ---------------------------------------------------------------------------
+
+/// CREATE TABLE IF NOT EXISTS for the four collab tables. Idempotent, and the
+/// same statements as sql/007_jmap_collab.sql — kept here so a fresh (or test)
+/// database is usable without running the migration first.
+const COLLAB_SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS calendars (
+    account_email TEXT NOT NULL,
+    id            TEXT NOT NULL,
+    name          TEXT NOT NULL DEFAULT 'Calendar',
+    color         TEXT,
+    is_default    BOOLEAN NOT NULL DEFAULT FALSE,
+    object        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (account_email, id)
+);
+CREATE TABLE IF NOT EXISTS calendar_events (
+    account_email TEXT NOT NULL,
+    id            TEXT NOT NULL,
+    calendar_id   TEXT,
+    object        JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (account_email, id)
+);
+CREATE TABLE IF NOT EXISTS address_books (
+    account_email TEXT NOT NULL,
+    id            TEXT NOT NULL,
+    name          TEXT NOT NULL DEFAULT 'Contacts',
+    is_default    BOOLEAN NOT NULL DEFAULT FALSE,
+    object        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (account_email, id)
+);
+CREATE TABLE IF NOT EXISTS contacts (
+    account_email   TEXT NOT NULL,
+    id              TEXT NOT NULL,
+    address_book_id TEXT,
+    object          JSONB NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (account_email, id)
+);
+CREATE INDEX IF NOT EXISTS idx_calendars_account ON calendars(account_email);
+CREATE INDEX IF NOT EXISTS idx_calendars_updated ON calendars(account_email, updated_at);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_account ON calendar_events(account_email);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_calendar ON calendar_events(account_email, calendar_id);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_updated ON calendar_events(account_email, updated_at);
+CREATE INDEX IF NOT EXISTS idx_address_books_account ON address_books(account_email);
+CREATE INDEX IF NOT EXISTS idx_address_books_updated ON address_books(account_email, updated_at);
+CREATE INDEX IF NOT EXISTS idx_contacts_account ON contacts(account_email);
+CREATE INDEX IF NOT EXISTS idx_contacts_book ON contacts(account_email, address_book_id);
+CREATE INDEX IF NOT EXISTS idx_contacts_updated ON contacts(account_email, updated_at);
+"#;
+
+/// Ensure the collab tables exist. Public so integration tests can prepare a
+/// scratch database without applying migrations by hand.
+pub async fn ensure_collab_schema(client: &Client) -> Result<(), tokio_postgres::Error> {
+    // CREATE TABLE IF NOT EXISTS still races on pg_type when several first
+    // requests (or parallel tests) run it at once, so serialise on an advisory
+    // transaction lock.
+    client.batch_execute("BEGIN").await?;
+    client
+        .batch_execute("SELECT pg_advisory_xact_lock(7146202301)")
+        .await?;
+    match client.batch_execute(COLLAB_SCHEMA_SQL).await {
+        Ok(_) => {
+            client.batch_execute("COMMIT").await?;
+            Ok(())
+        }
+        Err(e) => {
+            let _ = client.batch_execute("ROLLBACK").await;
+            Err(e)
+        }
+    }
+}
+
+/// Dispatch one calendars/contacts method against an already-open client.
+/// Public: integration tests call it directly (the HTTP path needs IMAP auth).
+pub async fn dispatch_collab(client: &Client, account: &str, name: &str, args: &Value) -> Value {
+    match name {
+        "Calendar/get" => calendar_get(client, account, args).await,
+        "CalendarEvent/query" => calendar_event_query(client, account, args).await,
+        "CalendarEvent/get" => calendar_event_get(client, account, args).await,
+        "CalendarEvent/set" => calendar_event_set(client, account, args).await,
+        "AddressBook/get" => address_book_get(client, account, args).await,
+        "ContactCard/query" => contact_card_query(client, account, args).await,
+        "ContactCard/get" => contact_card_get(client, account, args).await,
+        "ContactCard/set" => contact_card_set(client, account, args).await,
+        _ => json!({ "type": "unknownMethod", "description": format!("unsupported JMAP method: {name}") }),
+    }
+}
+
+/// Connect, ensure the schema, then dispatch — the HTTP entry for collab methods.
+async fn collab_method(account: &str, name: &str, args: &Value) -> Value {
+    let client = match provision_db::connect_db().await {
+        Ok(c) => c,
+        Err(_) => return json!({ "type": "serverFail", "description": "database unavailable" }),
+    };
+    if let Err(e) = ensure_collab_schema(&client).await {
+        return json!({ "type": "serverFail", "description": format!("collab schema: {e}") });
+    }
+    dispatch_collab(&client, account, name, args).await
+}
+
+fn first_key(value: Option<&Value>) -> Option<String> {
+    value
+        .and_then(|v| v.as_object())
+        .and_then(|m| m.keys().next())
+        .cloned()
+}
+
+/// The `ids` argument, when present (back-references resolve to this key too).
+fn extract_ids(args: &Value) -> Option<Vec<String>> {
+    args.get("ids").and_then(|v| v.as_array()).map(|arr| {
+        arr.iter()
+            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+            .collect()
+    })
+}
+
+/// Auto-create the per-account default calendar and address book on first use.
+async fn ensure_default_objects(client: &Client, account: &str) {
+    let _ = client
+        .execute(
+            "INSERT INTO calendars (account_email, id, name, color, is_default)
+             VALUES ($1, 'default', 'Calendar', '#3b82f6', TRUE)
+             ON CONFLICT (account_email, id) DO NOTHING",
+            &[&account],
+        )
+        .await;
+    let _ = client
+        .execute(
+            "INSERT INTO address_books (account_email, id, name, is_default)
+             VALUES ($1, 'default', 'Contacts', TRUE)
+             ON CONFLICT (account_email, id) DO NOTHING",
+            &[&account],
+        )
+        .await;
+}
+
+/// Opaque state token: a hash over (id, updated_at) of every row in the table,
+/// so it changes on every create/update/destroy.
+/// ponytail: hash of rows, no state table; add a counter if clients start
+/// depending on state string ordering.
+async fn collab_state(client: &Client, account: &str, table: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let sql = format!("SELECT id, updated_at FROM {table} WHERE account_email = $1 ORDER BY id");
+    let rows = client.query(&sql, &[&account]).await.unwrap_or_default();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    rows.len().hash(&mut hasher);
+    for row in &rows {
+        row.get::<_, String>("id").hash(&mut hasher);
+        row.get::<_, chrono::DateTime<Utc>>("updated_at")
+            .timestamp_micros()
+            .hash(&mut hasher);
+    }
+    format!("s{:x}", hasher.finish())
+}
+
+// --------------------------- Calendars -------------------------------------
+
+pub async fn calendar_get(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let ids = extract_ids(args);
+    let rows = client
+        .query(
+            "SELECT id, name, color, is_default, object FROM calendars
+             WHERE account_email = $1 ORDER BY is_default DESC, name",
+            &[&account],
+        )
+        .await
+        .unwrap_or_default();
+
+    let mut list = Vec::new();
+    for row in rows {
+        let id: String = row.get("id");
+        if let Some(wanted) = &ids {
+            if !wanted.contains(&id) {
+                continue;
+            }
+        }
+        let mut obj = row
+            .get::<_, Value>("object")
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        obj.insert("id".to_string(), json!(id));
+        obj.insert("accountId".to_string(), json!(account));
+        obj.insert("name".to_string(), json!(row.get::<_, String>("name")));
+        obj.insert(
+            "isDefault".to_string(),
+            json!(row.get::<_, bool>("is_default")),
+        );
+        if let Some(color) = row.get::<_, Option<String>>("color") {
+            obj.insert("color".to_string(), json!(color));
+        }
+        obj.insert(
+            "myRights".to_string(),
+            json!({ "mayReadItems": true, "mayWriteAll": true }),
+        );
+        list.push(Value::Object(obj));
+    }
+
+    json!({
+        "accountId": account,
+        "state": collab_state(client, account, "calendars").await,
+        "list": list,
+        "notFound": [],
+    })
+}
+
+pub async fn address_book_get(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let ids = extract_ids(args);
+    let rows = client
+        .query(
+            "SELECT id, name, is_default, object FROM address_books
+             WHERE account_email = $1 ORDER BY is_default DESC, name",
+            &[&account],
+        )
+        .await
+        .unwrap_or_default();
+
+    let mut list = Vec::new();
+    for row in rows {
+        let id: String = row.get("id");
+        if let Some(wanted) = &ids {
+            if !wanted.contains(&id) {
+                continue;
+            }
+        }
+        let mut obj = row
+            .get::<_, Value>("object")
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        obj.insert("id".to_string(), json!(id));
+        obj.insert("accountId".to_string(), json!(account));
+        obj.insert("name".to_string(), json!(row.get::<_, String>("name")));
+        obj.insert(
+            "isDefault".to_string(),
+            json!(row.get::<_, bool>("is_default")),
+        );
+        obj.insert(
+            "myRights".to_string(),
+            json!({ "mayReadItems": true, "mayWriteAll": true }),
+        );
+        list.push(Value::Object(obj));
+    }
+
+    json!({
+        "accountId": account,
+        "state": collab_state(client, account, "address_books").await,
+        "list": list,
+        "notFound": [],
+    })
+}
+
+// ------------------------- Calendar events ---------------------------------
+
+fn event_start(obj: &Value) -> String {
+    obj.get("start")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn event_matches(obj: &Value, filter: Option<&Value>) -> bool {
+    let Some(filter) = filter else {
+        return true;
+    };
+    if let Some(text) = filter.get("text").and_then(|v| v.as_str()) {
+        let needle = text.to_lowercase();
+        let mut hay = String::new();
+        for key in ["title", "description"] {
+            if let Some(v) = obj.get(key).and_then(|v| v.as_str()) {
+                hay.push_str(&v.to_lowercase());
+                hay.push(' ');
+            }
+        }
+        if let Some(name) = obj
+            .get("locations")
+            .and_then(|v| v.as_object())
+            .and_then(|m| m.values().next())
+            .and_then(|l| l.get("name"))
+            .and_then(|v| v.as_str())
+        {
+            hay.push_str(&name.to_lowercase());
+        }
+        if !hay.contains(&needle) {
+            return false;
+        }
+    }
+    if let Some(cal) = filter.get("inCalendars") {
+        let wanted: Vec<String> = match cal {
+            Value::String(s) => vec![s.clone()],
+            Value::Array(a) => a
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        if !wanted.is_empty() {
+            let has = obj
+                .get("calendarIds")
+                .and_then(|v| v.as_object())
+                .map(|m| m.keys().any(|k| wanted.contains(k)))
+                .unwrap_or(false);
+            if !has {
+                return false;
+            }
+        }
+    }
+    // Date filters compare the ISO-ish start string directly.
+    let start = event_start(obj);
+    if let Some(after) = filter.get("after").and_then(|v| v.as_str()) {
+        if !start.is_empty() && start.as_str() < after {
+            return false;
+        }
+    }
+    if let Some(before) = filter.get("before").and_then(|v| v.as_str()) {
+        if !start.is_empty() && start.as_str() > before {
+            return false;
+        }
+    }
+    true
+}
+
+pub async fn calendar_event_query(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let filter = args.get("filter");
+    let rows = client
+        .query(
+            "SELECT id, object FROM calendar_events WHERE account_email = $1",
+            &[&account],
+        )
+        .await
+        .unwrap_or_default();
+
+    let mut matched: Vec<(String, Value)> = rows
+        .iter()
+        .filter_map(|row| {
+            let id: String = row.get("id");
+            let obj: Value = row.get("object");
+            if event_matches(&obj, filter) {
+                Some((id, obj))
+            } else {
+                None
+            }
+        })
+        .collect();
+    matched.sort_by(|a, b| event_start(&a.1).cmp(&event_start(&b.1)));
+
+    let total = matched.len();
+    let position = args.get("position").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let limit = args
+        .get("limit")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(u64::MAX) as usize;
+    let ids: Vec<Value> = matched
+        .into_iter()
+        .skip(position)
+        .take(limit)
+        .map(|(id, _)| json!(id))
+        .collect();
+
+    json!({
+        "accountId": account,
+        "queryState": collab_state(client, account, "calendar_events").await,
+        "canCalculateChanges": false,
+        "position": position,
+        "total": total,
+        "ids": ids,
+    })
+}
+
+pub async fn calendar_event_get(client: &Client, account: &str, args: &Value) -> Value {
+    let ids = extract_ids(args).unwrap_or_default();
+    let mut list = Vec::new();
+    let mut not_found = Vec::new();
+    for id in ids {
+        let row = client
+            .query_opt(
+                "SELECT object FROM calendar_events WHERE account_email = $1 AND id = $2",
+                &[&account, &id],
+            )
+            .await
+            .ok()
+            .flatten();
+        match row {
+            Some(r) => {
+                let mut obj = r
+                    .get::<_, Value>("object")
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default();
+                obj.insert("id".to_string(), json!(id));
+                obj.entry("@type".to_string()).or_insert(json!("Event"));
+                list.push(Value::Object(obj));
+            }
+            None => not_found.push(json!(id)),
+        }
+    }
+    json!({
+        "accountId": account,
+        "state": collab_state(client, account, "calendar_events").await,
+        "list": list,
+        "notFound": not_found,
+    })
+}
+
+fn apply_patch(obj: &mut Value, patch: &Value) {
+    let (Some(target), Some(patch_obj)) = (obj.as_object_mut(), patch.as_object()) else {
+        return;
+    };
+    for (key, value) in patch_obj {
+        if value.is_null() {
+            target.remove(key);
+        } else {
+            target.insert(key.clone(), value.clone());
+        }
+    }
+}
+
+pub async fn calendar_event_set(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let old_state = collab_state(client, account, "calendar_events").await;
+
+    let mut created = Map::new();
+    let mut not_created = Map::new();
+    if let Some(Value::Object(create)) = args.get("create") {
+        for (client_id, patch) in create {
+            let id = Uuid::new_v4().to_string();
+            let calendar_id = first_key(patch.get("calendarIds"));
+            match client
+                .execute(
+                    "INSERT INTO calendar_events (account_email, id, calendar_id, object, updated_at)
+                     VALUES ($1, $2, $3, $4, clock_timestamp())",
+                    &[&account, &id, &calendar_id, &patch],
+                )
+                .await
+            {
+                Ok(_) => created.insert(client_id.clone(), json!({ "id": id })),
+                Err(e) => not_created.insert(
+                    client_id.clone(),
+                    json!({ "type": "serverFail", "description": e.to_string() }),
+                ),
+            };
+        }
+    }
+
+    let mut updated = Map::new();
+    let mut not_updated = Map::new();
+    if let Some(Value::Object(update)) = args.get("update") {
+        for (id, patch) in update {
+            let row = client
+                .query_opt(
+                    "SELECT object FROM calendar_events WHERE account_email = $1 AND id = $2",
+                    &[&account, &id],
+                )
+                .await
+                .ok()
+                .flatten();
+            match row {
+                Some(r) => {
+                    let mut obj: Value = r.get("object");
+                    apply_patch(&mut obj, patch);
+                    let calendar_id = first_key(obj.get("calendarIds"));
+                    match client
+                        .execute(
+                            "UPDATE calendar_events SET object = $3, calendar_id = $4, updated_at = clock_timestamp()
+                             WHERE account_email = $1 AND id = $2",
+                            &[&account, &id, &obj, &calendar_id],
+                        )
+                        .await
+                    {
+                        Ok(_) => updated.insert(id.clone(), json!(null)),
+                        Err(e) => not_updated.insert(
+                            id.clone(),
+                            json!({ "type": "serverFail", "description": e.to_string() }),
+                        ),
+                    };
+                }
+                None => {
+                    not_updated.insert(id.clone(), json!({ "type": "notFound" }));
+                }
+            }
+        }
+    }
+
+    let mut destroyed = Vec::new();
+    let mut not_destroyed = Map::new();
+    if let Some(Value::Array(ids)) = args.get("destroy") {
+        for id_value in ids {
+            if let Some(id) = id_value.as_str() {
+                match client
+                    .execute(
+                        "DELETE FROM calendar_events WHERE account_email = $1 AND id = $2",
+                        &[&account, &id],
+                    )
+                    .await
+                {
+                    Ok(0) => {
+                        not_destroyed.insert(id.to_string(), json!({ "type": "notFound" }));
+                    }
+                    Ok(_) => destroyed.push(json!(id)),
+                    Err(e) => {
+                        not_destroyed.insert(
+                            id.to_string(),
+                            json!({ "type": "serverFail", "description": e.to_string() }),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    json!({
+        "accountId": account,
+        "oldState": old_state,
+        "newState": collab_state(client, account, "calendar_events").await,
+        "created": Value::Object(created),
+        "notCreated": Value::Object(not_created),
+        "updated": Value::Object(updated),
+        "notUpdated": Value::Object(not_updated),
+        "destroyed": destroyed,
+        "notDestroyed": Value::Object(not_destroyed),
+    })
+}
+
+// ------------------------------ Contacts -----------------------------------
+
+fn contact_display_name(obj: &Value) -> String {
+    if let Some(full) = obj
+        .get("name")
+        .and_then(|n| n.get("full"))
+        .and_then(|v| v.as_str())
+    {
+        if !full.is_empty() {
+            return full.to_string();
+        }
+    }
+    if let Some(components) = obj
+        .get("name")
+        .and_then(|n| n.get("components"))
+        .and_then(|v| v.as_array())
+    {
+        let joined: Vec<&str> = components
+            .iter()
+            .filter_map(|c| c.get("value").and_then(|v| v.as_str()))
+            .collect();
+        if !joined.is_empty() {
+            return joined.join(" ");
+        }
+    }
+    if let Some(address) = obj
+        .get("emails")
+        .and_then(|v| v.as_object())
+        .and_then(|m| m.values().next())
+        .and_then(|e| e.get("address"))
+        .and_then(|v| v.as_str())
+    {
+        return address.to_string();
+    }
+    "Unnamed contact".to_string()
+}
+
+fn contact_matches(obj: &Value, filter: Option<&Value>) -> bool {
+    let Some(filter) = filter else {
+        return true;
+    };
+    let needle = match filter
+        .get("text")
+        .or_else(|| filter.get("name"))
+        .or_else(|| filter.get("email"))
+        .and_then(|v| v.as_str())
+    {
+        Some(t) if !t.is_empty() => t.to_lowercase(),
+        _ => return true,
+    };
+    let mut hay = contact_display_name(obj).to_lowercase();
+    if let Some(emails) = obj.get("emails").and_then(|v| v.as_object()) {
+        for email in emails.values() {
+            if let Some(address) = email.get("address").and_then(|v| v.as_str()) {
+                hay.push(' ');
+                hay.push_str(&address.to_lowercase());
+            }
+        }
+    }
+    if let Some(orgs) = obj.get("organizations") {
+        let values: Vec<&Value> = match orgs {
+            Value::Array(a) => a.iter().collect(),
+            Value::Object(m) => m.values().collect(),
+            _ => Vec::new(),
+        };
+        for org in values {
+            if let Some(name) = org.get("name").and_then(|v| v.as_str()) {
+                hay.push(' ');
+                hay.push_str(&name.to_lowercase());
+            }
+        }
+    }
+    if let Some(notes) = obj.get("notes").and_then(|v| v.as_object()) {
+        for note in notes.values() {
+            if let Some(text) = note.get("note").and_then(|v| v.as_str()) {
+                hay.push(' ');
+                hay.push_str(&text.to_lowercase());
+            }
+        }
+    }
+    hay.contains(&needle)
+}
+
+pub async fn contact_card_query(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let filter = args.get("filter");
+    let rows = client
+        .query(
+            "SELECT id, object FROM contacts WHERE account_email = $1",
+            &[&account],
+        )
+        .await
+        .unwrap_or_default();
+
+    let mut matched: Vec<(String, Value)> = rows
+        .iter()
+        .filter_map(|row| {
+            let id: String = row.get("id");
+            let obj: Value = row.get("object");
+            if contact_matches(&obj, filter) {
+                Some((id, obj))
+            } else {
+                None
+            }
+        })
+        .collect();
+    matched.sort_by(|a, b| {
+        contact_display_name(&a.1)
+            .to_lowercase()
+            .cmp(&contact_display_name(&b.1).to_lowercase())
+    });
+
+    let total = matched.len();
+    let position = args.get("position").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let limit = args
+        .get("limit")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(u64::MAX) as usize;
+    let ids: Vec<Value> = matched
+        .into_iter()
+        .skip(position)
+        .take(limit)
+        .map(|(id, _)| json!(id))
+        .collect();
+
+    json!({
+        "accountId": account,
+        "queryState": collab_state(client, account, "contacts").await,
+        "canCalculateChanges": false,
+        "position": position,
+        "total": total,
+        "ids": ids,
+    })
+}
+
+pub async fn contact_card_get(client: &Client, account: &str, args: &Value) -> Value {
+    let ids = extract_ids(args).unwrap_or_default();
+    let mut list = Vec::new();
+    let mut not_found = Vec::new();
+    for id in ids {
+        let row = client
+            .query_opt(
+                "SELECT object FROM contacts WHERE account_email = $1 AND id = $2",
+                &[&account, &id],
+            )
+            .await
+            .ok()
+            .flatten();
+        match row {
+            Some(r) => {
+                let mut obj = r
+                    .get::<_, Value>("object")
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default();
+                obj.insert("id".to_string(), json!(id));
+                obj.entry("@type".to_string()).or_insert(json!("Card"));
+                list.push(Value::Object(obj));
+            }
+            None => not_found.push(json!(id)),
+        }
+    }
+    json!({
+        "accountId": account,
+        "state": collab_state(client, account, "contacts").await,
+        "list": list,
+        "notFound": not_found,
+    })
+}
+
+pub async fn contact_card_set(client: &Client, account: &str, args: &Value) -> Value {
+    ensure_default_objects(client, account).await;
+    let old_state = collab_state(client, account, "contacts").await;
+
+    let mut created = Map::new();
+    let mut not_created = Map::new();
+    if let Some(Value::Object(create)) = args.get("create") {
+        for (client_id, patch) in create {
+            let id = Uuid::new_v4().to_string();
+            let address_book_id = first_key(patch.get("addressBookIds"));
+            match client
+                .execute(
+                    "INSERT INTO contacts (account_email, id, address_book_id, object, updated_at)
+                     VALUES ($1, $2, $3, $4, clock_timestamp())",
+                    &[&account, &id, &address_book_id, &patch],
+                )
+                .await
+            {
+                Ok(_) => created.insert(client_id.clone(), json!({ "id": id })),
+                Err(e) => not_created.insert(
+                    client_id.clone(),
+                    json!({ "type": "serverFail", "description": e.to_string() }),
+                ),
+            };
+        }
+    }
+
+    let mut updated = Map::new();
+    let mut not_updated = Map::new();
+    if let Some(Value::Object(update)) = args.get("update") {
+        for (id, patch) in update {
+            let row = client
+                .query_opt(
+                    "SELECT object FROM contacts WHERE account_email = $1 AND id = $2",
+                    &[&account, &id],
+                )
+                .await
+                .ok()
+                .flatten();
+            match row {
+                Some(r) => {
+                    let mut obj: Value = r.get("object");
+                    apply_patch(&mut obj, patch);
+                    let address_book_id = first_key(obj.get("addressBookIds"));
+                    match client
+                        .execute(
+                            "UPDATE contacts SET object = $3, address_book_id = $4, updated_at = clock_timestamp()
+                             WHERE account_email = $1 AND id = $2",
+                            &[&account, &id, &obj, &address_book_id],
+                        )
+                        .await
+                    {
+                        Ok(_) => updated.insert(id.clone(), json!(null)),
+                        Err(e) => not_updated.insert(
+                            id.clone(),
+                            json!({ "type": "serverFail", "description": e.to_string() }),
+                        ),
+                    };
+                }
+                None => {
+                    not_updated.insert(id.clone(), json!({ "type": "notFound" }));
+                }
+            }
+        }
+    }
+
+    let mut destroyed = Vec::new();
+    let mut not_destroyed = Map::new();
+    if let Some(Value::Array(ids)) = args.get("destroy") {
+        for id_value in ids {
+            if let Some(id) = id_value.as_str() {
+                match client
+                    .execute(
+                        "DELETE FROM contacts WHERE account_email = $1 AND id = $2",
+                        &[&account, &id],
+                    )
+                    .await
+                {
+                    Ok(0) => {
+                        not_destroyed.insert(id.to_string(), json!({ "type": "notFound" }));
+                    }
+                    Ok(_) => destroyed.push(json!(id)),
+                    Err(e) => {
+                        not_destroyed.insert(
+                            id.to_string(),
+                            json!({ "type": "serverFail", "description": e.to_string() }),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    json!({
+        "accountId": account,
+        "oldState": old_state,
+        "newState": collab_state(client, account, "contacts").await,
+        "created": Value::Object(created),
+        "notCreated": Value::Object(not_created),
+        "updated": Value::Object(updated),
+        "notUpdated": Value::Object(not_updated),
+        "destroyed": destroyed,
+        "notDestroyed": Value::Object(not_destroyed),
+    })
+}
+
+// ------------------- RFC 8620 §5.3 result references -----------------------
+
+/// Replace `#arg` back-references with values evaluated from prior responses.
+fn resolve_result_refs(args: &Value, prior: &HashMap<String, Value>) -> Value {
+    let Some(map) = args.as_object() else {
+        return args.clone();
+    };
+    let mut out = map.clone();
+    let mut resolved: Vec<(String, Value, String)> = Vec::new();
+    for (key, value) in map {
+        if let Some(stripped) = key.strip_prefix('#') {
+            if let Some(evaluated) = eval_result_ref(value, prior) {
+                resolved.push((stripped.to_string(), evaluated, key.clone()));
+            }
+        }
+    }
+    for (stripped, value, original) in resolved {
+        out.remove(&original);
+        out.insert(stripped, value);
+    }
+    Value::Object(out)
+}
+
+fn eval_result_ref(reference: &Value, prior: &HashMap<String, Value>) -> Option<Value> {
+    let result_of = reference.get("resultOf")?.as_str()?;
+    let path = reference.get("path")?.as_str()?;
+    eval_path(prior.get(result_of)?, path)
+}
+
+/// Minimal JSON pointer walk supporting object keys, array indices and `*`.
+fn eval_path(base: &Value, path: &str) -> Option<Value> {
+    let mut current = vec![base.clone()];
+    for segment in path.split('/').filter(|s| !s.is_empty()) {
+        let mut next = Vec::new();
+        for value in current {
+            match segment {
+                "*" => {
+                    if let Value::Array(items) = value {
+                        next.extend(items);
+                    }
+                }
+                _ => {
+                    if let Value::Object(map) = &value {
+                        if let Some(found) = map.get(segment) {
+                            next.push(found.clone());
+                        }
+                    }
+                }
+            }
+        }
+        current = next;
+    }
+    Some(match current.len() {
+        0 => Value::Array(Vec::new()),
+        1 => current.pop().unwrap(),
+        _ => {
+            let mut flat = Vec::new();
+            for value in current {
+                match value {
+                    Value::Array(items) => flat.extend(items),
+                    other => flat.push(other),
+                }
+            }
+            Value::Array(flat)
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -853,5 +1757,32 @@ mod tests {
         let (email, pass) = parse_basic(&h).unwrap();
         assert_eq!(email, "user@x.local");
         assert_eq!(pass, "pw");
+    }
+
+    #[test]
+    fn resolves_result_reference_ids() {
+        let mut prior = HashMap::new();
+        prior.insert("0".to_string(), json!({ "ids": ["a", "b"], "total": 2 }));
+        let args = json!({
+            "accountId": "u@x",
+            "#ids": { "resultOf": "0", "name": "CalendarEvent/query", "path": "/ids" }
+        });
+        let resolved = resolve_result_refs(&args, &prior);
+        assert_eq!(resolved["ids"], json!(["a", "b"]));
+        assert!(resolved.get("#ids").is_none());
+    }
+
+    #[test]
+    fn resolves_wildcard_result_reference() {
+        let mut prior = HashMap::new();
+        prior.insert(
+            "0".to_string(),
+            json!({ "list": [{ "id": "t1", "emailIds": ["e1", "e2"] }] }),
+        );
+        let args = json!({
+            "#ids": { "resultOf": "0", "name": "Thread/get", "path": "/list/*/emailIds" }
+        });
+        let resolved = resolve_result_refs(&args, &prior);
+        assert_eq!(resolved["ids"], json!(["e1", "e2"]));
     }
 }
