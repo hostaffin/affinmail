@@ -245,12 +245,20 @@ fn row_to_alias(row: &Row) -> Alias {
 }
 
 /// Domains
-pub async fn create_domain(client: &Client, domain: &str, active: bool) -> DbResult<Domain> {
+pub async fn create_domain(
+    client: &Client,
+    domain: &str,
+    active: bool,
+    max_mailboxes: i32,
+    disk_quota_mb: i64,
+) -> DbResult<Domain> {
+    ensure_plan_limit_schema(client).await?;
     let row = client
         .query_one(
-            "INSERT INTO mail_domains (domain, active) VALUES ($1, $2)
+            "INSERT INTO mail_domains (domain, active, max_mailboxes, disk_quota_mb)
+             VALUES ($1, $2, $3, $4)
              RETURNING id, domain, active, created_at",
-            &[&domain, &active],
+            &[&domain, &active, &max_mailboxes, &disk_quota_mb],
         )
         .await?;
     Ok(row_to_domain(&row))
@@ -507,6 +515,32 @@ pub async fn ensure_suspension_schema(client: &Client) -> DbResult<()> {
         .batch_execute("SELECT pg_advisory_xact_lock(7146202302)")
         .await?;
     match client.batch_execute(SUSPENSION_SCHEMA_SQL).await {
+        Ok(_) => {
+            client.batch_execute("COMMIT").await?;
+            Ok(())
+        }
+        Err(e) => {
+            let _ = client.batch_execute("ROLLBACK").await;
+            Err(e.into())
+        }
+    }
+}
+
+/// Migration 010: per-domain plan limits on `mail_domains`. Idempotent and
+/// serialised, so scratch/test stores need no hand-applied migration and
+/// concurrent callers never race the ADD COLUMN.
+pub async fn ensure_plan_limit_schema(client: &Client) -> DbResult<()> {
+    client.batch_execute("BEGIN").await?;
+    client
+        .batch_execute("SELECT pg_advisory_xact_lock(7146202310)")
+        .await?;
+    match client
+        .batch_execute(
+            "ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS max_mailboxes INTEGER NOT NULL DEFAULT 5;
+             ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS disk_quota_mb BIGINT NOT NULL DEFAULT 10240;",
+        )
+        .await
+    {
         Ok(_) => {
             client.batch_execute("COMMIT").await?;
             Ok(())

@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>AffinMail — Domain Panel</title>
+<style>
+:root{
+  --ink:#0d1522; --ink-soft:#3a4a5e; --muted:#66768a; --muted-2:#8d9aab;
+  --bg:#f4f5f7; --paper:#ffffff; --line:#d7dee8; --line-2:#e6ebf1;
+  --navy:#0e1626; --navy-2:#16202f; --navy-ink:#c8d3e0; --navy-ink-dim:#8595a8;
+  --accent:#1d4ed8; --accent-dark:#1a44bd; --accent-bg:#eef2fd;
+  --ok:#0f7a4d; --ok-bg:#eef7f1; --ok-line:#c3e0cf;
+  --warn:#8a5a00; --warn-bg:#faf3e2; --warn-line:#e7d6a8;
+  --bad:#b42318; --bad-bg:#fdeeed; --bad-line:#f0cbc7;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;border-radius:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.icon{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon.sm{width:15px;height:15px}
+.icon.lg{width:22px;height:22px}
+
+/* ---------- brand mark: square, bordered ---------- */
+.mark{width:36px;height:36px;display:grid;place-items:center;flex:none;border:1px solid var(--line);background:#fff}
+.mark svg{width:20px;height:20px}
+.mark.on-dark{border-color:rgba(255,255,255,.22);background:var(--navy-2)}
+
+/* ---------- login: flat solid bg, sharp card ---------- */
+.login{position:fixed;inset:0;display:grid;place-items:center;padding:24px;overflow:auto;background:var(--navy)}
+.login-card{width:min(420px,100%);background:var(--paper);border:1px solid #20304a;
+  padding:32px;box-shadow:6px 6px 0 0 #18233a}
+.login .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.brand-sub{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.login h1{font-size:22px;line-height:1.25;letter-spacing:-.025em;margin:0 0 8px;font-weight:660}
+.login .lead{margin:0 0 22px;color:var(--muted);font-size:13px;max-width:38ch}
+.login-back{margin-top:22px;font-size:11px;color:var(--muted-2);letter-spacing:.04em;text-transform:uppercase}
+
+/* ---------- fields ---------- */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+label{font-size:11px;font-weight:600;color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;
+  font-size:13.5px;transition:border-color .12s}
+input::-moz-placeholder{color:var(--muted-2)}
+input::placeholder{color:var(--muted-2)}
+input:focus{outline:none;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* ---------- buttons: square, flat ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;
+  letter-spacing:.02em;padding:10px 16px;border:1px solid transparent;cursor:pointer;white-space:nowrap;
+  transition:background .12s,border-color .12s,color .12s}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+.btn-ghost{background:#fff;border-color:var(--line);color:var(--ink-soft)}
+.btn-ghost:hover{background:var(--bg);border-color:#c2ccd9}
+.btn-danger{background:#fff;border-color:var(--bad-line);color:var(--bad)}
+.btn-danger:hover{background:var(--bad-bg)}
+.btn-sm{padding:6px 10px;font-size:12px;gap:6px}
+.btn-block{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.loading{cursor:progress;opacity:.55}
+
+/* ---------- messages ---------- */
+.msg{display:none;margin-top:14px;padding:10px 12px;font-size:13px;line-height:1.45;border:1px solid transparent}
+.msg.ok{display:block;background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.msg.bad{display:block;background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+
+/* ---------- impersonation banner (admin SSO) ---------- */
+.sso-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 26px;background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--warn);font-size:12.5px}
+.sso-banner .sso-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sso-banner button{flex:none}
+.cell-actions .btn+.btn{margin-left:6px}
+
+/* ---------- app shell ---------- */
+.app{display:flex;min-height:100vh}
+.sidebar{position:fixed;z-index:40;top:0;left:0;bottom:0;width:250px;display:flex;flex-direction:column;
+  background:var(--navy);color:var(--navy-ink);padding:16px 12px;border-right:1px solid #1c2638;transition:transform .22s ease}
+.side-brand{display:flex;align-items:center;gap:11px;padding:6px 8px 16px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:14px}
+.side-brand .brand-name{color:#fff}
+.side-brand .brand-sub{color:var(--navy-ink-dim)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  padding:9px 11px;border:1px solid transparent;background:transparent;color:var(--navy-ink);cursor:pointer;
+  font-size:13.5px;font-weight:500;transition:background .12s,color .12s}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav-item.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.nav-ico{display:grid;place-items:center;opacity:.85}
+.nav-item.active .nav-ico{opacity:1}
+.side-foot{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.btn-logout{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;
+  background:transparent;border:1px solid rgba(255,255,255,.16);color:var(--navy-ink);cursor:pointer;font-size:13px;transition:background .12s,color .12s,border-color .12s}
+.btn-logout:hover{background:rgba(220,38,38,.18);border-color:rgba(248,113,113,.45);color:#fecaca}
+
+.content{flex:1;min-width:0;margin-left:250px;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;
+  padding:14px 26px;background:#fff;border-bottom:1px solid var(--line)}
+.menu-btn{display:none;padding:8px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink-soft)}
+.topbar-titles{min-width:0}
+.topbar h1{font-size:17px;font-weight:650;letter-spacing:-.02em;margin:0}
+.topbar .sub{font-size:12.5px;color:var(--muted);margin:1px 0 0}
+.topbar-sp{flex:1}
+.domain-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;
+  background:#fff;border:1px solid var(--line);color:var(--ink-soft);font-family:var(--mono);font-size:12px;max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domain-chip .dot{width:7px;height:7px;background:var(--accent);flex:none}
+
+.views{width:100%;max-width:1040px;margin:0 auto;padding:26px 26px 64px;animation:rise .28s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}}
+
+/* ---------- cards + sections ---------- */
+.card{background:var(--paper);border:1px solid var(--line)}
+.card+.card{margin-top:16px}
+.card-title{font-size:14px;font-weight:650;letter-spacing:-.01em;margin:0}
+.pad{padding:20px}
+.card-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:16px}
+.card-desc{font-size:12.5px;color:var(--muted);margin:3px 0 0;max-width:62ch}
+
+/* hero */
+.hero{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 24px;flex-wrap:wrap}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.hero-domain{font-size:26px;font-weight:680;letter-spacing:-.025em;margin:0;font-family:var(--mono);word-break:break-all}
+.hero-owner{text-align:right;min-width:0}
+.hero-owner .lbl{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted-2);display:block;margin-bottom:5px}
+.hero-owner strong{font-size:14px;font-weight:600;font-family:var(--mono);word-break:break-all}
+
+/* stats */
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:16px}
+.stat{position:relative;padding:20px;display:flex;flex-direction:column;gap:4px}
+.stat .stat-ico{position:absolute;top:18px;right:18px;width:34px;height:34px;display:grid;place-items:center;
+  border:1px solid var(--line);background:#fff;color:var(--accent)}
+.stat b{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15;font-family:var(--mono)}
+.stat .lbl{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.stat-link{margin-top:12px;align-self:flex-start;background:none;border:none;padding:0;cursor:pointer;
+  color:var(--accent);font-size:12px;font-weight:600;letter-spacing:.02em;display:inline-flex;align-items:center;gap:5px}
+.stat-link:hover{color:var(--accent-dark);text-decoration:underline}
+
+/* forms */
+.inline-form{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end}
+.inline-form .field{margin:0}
+.inline-form.four{grid-template-columns:1fr auto}
+.inline-form .btn{align-self:end}
+
+/* tables */
+.table-head{display:flex;align-items:center;gap:10px;padding:18px 20px 0}
+.count-tag{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink-soft);background:#fff;
+  border:1px solid var(--line);padding:2px 9px;font-family:var(--mono)}
+.table-wrap{overflow-x:auto;padding:6px 8px 8px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;
+  padding:12px 12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+tbody tr{transition:background .1s}
+tbody tr:hover{background:#f4f5f7}
+tbody tr:last-child td{border-bottom:none}
+.cell-mono{font-family:var(--mono);font-size:12.5px;color:var(--ink-soft)}
+.cell-email{font-family:var(--mono);font-size:12.5px}
+.cell-actions{text-align:right;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  padding:3px 8px;border:1px solid}
+.tag-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+.tag-warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
+
+/* empty state */
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 20px;text-align:center;color:var(--muted)}
+.empty svg{color:#adbacb;margin-bottom:6px}
+.empty strong{color:var(--ink);font-size:14px;font-weight:600}
+.empty p{margin:0;font-size:12.5px;max-width:42ch}
+
+/* revealed key */
+.reveal{margin-top:16px;padding:16px;background:#fafbfd;border:1px solid var(--line)}
+.reveal strong{display:block;font-size:11px;color:var(--ink-soft);margin-bottom:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.reveal-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);padding:9px 11px;
+  font-family:var(--mono);font-size:12.5px;word-break:break-all;color:var(--ink)}
+
+/* dialog */
+.dialog{border:1px solid var(--line);padding:0;width:min(430px,92vw);color:var(--ink);
+  box-shadow:6px 6px 0 0 rgba(13,21,34,.16)}
+.dialog::backdrop{background:rgba(14,22,38,.6)}
+.dialog .pad{padding:24px}
+.dialog h3{font-size:16px;font-weight:660;letter-spacing:-.02em;margin:0 0 4px}
+.dialog .sub{font-size:12.5px;color:var(--muted);margin:0 0 18px;word-break:break-word}
+.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+
+/* scrim for mobile sidebar */
+.scrim{display:none;position:fixed;inset:0;z-index:35;background:rgba(14,22,38,.5)}
+.app.sidebar-open .scrim{display:block}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .app.sidebar-open .sidebar{transform:translateX(0)}
+  .content{margin-left:0}
+  .menu-btn{display:inline-flex}
+  .views{padding:20px 16px 56px}
+  .topbar{padding:12px 16px}
+  .domain-chip{display:none}
+  .inline-form,.inline-form.four{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr}
+  .hero-domain{font-size:22px}
+  .hero-owner{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginView" class="login">
+  <div class="login-card">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 6 24 26M16 6 8 26M11.6 19h8.8" stroke="#0d1522" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>
+      </span>
+      <div><div class="brand-name">AffinMail</div><div class="brand-sub">Domain Panel</div></div>
+    </div>
+    <h1>Sign in to your domain</h1>
+    <p class="lead">Use the email and password issued when this domain was provisioned.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginEmail">Provisioning email</label>
+        <input id="loginEmail" type="email" autocomplete="username" placeholder="owner@yourdomain" required>
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Sign in</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+    <div class="login-back">Runs offline over your local connection.</div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="panelView" class="app hidden">
+  <div class="scrim" id="scrim"></div>
+
+  <aside class="sidebar">
+    <div class="side-brand">
+      <span class="mark on-dark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 6 24 26M16 6 8 26M11.6 19h8.8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="square" fill="none"/></svg>
+      </span>
+      <div><div class="brand-name">AffinMail</div><div class="brand-sub">Domain Panel</div></div>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <button class="nav-item active" data-view="overview">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span>
+        <span>Overview</span>
+      </button>
+      <button class="nav-item" data-view="mailboxes">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 7 9 6 9-6"/></svg></span>
+        <span>Mailboxes</span>
+      </button>
+      <button class="nav-item" data-view="aliases">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><path d="M3 7h13"/><path d="m13 4 3 3-3 3"/><path d="M21 17H8"/><path d="m11 20-3-3 3-3"/></svg></span>
+        <span>Aliases</span>
+      </button>
+      <button class="nav-item" data-view="keys">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg></span>
+        <span>API Keys</span>
+      </button>
+    </nav>
+    <div class="side-foot">
+      <button class="btn-logout" id="logoutBtn">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div id="ssoBanner" class="sso-banner hidden">
+      <span class="sso-text" id="ssoBannerText">Admin SSO — you are viewing this domain as its owner.</span>
+      <button class="btn btn-sm btn-ghost" id="ssoExit" type="button">Exit panel</button>
+    </div>
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Open navigation">
+        <svg class="icon lg" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-titles">
+        <h1 id="viewTitle">Overview</h1>
+        <p class="sub" id="viewSub">A snapshot of your mail domain.</p>
+      </div>
+      <div class="topbar-sp"></div>
+      <span class="domain-chip"><span class="dot"></span><span id="hdrDomain">—</span></span>
+    </header>
+
+    <main class="views">
+      <!-- overview -->
+      <section id="view-overview" class="view">
+        <div class="card hero">
+          <div>
+            <p class="eyebrow">Your domain</p>
+            <h2 class="hero-domain" id="ovDomain">—</h2>
+          </div>
+          <div class="hero-owner">
+            <span class="lbl">Owner</span>
+            <strong id="statOwner">—</strong>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <article class="card stat">
+            <span class="stat-ico"><svg class="icon lg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 7 9 6 9-6"/></svg></span>
+            <b id="statMailboxes">–</b><span class="lbl">Mailboxes</span>
+            <button class="stat-link" data-view="mailboxes">Manage mailboxes</button>
+          </article>
+          <article class="card stat">
+            <span class="stat-ico"><svg class="icon lg" viewBox="0 0 24 24"><path d="M3 7h13"/><path d="m13 4 3 3-3 3"/><path d="M21 17H8"/><path d="m11 20-3-3 3-3"/></svg></span>
+            <b id="statAliases">–</b><span class="lbl">Aliases</span>
+            <button class="stat-link" data-view="aliases">Manage aliases</button>
+          </article>
+          <article class="card stat">
+            <span class="stat-ico"><svg class="icon lg" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+            <b id="statStorage">–</b><span class="lbl">Storage</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- mailboxes -->
+      <section id="view-mailboxes" class="view hidden">
+        <div class="card pad">
+          <div class="card-head">
+            <div><h3 class="card-title">Add a mailbox</h3><p class="card-desc">Create a new address on this domain and set its password.</p></div>
+          </div>
+          <form id="mbForm" class="inline-form">
+            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" placeholder="name@yourdomain" required></div>
+            <div class="field"><label for="mbPassword">Password</label><input id="mbPassword" type="password" placeholder="At least 8 characters" minlength="8" required></div>
+            <button class="btn btn-primary" id="mbCreate" type="submit">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create mailbox
+            </button>
+          </form>
+          <div class="msg" id="mbMsg"></div>
+        </div>
+        <div class="card">
+          <div class="table-head"><h3 class="card-title">Mailboxes</h3><span class="count-tag" id="mbCount">0</span></div>
+          <div class="table-wrap" id="mbWrap">
+            <table><thead><tr><th>Email</th><th>Quota</th><th>Status</th><th></th></tr></thead><tbody id="mbBody"></tbody></table>
+          </div>
+          <div class="empty hidden" id="mbEmpty">
+            <svg class="icon lg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 7 9 6 9-6"/></svg>
+            <strong>No mailboxes yet</strong>
+            <p>Create your first mailbox to start sending and receiving mail for this domain.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- aliases -->
+      <section id="view-aliases" class="view hidden">
+        <div class="card pad">
+          <div class="card-head">
+            <div><h3 class="card-title">Add an alias</h3><p class="card-desc">Forward an address on this domain to another inbox.</p></div>
+          </div>
+          <form id="alForm" class="inline-form">
+            <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" placeholder="alias@yourdomain" required></div>
+            <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" placeholder="real@anywhere" required></div>
+            <button class="btn btn-primary" id="alCreate" type="submit">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create alias
+            </button>
+          </form>
+          <div class="msg" id="alMsg"></div>
+        </div>
+        <div class="card">
+          <div class="table-head"><h3 class="card-title">Aliases</h3><span class="count-tag" id="alCount">0</span></div>
+          <div class="table-wrap" id="alWrap">
+            <table><thead><tr><th>Source</th><th>Destination</th><th></th></tr></thead><tbody id="alBody"></tbody></table>
+          </div>
+          <div class="empty hidden" id="alEmpty">
+            <svg class="icon lg" viewBox="0 0 24 24"><path d="M3 7h13"/><path d="m13 4 3 3-3 3"/><path d="M21 17H8"/><path d="m11 20-3-3 3-3"/></svg>
+            <strong>No aliases yet</strong>
+            <p>Forward an address on this domain to another inbox.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- api keys -->
+      <section id="view-keys" class="view hidden">
+        <div class="card pad">
+          <div class="card-head">
+            <div><h3 class="card-title">Create an API key</h3><p class="card-desc">Let your own tools manage this domain. The raw key is shown once.</p></div>
+          </div>
+          <form id="keyForm" class="inline-form four">
+            <div class="field"><label for="keyName">Key name</label><input id="keyName" type="text" placeholder="e.g. billing sync" required></div>
+            <button class="btn btn-primary" id="keyCreate" type="submit">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create key
+            </button>
+          </form>
+          <div id="newKey"></div>
+          <div class="msg" id="keyMsg"></div>
+        </div>
+        <div class="card">
+          <div class="table-head"><h3 class="card-title">API keys</h3><span class="count-tag" id="keyCount">0</span></div>
+          <div class="table-wrap" id="keyWrap">
+            <table><thead><tr><th>Name</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody id="keyBody"></tbody></table>
+          </div>
+          <div class="empty hidden" id="keyEmpty">
+            <svg class="icon lg" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg>
+            <strong>No API keys yet</strong>
+            <p>Create a key to let your own tools manage this domain.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ RESET PASSWORD DIALOG ============ -->
+<dialog id="pwDialog" class="dialog">
+  <div class="pad">
+    <h3>Reset password</h3>
+    <p class="sub" id="pwWho">Set a new password for this mailbox.</p>
+    <div class="field">
+      <label for="pwInput">New password</label>
+      <input id="pwInput" type="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password">
+    </div>
+    <div class="msg" id="pwMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" id="pwCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="pwSubmit" type="button">Update password</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var token = function () { return sessionStorage.getItem('aff_dom_token') || ''; };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  async function api(path, opts) {
+    opts = opts || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (token()) headers.Authorization = 'Bearer ' + token();
+    if (opts.headers) for (var k in opts.headers) headers[k] = opts.headers[k];
+    var r = await fetch('/api/v1' + path, Object.assign({}, opts, { headers: headers }));
+    var body = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error((body && body.error && body.error.message) || ('HTTP ' + r.status));
+    return body;
+  }
+
+  function setMsg(id, text, ok) {
+    var el = $(id);
+    el.textContent = text || '';
+    el.className = 'msg' + (text ? (ok ? ' ok' : ' bad') : '');
+  }
+  function busy(btn, on) {
+    if (!btn) return;
+    btn.disabled = !!on;
+    btn.classList.toggle('loading', !!on);
+  }
+  function setEmpty(wrapId, emptyId, has) {
+    $(wrapId).classList.toggle('hidden', !has);
+    $(emptyId).classList.toggle('hidden', has);
+  }
+  function dd(v) { return v ? String(v).slice(0, 10) : ''; }
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
+  }
+
+  /* ---------- navigation ---------- */
+  var TITLES = {
+    overview: ['Overview', 'A snapshot of your mail domain.'],
+    mailboxes: ['Mailboxes', 'Create and manage mailboxes for this domain.'],
+    aliases: ['Aliases', 'Forward an address to one or more destinations.'],
+    keys: ['API Keys', 'Issue credentials for programmatic access.']
+  };
+  var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys'];
+
+  function showView(name) {
+    if (VIEWS.indexOf(name) < 0) name = 'overview';
+    VIEWS.forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== name); });
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) {
+      b.classList.toggle('active', b.dataset.view === name);
+    });
+    $('viewTitle').textContent = TITLES[name][0];
+    $('viewSub').textContent = TITLES[name][1];
+    document.getElementById('panelView').classList.remove('sidebar-open');
+  }
+
+  document.addEventListener('click', function (e) {
+    var nav = e.target.closest('[data-view]');
+    if (nav) { showView(nav.dataset.view); return; }
+    if (e.target.closest('#menuBtn')) { document.getElementById('panelView').classList.toggle('sidebar-open'); return; }
+    if (e.target.closest('#scrim')) { document.getElementById('panelView').classList.remove('sidebar-open'); }
+  });
+
+  /* ---------- data loading ---------- */
+  function renderMailboxes(list) {
+    setEmpty('mbWrap', 'mbEmpty', list.length > 0);
+    $('mbCount').textContent = list.length;
+    $('mbBody').innerHTML = list.map(function (m) {
+      var status = m.active ? '<span class="tag tag-ok">Active</span>' : '<span class="tag tag-warn">Suspended</span>';
+      return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
+        + '<td class="cell-mono">' + esc(m.quota_mb) + ' MB</td>'
+        + '<td>' + status + '</td>'
+        + '<td class="cell-actions"><button class="btn btn-sm btn-primary" data-action="open-webmail" data-id="' + esc(m.id) + '">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'
+        + '<button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button></td></tr>';
+    }).join('');
+  }
+  function renderAliases(list) {
+    setEmpty('alWrap', 'alEmpty', list.length > 0);
+    $('alCount').textContent = list.length;
+    $('alBody').innerHTML = list.map(function (a) {
+      return '<tr><td class="cell-email">' + esc(a.source) + '</td>'
+        + '<td class="cell-mono">' + esc(a.destination) + '</td>'
+        + '<td class="cell-actions"><button class="btn btn-sm btn-danger" data-action="del-alias" data-id="' + esc(a.id) + '">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7v13h12V7"/><path d="M10 11v6M14 11v6"/></svg> Delete</button></td></tr>';
+    }).join('');
+  }
+  function renderKeys(list) {
+    setEmpty('keyWrap', 'keyEmpty', list.length > 0);
+    $('keyCount').textContent = list.length;
+    $('keyBody').innerHTML = list.map(function (k) {
+      return '<tr><td>' + esc(k.name || '—') + '</td>'
+        + '<td class="cell-mono">' + esc(dd(k.created_at) || '—') + '</td>'
+        + '<td class="cell-mono">' + (k.last_used_at ? esc(dd(k.last_used_at)) : '<span class="muted">Never</span>') + '</td>'
+        + '<td class="cell-actions"><button class="btn btn-sm btn-danger" data-action="del-key" data-id="' + esc(k.id) + '">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7v13h12V7"/><path d="M10 11v6M14 11v6"/></svg> Revoke</button></td></tr>';
+    }).join('');
+  }
+
+  async function loadAll() {
+    var res = await Promise.all([
+      api('/domain/overview'),
+      api('/domain/mailboxes'),
+      api('/domain/aliases'),
+      api('/domain/api-keys')
+    ]);
+    var ov = res[0];
+    $('hdrDomain').textContent = ov.domain;
+    $('ovDomain').textContent = ov.domain;
+    var pu = ov.plan_usage || {};
+    $('statMailboxes').textContent = (pu.mailboxes_limit != null)
+      ? pu.mailboxes_used + ' / ' + pu.mailboxes_limit
+      : ov.mailboxes;
+    $('statAliases').textContent = ov.aliases;
+    $('statStorage').textContent = (pu.storage_limit_bytes != null)
+      ? fmtBytes(pu.storage_used_bytes) + ' / ' + fmtBytes(pu.storage_limit_bytes)
+      : '–';
+    $('statOwner').textContent = ov.email;
+    renderMailboxes(res[1].mailboxes || []);
+    renderAliases(res[2].aliases || []);
+    renderKeys(res[3].api_keys || []);
+  }
+
+  /* ---------- row actions ---------- */
+  var pwTarget = null;
+  function openReset(id, email) {
+    pwTarget = id;
+    $('pwWho').textContent = 'Set a new password for ' + email + '.';
+    $('pwInput').value = '';
+    setMsg('pwMsg', '', true);
+    $('pwDialog').showModal();
+    $('pwInput').focus();
+  }
+
+  $('pwCancel').addEventListener('click', function () { $('pwDialog').close(); });
+  $('pwSubmit').addEventListener('click', async function () {
+    var pw = $('pwInput').value;
+    if (pw.length < 8) { setMsg('pwMsg', 'Password must be at least 8 characters.', false); return; }
+    busy(this, true);
+    try {
+      await api('/domain/mailboxes/' + encodeURIComponent(pwTarget) + '/password', { method: 'PUT', body: JSON.stringify({ password: pw }) });
+      $('pwDialog').close();
+      setMsg('mbMsg', 'Password updated.', true);
+    } catch (e) { setMsg('pwMsg', e.message, false); }
+    busy(this, false);
+  });
+
+  $('mbBody').addEventListener('click', async function (e) {
+    var open = e.target.closest('[data-action="open-webmail"]');
+    if (open) {
+      busy(open, true);
+      try {
+        var sso = await api('/domain/mailboxes/' + encodeURIComponent(open.dataset.id) + '/sso', { method: 'POST' });
+        var url = window.location.protocol + '//' + window.location.hostname + sso.login_url;
+        window.open(url, '_blank', 'noopener');
+      } catch (err) { setMsg('mbMsg', err.message, false); }
+      busy(open, false);
+      return;
+    }
+    var b = e.target.closest('[data-action="reset"]');
+    if (b) openReset(b.dataset.id, b.dataset.email);
+  });
+  $('alBody').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-action="del-alias"]');
+    if (!b || !confirm('Delete this alias?')) return;
+    busy(b, true);
+    try { await api('/domain/aliases/' + encodeURIComponent(b.dataset.id), { method: 'DELETE' }); loadAll(); }
+    catch (err) { setMsg('alMsg', err.message, false); busy(b, false); }
+  });
+  $('keyBody').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-action="del-key"]');
+    if (!b || !confirm('Revoke this API key?')) return;
+    busy(b, true);
+    try { await api('/domain/api-keys/' + encodeURIComponent(b.dataset.id), { method: 'DELETE' }); loadAll(); }
+    catch (err) { setMsg('keyMsg', err.message, false); busy(b, false); }
+  });
+
+  /* ---------- forms ---------- */
+  $('loginForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    busy($('loginBtn'), true);
+    try {
+      var r = await api('/domain/login', { method: 'POST', body: JSON.stringify({ email: $('loginEmail').value.trim(), password: $('loginPassword').value }) });
+      sessionStorage.setItem('aff_dom_token', r.token);
+      $('loginView').classList.add('hidden');
+      document.getElementById('panelView').classList.remove('hidden');
+      await loadAll();
+    } catch (err) { setMsg('loginMsg', err.message, false); }
+    busy($('loginBtn'), false);
+  });
+
+  $('logoutBtn').addEventListener('click', async function () {
+    try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
+    sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_sso_admin');
+    location.reload();
+  });
+
+  $('ssoExit').addEventListener('click', async function () {
+    try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
+    sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_sso_admin');
+    location.replace('/');
+  });
+
+  $('mbForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    busy($('mbCreate'), true);
+    try {
+      await api('/domain/mailboxes', { method: 'POST', body: JSON.stringify({ email: $('mbEmail').value.trim(), password: $('mbPassword').value }) });
+      setMsg('mbMsg', 'Mailbox created.', true);
+      $('mbEmail').value = ''; $('mbPassword').value = '';
+      loadAll();
+    } catch (err) { setMsg('mbMsg', err.message, false); }
+    busy($('mbCreate'), false);
+  });
+
+  $('alForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    busy($('alCreate'), true);
+    try {
+      await api('/domain/aliases', { method: 'POST', body: JSON.stringify({ source: $('alSource').value.trim(), destination: $('alDest').value.trim() }) });
+      setMsg('alMsg', 'Alias created.', true);
+      $('alSource').value = ''; $('alDest').value = '';
+      loadAll();
+    } catch (err) { setMsg('alMsg', err.message, false); }
+    busy($('alCreate'), false);
+  });
+
+  $('keyForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    busy($('keyCreate'), true);
+    try {
+      var r = await api('/domain/api-keys', { method: 'POST', body: JSON.stringify({ name: $('keyName').value.trim() }) });
+      $('newKey').innerHTML = '<div class="reveal"><strong>Store this key now — it is shown only once.</strong>'
+        + '<div class="reveal-row"><code class="key">' + esc(r.key) + '</code>'
+        + '<button class="btn btn-sm btn-ghost" id="copyKey" type="button">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg> Copy</button></div></div>';
+      $('keyName').value = '';
+      setMsg('keyMsg', '', true);
+      var cb = $('copyKey');
+      if (cb) cb.addEventListener('click', function () {
+        var key = $('newKey').querySelector('code').textContent;
+        if (navigator.clipboard) navigator.clipboard.writeText(key).then(function () {
+          cb.innerHTML = '<svg class="icon sm" viewBox="0 0 24 24"><path d="m5 12 5 5L19 7"/></svg> Copied';
+        });
+      });
+      loadAll();
+    } catch (err) { setMsg('keyMsg', err.message, false); }
+    busy($('keyCreate'), false);
+  });
+
+  /* ---------- admin SSO landing + session restore ---------- */
+  function setSsoBanner(email) {
+    var banner = $('ssoBanner');
+    if (!banner) return;
+    if (email) {
+      $('ssoBannerText').textContent = 'Admin SSO — you are viewing ' + email + "'s domain as the server administrator.";
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  async function exchangeDomainSso() {
+    var st = new URLSearchParams(location.search).get('sso_token');
+    if (!st) return;
+    var r = await fetch('/api/v1/auth/sso-domain-exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: st })
+    });
+    var body = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error((body && body.error && body.error.message) || ('HTTP ' + r.status));
+    sessionStorage.setItem('aff_dom_token', body.token);
+    sessionStorage.setItem('aff_dom_sso_admin', body.email || body.domain || 'admin');
+    // Strip the one-time token so a refresh cannot replay it.
+    history.replaceState(null, '', location.pathname);
+  }
+
+  async function boot() {
+    try { await exchangeDomainSso(); }
+    catch (e) { setMsg('loginMsg', e.message || 'SSO sign-in failed', false); }
+    if (!token()) return;
+    $('loginView').classList.add('hidden');
+    document.getElementById('panelView').classList.remove('hidden');
+    var ssoEmail = sessionStorage.getItem('aff_dom_sso_admin');
+    if (ssoEmail) setSsoBanner(ssoEmail);
+    loadAll().catch(function () {
+      sessionStorage.removeItem('aff_dom_token');
+      sessionStorage.removeItem('aff_dom_sso_admin');
+      location.reload();
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

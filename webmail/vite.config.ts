@@ -1,8 +1,20 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        index: here('./index.html'),
+        // Standalone :2083 owner domain panel (plain HTML, no framework).
+        'domain-panel': here('./domain-panel/index.html'),
+      },
+    },
+  },
   server: {
     port: 3000,
     // Same paths Caddy proxies in production, so `npm run dev` talks to the real server.

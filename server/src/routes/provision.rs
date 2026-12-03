@@ -378,10 +378,16 @@ pub async fn create_account(
             if let Ok(client) = crate::provision_db::connect_db().await {
                 let domain_id = match crate::provision_db::get_domain_by_name(&client, &dom.domain_name).await {
                     Ok(Some(d)) => Some(d.id),
-                    _ => crate::provision_db::create_domain(&client, &dom.domain_name, true)
-                        .await
-                        .ok()
-                        .map(|d| d.id),
+                    _ => crate::provision_db::create_domain(
+                        &client,
+                        &dom.domain_name,
+                        true,
+                        dom.max_mailboxes,
+                        dom.disk_quota_mb,
+                    )
+                    .await
+                    .ok()
+                    .map(|d| d.id),
                 };
                 if let Some(did) = domain_id {
                     if let Ok(o) = crate::domain_panel::ensure_owner(

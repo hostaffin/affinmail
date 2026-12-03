@@ -122,11 +122,15 @@ pub async fn overview(
     let aliases = crate::provision_db::list_aliases(&client, Some(c.domain_id))
         .await
         .map_err(db_err)?;
+    let plan_usage = crate::plan_limits::domain_usage(&client, c.domain_id)
+        .await
+        .map_err(db_err)?;
     Ok(Json(json!({
         "domain": c.domain,
         "email": c.email,
         "mailboxes": mailboxes.len(),
         "aliases": aliases.len(),
+        "plan_usage": plan_usage,
     })))
 }
 
@@ -165,22 +169,38 @@ pub async fn create_mailbox(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(payload): Json<CreateMailboxPayload>,
-) -> Result<impl IntoResponse, ApiErr> {
-    let c = ctx(&state, &headers, false).await?;
+) -> Result<axum::response::Response, axum::response::Response> {
+    let c = ctx(&state, &headers, false)
+        .await
+        .map_err(|e| e.into_response())?;
     let email = payload.email.trim().to_lowercase();
     if !email.ends_with(&format!("@{}", c.domain)) {
-        return Err(err(403, "mailbox must be inside your domain"));
+        return Err(err(403, "mailbox must be inside your domain").into_response());
     }
     if payload.password.len() < 8 {
-        return Err(err(400, "password must be at least 8 characters"));
+        return Err(err(400, "password must be at least 8 characters").into_response());
     }
-    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    let quota = payload.quota_mb.unwrap_or(5120) as i64;
+    let client = crate::provision_db::connect_db()
+        .await
+        .map_err(|e| db_err(e).into_response())?;
+    // Plan limits: check before anything is written.
+    let decision = crate::plan_limits::check_domain_limits(&client, c.domain_id, quota)
+        .await
+        .map_err(|e| db_err(e).into_response())?;
+    if let Some(reason) = decision.deny {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(crate::plan_limits::rejection(reason, &decision.message)),
+        )
+            .into_response());
+    }
     let created = crate::provision_db::create_mailbox(
         &client,
         Some(c.domain_id),
         &email,
         &payload.password,
-        payload.quota_mb.unwrap_or(5120),
+        quota as i32,
     )
     .await
     .map_err(|e| {
@@ -189,8 +209,9 @@ pub async fn create_mailbox(
         } else {
             db_err(e)
         }
+        .into_response()
     })?;
-    Ok(Json(mailbox_json(&created)))
+    Ok((StatusCode::CREATED, Json(mailbox_json(&created))).into_response())
 }
 
 #[derive(Deserialize)]

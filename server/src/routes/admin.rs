@@ -165,7 +165,15 @@ pub async fn create_domain(
                 Json(ErrorResponse::new(409, "Domain already exists")),
             ));
         }
-        let created = match crate::provision_db::create_domain(&client, &name, true).await {
+        let created = match crate::provision_db::create_domain(
+            &client,
+            &name,
+            true,
+            payload.max_mailboxes.unwrap_or(25),
+            payload.disk_quota_mb.unwrap_or(51200),
+        )
+        .await
+        {
             Ok(d) => d,
             Err(e) => {
                 return Err((
@@ -824,7 +832,7 @@ pub async fn list_mailboxes(State(state): State<AppState>) -> Result<Json<Value>
 pub async fn create_mailbox(
     State(state): State<AppState>,
     Json(payload): Json<AdminCreateMailboxPayload>,
-) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<axum::response::Response, axum::response::Response> {
     let email = payload.email.to_lowercase();
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
@@ -833,7 +841,8 @@ pub async fn create_mailbox(
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         // Resolve domain_name to domain_id
@@ -843,31 +852,54 @@ pub async fn create_mailbox(
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         let domain_id = domain_row.map(|d| d.id);
+        let quota = payload.quota_limit_mb.unwrap_or(5120);
+        // Plan limits: check before anything is written.
+        if let Some(did) = domain_id {
+            let decision = match crate::plan_limits::check_domain_limits(&client, did, quota).await {
+                Ok(d) => d,
+                Err(e) => {
+                    return Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    )
+                        .into_response());
+                }
+            };
+            if let Some(reason) = decision.deny {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(crate::plan_limits::rejection(reason, &decision.message)),
+                )
+                    .into_response());
+            }
+        }
         // Generate a random password for admin-created mailboxes
         let password = uuid::Uuid::new_v4().to_string();
-        let quota = payload.quota_limit_mb.unwrap_or(5120) as i32;
-        let created = match crate::provision_db::create_mailbox(&client, domain_id, &email, &password, quota).await {
+        let created = match crate::provision_db::create_mailbox(&client, domain_id, &email, &password, quota as i32).await {
             Ok(m) => m,
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         let mbox = created.to_api(&payload.domain_name);
-        return Ok(Json(json!({ "mailbox": mbox })));
+        return Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response());
     }
     let mut mailboxes = state.mailboxes.write().unwrap();
     if mailboxes.values().any(|m| m.email == email) {
         return Err((
             StatusCode::CONFLICT,
             Json(ErrorResponse::new(409, "Mailbox already exists")),
-        ));
+        )
+            .into_response());
     }
     let id = format!("mb_{}", uuid::Uuid::new_v4().simple());
     let mbox = Mailbox {
@@ -894,7 +926,7 @@ pub async fn create_mailbox(
         created_at: chrono::Utc::now().to_rfc3339(),
     };
     mailboxes.insert(id, mbox.clone());
-    Ok(Json(json!({ "mailbox": mbox })))
+    Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response())
 }
 
 // GET /api/v1/mailboxes/:id

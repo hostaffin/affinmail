@@ -216,14 +216,14 @@ pub async fn create_domain_mailbox(
     State(state): State<AppState>,
     Path(domain): Path<String>,
     Json(payload): Json<CreateMailboxPayload>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, Response> {
     let email = payload.email.to_lowercase();
     if crate::provision_db::database_configured() {
         // F-084: enforce the domain's password policy on creation.
         if let Some(pw) = &payload.password {
             let policy = effective_password_policy(&state, &domain);
             if let Err(msg) = validate_password(&policy, pw) {
-                return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, msg))));
+                return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, msg))).into_response());
             }
         }
         let client = match crate::provision_db::connect_db().await {
@@ -232,7 +232,8 @@ pub async fn create_domain_mailbox(
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         let domain_row = match crate::provision_db::get_domain_by_name(&client, &domain).await {
@@ -241,39 +242,62 @@ pub async fn create_domain_mailbox(
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         let domain_id = domain_row.map(|d| d.id);
-        let quota = payload.quota_mb.unwrap_or(5120) as i32;
+        let quota = payload.quota_mb.unwrap_or(5120);
+        // Plan limits: check before anything is written.
+        if let Some(did) = domain_id {
+            let decision = match crate::plan_limits::check_domain_limits(&client, did, quota).await {
+                Ok(d) => d,
+                Err(e) => {
+                    return Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    )
+                        .into_response());
+                }
+            };
+            if let Some(reason) = decision.deny {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(crate::plan_limits::rejection(reason, &decision.message)),
+                )
+                    .into_response());
+            }
+        }
         // Never a known default password (GLM review, 2026-11-28): when the
         // caller omits one, generate a random secret like the admin path.
         let generated_pw = uuid::Uuid::new_v4().to_string();
-        let created = match crate::provision_db::create_mailbox(&client, domain_id, &email, payload.password.as_deref().unwrap_or(&generated_pw), quota).await {
+        let created = match crate::provision_db::create_mailbox(&client, domain_id, &email, payload.password.as_deref().unwrap_or(&generated_pw), quota as i32).await {
             Ok(m) => m,
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
-                ));
+                )
+                    .into_response());
             }
         };
         let mbox = created.to_api(&domain);
-        return Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))));
+        return Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response());
     }
     let mut mailboxes = state.mailboxes.write().unwrap();
     if mailboxes.values().any(|m| m.email == email) {
         return Err((
             StatusCode::CONFLICT,
             Json(ErrorResponse::new(409, "Mailbox already exists")),
-        ));
+        )
+            .into_response());
     }
 
     // F-084: enforce the domain's password policy on creation.
     if let Some(pw) = &payload.password {
         let policy = effective_password_policy(&state, &domain);
         if let Err(msg) = validate_password(&policy, pw) {
-            return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, msg))));
+            return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, msg))).into_response());
         }
     }
 
@@ -303,7 +327,7 @@ pub async fn create_domain_mailbox(
     };
 
     mailboxes.insert(mbox_id, mbox.clone());
-    Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))))
+    Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response())
 }
 
 // PUT /api/v1/client/mailboxes/:id

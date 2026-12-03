@@ -2,6 +2,7 @@ pub mod routes;
 pub mod mail_imap;
 pub mod jmap;
 pub mod provision_db;
+pub mod plan_limits;
 pub mod security_keys;
 pub mod spam_prefs;
 pub mod panel_auth;

@@ -319,6 +319,10 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
             <b id="statAliases">–</b><span class="lbl">Aliases</span>
             <button class="stat-link" data-view="aliases">Manage aliases</button>
           </article>
+          <article class="card stat">
+            <span class="stat-ico"><svg class="icon lg" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+            <b id="statStorage">–</b><span class="lbl">Storage</span>
+          </article>
         </div>
       </section>
 
@@ -464,6 +468,12 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     $(emptyId).classList.toggle('hidden', has);
   }
   function dd(v) { return v ? String(v).slice(0, 10) : ''; }
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
+  }
 
   /* ---------- navigation ---------- */
   var TITLES = {
@@ -539,8 +549,14 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     var ov = res[0];
     $('hdrDomain').textContent = ov.domain;
     $('ovDomain').textContent = ov.domain;
-    $('statMailboxes').textContent = ov.mailboxes;
+    var pu = ov.plan_usage || {};
+    $('statMailboxes').textContent = (pu.mailboxes_limit != null)
+      ? pu.mailboxes_used + ' / ' + pu.mailboxes_limit
+      : ov.mailboxes;
     $('statAliases').textContent = ov.aliases;
+    $('statStorage').textContent = (pu.storage_limit_bytes != null)
+      ? fmtBytes(pu.storage_used_bytes) + ' / ' + fmtBytes(pu.storage_limit_bytes)
+      : '–';
     $('statOwner').textContent = ov.email;
     renderMailboxes(res[1].mailboxes || []);
     renderAliases(res[2].aliases || []);
