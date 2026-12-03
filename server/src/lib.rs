@@ -11,6 +11,7 @@ pub mod state;
 pub mod totp;
 pub mod types;
 pub mod auto_suspend;
+pub mod schedule;
 
 use axum::{
     routing::{delete, get, patch, post, put},
@@ -491,8 +492,20 @@ pub fn create_app(state: AppState) -> Router {
         // Batch 3 JMAP layer (Rust IMAP backend answering webmail JMAP calls)
         .route("/jmap/session", get(jmap::session))
         .route("/jmap", post(jmap::jmap)).route("/jmap/", post(jmap::jmap))
-        .route("/jmap/upload/{account_id}/{name}", post(jmap::upload))
-        .route("/jmap/download/{account_id}/{blob_id}/{name}", get(jmap::download))
+        .route("/jmap/upload/{accountId}/{name}", post(jmap::upload))
+        .route(
+            "/jmap/download/{accountId}/{blobId}/{name}",
+            get(jmap::download),
+        )
+        // Scheduled send (HTTP Basic mailbox auth, same model as /jmap)
+        .route(
+            "/jmap/scheduled",
+            get(schedule::list_scheduled).post(schedule::create_scheduled),
+        )
+        .route(
+            "/jmap/scheduled/{id}",
+            put(schedule::update_scheduled).delete(schedule::cancel_scheduled),
+        )
         // Attachments and JMAP bodies can exceed axum's 2 MB default; cap at 50 MB.
         .layer(DefaultBodyLimit::max(50 * 1024 * 1024))
         .route("/api/v1/admin/roles", get(routes::infra::roles))
@@ -522,6 +535,7 @@ pub fn create_app(state: AppState) -> Router {
             get(routes::domain::list_api_keys).post(routes::domain::create_api_key),
         )
         .route("/api/v1/domain/api-keys/{id}", delete(routes::domain::delete_api_key))
+        .route("/api/v1/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/admin/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/api-keys", get(routes::api_keys::list_api_keys).post(routes::api_keys::create_api_key))
         .route("/api/v1/api-keys/{id}", delete(routes::api_keys::delete_api_key))

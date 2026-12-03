@@ -30,9 +30,13 @@ interface HeaderBarProps {
   searchFrom?: string;
   searchTo?: string;
   searchSubject?: string;
+  searchAfter?: string;
+  searchBefore?: string;
   onSearchFromChange?: (q: string) => void;
   onSearchToChange?: (q: string) => void;
   onSearchSubjectChange?: (q: string) => void;
+  onSearchAfterChange?: (q: string) => void;
+  onSearchBeforeChange?: (q: string) => void;
   onRunAdvancedSearch?: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   user: UserProfile;
@@ -54,9 +58,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   searchFrom = '',
   searchTo = '',
   searchSubject = '',
+  searchAfter = '',
+  searchBefore = '',
   onSearchFromChange,
   onSearchToChange,
   onSearchSubjectChange,
+  onSearchAfterChange,
+  onSearchBeforeChange,
   onRunAdvancedSearch,
   searchInputRef,
   user,
@@ -213,6 +221,26 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 onChange={(e) => onSearchSubjectChange?.(e.target.value)}
                 className="input input-sm input-bordered w-full rounded-lg text-xs"
               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">After</label>
+                <input
+                  type="date"
+                  value={searchAfter}
+                  onChange={(e) => onSearchAfterChange?.(e.target.value)}
+                  className="input input-sm input-bordered w-full rounded-lg text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">Before</label>
+                <input
+                  type="date"
+                  value={searchBefore}
+                  onChange={(e) => onSearchBeforeChange?.(e.target.value)}
+                  className="input input-sm input-bordered w-full rounded-lg text-xs"
+                />
+              </div>
             </div>
             <div className="flex items-center justify-end pt-2 border-t border-gmail-border dark:border-gmail-dark-border">
               <button

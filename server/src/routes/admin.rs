@@ -18,10 +18,15 @@ use std::process::Command;
 
 #[derive(Deserialize)]
 pub struct CreateDomainPayload {
+    #[serde(alias = "domain")]
     pub name: String,
     pub max_mailboxes: Option<i32>,
     pub max_attachment_size_mb: Option<i32>,
     pub disk_quota_mb: Option<i64>,
+    /// Optional :2083 owner login; defaults to owner@<domain> when absent.
+    pub owner_email: Option<String>,
+    /// Optional owner password; a CSPRNG one-time password is generated when absent.
+    pub owner_password: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -154,6 +159,12 @@ pub async fn create_domain(
                 ));
             }
         };
+        if let Ok(Some(_)) = crate::provision_db::get_domain_by_name(&client, &name).await {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(ErrorResponse::new(409, "Domain already exists")),
+            ));
+        }
         let created = match crate::provision_db::create_domain(&client, &name, true).await {
             Ok(d) => d,
             Err(e) => {
@@ -185,6 +196,30 @@ pub async fn create_domain(
             "value": crate::security_keys::dkim_dns_record(&public_key),
         }));
         let dom = created.to_api();
+        // Every domain must have an owner login. Create it in the same
+        // request; on failure roll the domain back so no orphan is left.
+        let owner = match crate::domain_panel::ensure_owner(
+            &client,
+            created.id,
+            &name,
+            payload.owner_email.as_deref(),
+            payload.owner_password.as_deref(),
+        )
+        .await
+        {
+            Ok(o) => o,
+            Err(e) => {
+                let _ = crate::provision_db::delete_domain_by_id(&client, created.id).await;
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, format!("domain rolled back — owner provisioning failed: {e}"))),
+                ));
+            }
+        };
+        // The plaintext credential lives only in this response body.
+        let owner_login = owner.temporary_password.as_ref().map(|p| {
+            json!({ "email": owner.email, "temporary_password": p })
+        });
         return Ok((
             StatusCode::CREATED,
             Json(json!({
@@ -193,6 +228,13 @@ pub async fn create_domain(
                 "stalwart": {
                     "registered": false,
                     "note": "Stalwart not wired in database mode yet.",
+                },
+                "owner_login": owner_login,
+                "owner_exists": owner.owner_exists,
+                "owner_note": if owner.owner_exists {
+                    "A domain owner already existed; it was left unchanged and no credential is returned."
+                } else {
+                    "Shown once — copy now. The owner password is stored only as a bcrypt hash and is never returned by any later request."
                 },
             })),
         ));
@@ -259,6 +301,9 @@ pub async fn create_domain(
         } else {
             json!({"registered": false, "note": "Stalwart admin API unreachable — domain kept in platform state with status pending_dns; mail will not be accepted until it is registered." })
         },
+        "owner_login": Value::Null,
+        "owner_exists": false,
+        "owner_note": "Owner login requires the database-backed provisioning layer (DATABASE_URL).",
     }))))
 }
 

@@ -365,7 +365,18 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
     let names = s
         .list(Some(""), Some("*"))
         .map_err(|e| format!("imap list: {e}"))?;
-    let out = names
+    Ok(folder_entries(&names))
+}
+
+// Standard role folders every mailbox should have. Names match `role_for`
+// (Drafts/Sent/Junk/Trash) so the webmail can resolve role ids on a fresh
+// account instead of failing with "Mailbox with role drafts not found".
+const STANDARD_FOLDERS: [&str; 4] = ["Drafts", "Sent", "Junk", "Trash"];
+
+fn folder_entries(
+    names: &imap::types::ZeroCopy<Vec<imap::types::Name>>,
+) -> Vec<FolderEntry> {
+    names
         .iter()
         .map(|n| {
             // M1: decode modified UTF-7 mailbox name
@@ -375,8 +386,28 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
                 name,
             }
         })
+        .collect()
+}
+
+fn ensure_standard_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    let existing: std::collections::HashSet<String> = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?
+        .iter()
+        .map(|n| decode_modified_utf7(n.name()))
         .collect();
-    Ok(out)
+    for folder in STANDARD_FOLDERS {
+        if !existing.contains(folder) {
+            // Best-effort: a concurrent create (or a server that refuses) is
+            // harmless; the re-list below reports the truth.
+            let _ = s.create(folder);
+        }
+    }
+    let names = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?;
+    Ok(folder_entries(&names))
 }
 
 fn list_messages_b(
@@ -470,6 +501,18 @@ fn build_search_criteria(fields: &[SearchField], keyword: Option<&str>) -> Strin
         }
         if !f.value.is_ascii() {
             non_ascii = true;
+        }
+        // Date operands (SINCE/BEFORE) are IMAP dates, never quoted strings.
+        if f.key == "SINCE" || f.key == "BEFORE" || f.key == "ON" {
+            let safe: String = f
+                .value
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect();
+            if !safe.is_empty() {
+                parts.push(format!("{} {}", f.key, safe));
+            }
+            continue;
         }
         let esc = f.value.replace('\\', "\\\\").replace('"', "\\\"");
         parts.push(format!("{} \"{}\"", f.key, esc));
@@ -992,6 +1035,17 @@ pub async fn rename_folder(
         .map_err(|e| format!("join: {e}"))?
 }
 
+/// List folders, creating the standard role folders that are missing. Used by
+/// Mailbox/get so Drafts/Sent always resolve on a fresh mailbox.
+pub async fn ensure_standard_folders(
+    email: String,
+    password: String,
+) -> Result<Vec<FolderEntry>, String> {
+    task::spawn_blocking(move || ensure_standard_folders_b(&email, &password))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
 pub async fn delete_folder(
     email: String,
     password: String,
@@ -1127,6 +1181,15 @@ mod search_tests {
     fn escapes_quotes_and_backslashes() {
         let crit = build_search_criteria(&[f("TEXT", "a\"b\\c")], None);
         assert_eq!(crit, "TEXT \"a\\\"b\\\\c\"");
+    }
+
+    #[test]
+    fn date_operands_are_unquoted_imap_dates() {
+        let crit = build_search_criteria(&[f("SINCE", "04-Dec-2026")], None);
+        assert_eq!(crit, "SINCE 04-Dec-2026");
+        // Anything outside the date alphabet is stripped, not quoted.
+        let crit = build_search_criteria(&[f("BEFORE", "04-Dec-2026\" UID 1")], None);
+        assert_eq!(crit, "BEFORE 04-Dec-2026UID1");
     }
 
     #[test]

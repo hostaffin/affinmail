@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::{mail_imap, provision_db};
 
+
 /// Parse `Authorization: Basic base64(email:password)`.
 fn parse_basic(headers: &HeaderMap) -> Option<(String, String)> {
     let raw = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
@@ -60,6 +61,20 @@ async fn verify_credentials(email: &str, password: &str) -> bool {
 
 fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, "invalid email or password").into_response()
+}
+
+/// Verify HTTP Basic mailbox credentials (mailbox must exist and Dovecot must
+/// accept the password). Returns the account email on success. Shared by the
+/// scheduled-send API so it uses the same auth model as /jmap.
+pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
+    let (email, password) = parse_basic(headers)?;
+    if !mailbox_exists(&email).await {
+        return None;
+    }
+    if !verify_credentials(&email, &password).await {
+        return None;
+    }
+    Some(email)
 }
 
 /// GET /jmap/session
@@ -104,10 +119,22 @@ pub async fn session(headers: HeaderMap) -> Response {
 
 /// POST /jmap/upload/{accountId}/{name} — store an attachment. The bytes are
 /// encoded into the returned blobId (u~...), so no server-side temp storage is
-/// used and an upload cannot be read by another account.
-pub async fn upload(headers: HeaderMap, body: Bytes) -> Response {
-    if parse_basic(&headers).is_none() {
+/// used and an upload cannot be read by another account. Credentials and the
+/// account id in the URL are both verified before bytes are accepted.
+pub async fn upload(
+    headers: HeaderMap,
+    Path((account, _name)): Path<(String, String)>,
+    body: Bytes,
+) -> Response {
+    let (email, password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if !mailbox_exists(&email).await || !verify_credentials(&email, &password).await {
         return unauthorized();
+    }
+    if account != email {
+        return (StatusCode::FORBIDDEN, "account mismatch").into_response();
     }
     let ctype = headers
         .get(header::CONTENT_TYPE)
@@ -117,7 +144,7 @@ pub async fn upload(headers: HeaderMap, body: Bytes) -> Response {
         .to_string();
     let blob_id = upload_blob_id(&body);
     Json(json!({
-        "accountId": "",
+        "accountId": email,
         "blobId": blob_id,
         "type": ctype,
         "size": body.len(),
@@ -125,60 +152,20 @@ pub async fn upload(headers: HeaderMap, body: Bytes) -> Response {
     .into_response()
 }
 
-/// GET /jmap/download/{accountId}/{blobId}/{name} — return one attachment.
-/// `m~` blobs re-fetch the source message and extract the MIME part; `u~`
-/// blobs decode their embedded bytes.
-pub async fn download(headers: HeaderMap, Path((_account, blob_id, name)): Path<(String, String, String)>) -> Response {
-    let (email, password) = match parse_basic(&headers) {
-        Some(c) => c,
-        None => return unauthorized(),
-    };
-    if !mailbox_exists(&email).await {
-        return unauthorized();
+/// Dispatch one mail method. Public so integration tests exercise the real
+/// JMAP⇄IMAP path without an HTTP auth round trip.
+pub async fn dispatch_mail(email: &str, password: &str, name: &str, args: &Value) -> Value {
+    match name {
+        "Mailbox/get" => mailbox_get(email, password, args).await,
+        "Identity/get" => identity_get(email),
+        "Email/query" => email_query(email, password, args).await,
+        "Email/get" => email_get(email, password, args).await,
+        "Thread/get" => thread_get(email, password, args).await,
+        "Email/set" => email_set(email, password, args).await,
+        "EmailSubmission/set" => email_submission_set(email, password, args).await,
+        "Quota/get" => quota_get(email, password, args).await,
+        other => json!({ "type": "unknownMethod", "description": format!("unsupported JMAP method: {other}") }),
     }
-    if !verify_credentials(&email, &password).await {
-        return unauthorized();
-    }
-
-    let (bytes, ctype) = if let Some((folder, uid, part_id)) = decode_message_blob(&blob_id) {
-        let raw = match mail_imap::fetch_message(email, password, folder, uid).await {
-            Ok(b) => b,
-            Err(_) => return (StatusCode::NOT_FOUND, "message not found").into_response(),
-        };
-        let parsed = match MessageParser::default().parse(&raw) {
-            Some(m) => m,
-            None => return (StatusCode::NOT_FOUND, "unparseable message").into_response(),
-        };
-        let Some(part) = parsed.part(part_id) else {
-            return (StatusCode::NOT_FOUND, "part not found").into_response();
-        };
-        let ctype = part
-            .content_type()
-            .map(|ct| match ct.subtype() {
-                Some(sub) => format!("{}/{}", ct.ctype(), sub),
-                None => ct.ctype().to_string(),
-            })
-            .unwrap_or_else(|| "application/octet-stream".to_string());
-        match part_body_bytes(part) {
-            Some(b) => (b, ctype),
-            None => return (StatusCode::NOT_FOUND, "part has no content").into_response(),
-        }
-    } else if let Some(bytes) = decode_upload_blob(&blob_id) {
-        (bytes, "application/octet-stream".to_string())
-    } else {
-        return (StatusCode::NOT_FOUND, "unknown blob").into_response();
-    };
-
-    let download_name = if name.trim().is_empty() { "attachment".to_string() } else { name };
-    let disposition = format!(
-        "attachment; filename=\"{}\"",
-        download_name.replace('\\', "\\\\").replace('"', "\\\"")
-    );
-    let mut resp = Response::new(axum::body::Body::from(bytes));
-    let h = resp.headers_mut();
-    h.insert(header::CONTENT_TYPE, HeaderValue::from_str(&ctype).unwrap_or(HeaderValue::from_static("application/octet-stream")));
-    h.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&disposition).unwrap_or(HeaderValue::from_static("attachment")));
-    resp
 }
 
 /// POST /jmap/ — methodCalls dispatch.
@@ -223,46 +210,19 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
         let cid = call.get(2).cloned().unwrap_or(Value::Null);
 
         let resp = match name {
-            "Mailbox/get" => {
-                let result = mailbox_get(&email, &password, &args).await;
-                json!(["Mailbox/get", result, cid])
-            }
             "Mailbox/set" => {
                 let result = mailbox_set(&email, &password, &args).await;
                 json!(["Mailbox/set", result, cid])
-            }
-            "Identity/get" => {
-                let result = identity_get(&email);
-                json!(["Identity/get", result, cid])
-            }
-            "Email/query" => {
-                let result = email_query(&email, &password, &args).await;
-                json!(["Email/query", result, cid])
-            }
-            "Email/get" => {
-                let result = email_get(&email, &password, &args).await;
-                json!(["Email/get", result, cid])
-            }
-            "Thread/get" => {
-                let result = thread_get(&email, &password, &args).await;
-                json!(["Thread/get", result, cid])
-            }
-            "Email/set" => {
-                let result = email_set(&email, &password, &args).await;
-                json!(["Email/set", result, cid])
-            }
-            "EmailSubmission/set" => {
-                let result = email_submission_set(&email, &password, &args).await;
-                json!(["EmailSubmission/set", result, cid])
-            }
-            "Quota/get" => {
-                let result = quota_get(&email, &password, &args).await;
-                json!(["Quota/get", result, cid])
             }
             "Calendar/get" | "CalendarEvent/query" | "CalendarEvent/get"
             | "CalendarEvent/set" | "AddressBook/get" | "ContactCard/query"
             | "ContactCard/get" | "ContactCard/set" => {
                 let result = collab_method(&email, name, &args).await;
+                json!([name, result, cid])
+            }
+            "Mailbox/get" | "Identity/get" | "Email/query" | "Email/get" | "Thread/get"
+            | "Email/set" | "EmailSubmission/set" | "Quota/get" => {
+                let result = dispatch_mail(&email, &password, name, &args).await;
                 json!([name, result, cid])
             }
             other => json!([
@@ -287,9 +247,17 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
-    let folders = mail_imap::list_folders(email.to_string(), password.to_string())
+    // Ensure the standard role folders exist so the webmail can resolve the
+    // Drafts/Sent mailbox ids on a fresh account (and the counts are truthful).
+    // Fall back to a plain list if the account cannot create folders.
+    let folders = match mail_imap::ensure_standard_folders(email.to_string(), password.to_string())
         .await
-        .unwrap_or_default();
+    {
+        Ok(f) => f,
+        Err(_) => mail_imap::list_folders(email.to_string(), password.to_string())
+            .await
+            .unwrap_or_default(),
+    };
 
     let mut list = Vec::with_capacity(folders.len());
     for f in folders {
@@ -421,6 +389,18 @@ fn flatten_filter(filter: Option<&Value>) -> (Option<String>, Vec<mail_imap::Sea
                 "to" => fields.push(mail_imap::SearchField { key: "TO".into(), value: val.into() }),
                 "subject" => fields.push(mail_imap::SearchField { key: "SUBJECT".into(), value: val.into() }),
                 "body" => fields.push(mail_imap::SearchField { key: "BODY".into(), value: val.into() }),
+                // JMAP date filter (YYYY-MM-DD or full RFC3339) → IMAP SINCE/BEFORE,
+                // which take the DD-Mon-YYYY form. A bad date is ignored.
+                "after" => {
+                    if let Some(d) = imap_search_date(val) {
+                        fields.push(mail_imap::SearchField { key: "SINCE".into(), value: d });
+                    }
+                }
+                "before" => {
+                    if let Some(d) = imap_search_date(val) {
+                        fields.push(mail_imap::SearchField { key: "BEFORE".into(), value: d });
+                    }
+                }
                 "hasKeyword" => keyword = Some(val.to_string()),
                 _ => {}
             }
@@ -439,6 +419,14 @@ fn flatten_filter(filter: Option<&Value>) -> (Option<String>, Vec<mail_imap::Sea
         None => {}
     }
     (mailbox, fields, keyword)
+}
+
+/// Convert an ISO date (`2026-12-04` or full RFC3339) to the `DD-Mon-YYYY`
+/// form IMAP SINCE/BEFORE expect. Returns None on an unparseable value so the
+/// caller silently drops the condition rather than failing the whole search.
+fn imap_search_date(value: &str) -> Option<String> {
+    let date = chrono::NaiveDate::parse_from_str(value.get(..10)?, "%Y-%m-%d").ok()?;
+    Some(date.format("%d-%b-%Y").to_string())
 }
 
 async fn email_query(email: &str, password: &str, args: &Value) -> Value {
@@ -546,6 +534,81 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
     })
 }
 
+/// GET /jmap/download/{accountId}/{blobId}/{name}
+/// `blobId` is `<folder>:<uid>:<index>` (see `attachments_to_json`). The raw
+/// message is refetched and the MIME part streamed back — the only honest way
+/// to serve a real attachment through the IMAP-backed store.
+pub async fn download(
+    headers: HeaderMap,
+    Path((account_id, blob_id, name)): Path<(String, String, String)>,
+) -> Response {
+    let (email, password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if !mailbox_exists(&email).await || !verify_credentials(&email, &password).await {
+        return unauthorized();
+    }
+    if account_id != email {
+        return unauthorized();
+    }
+
+    let (bytes, ctype) = if let Some((folder, uid, part_id)) = decode_message_blob(&blob_id) {
+        let raw = match mail_imap::fetch_message(
+            email.clone(),
+            password.clone(),
+            folder,
+            uid,
+        )
+        .await
+        {
+            Ok(b) => b,
+            Err(_) => return (StatusCode::NOT_FOUND, "message not found").into_response(),
+        };
+        let parsed = match MessageParser::default().parse(&raw) {
+            Some(m) => m,
+            None => return (StatusCode::NOT_FOUND, "unparseable message").into_response(),
+        };
+        let Some(part) = parsed.part(part_id) else {
+            return (StatusCode::NOT_FOUND, "part not found").into_response();
+        };
+        let ctype = part
+            .content_type()
+            .map(|ct| match ct.subtype() {
+                Some(sub) => format!("{}/{}", ct.ctype(), sub),
+                None => ct.ctype().to_string(),
+            })
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        match part_body_bytes(part) {
+            Some(b) => (b, ctype),
+            None => return (StatusCode::NOT_FOUND, "part has no content").into_response(),
+        }
+    } else if let Some(bytes) = decode_upload_blob(&blob_id) {
+        (bytes, "application/octet-stream".to_string())
+    } else {
+        return (StatusCode::NOT_FOUND, "unknown blob").into_response();
+    };
+
+    let download_name = if name.trim().is_empty() {
+        "attachment".to_string()
+    } else {
+        name
+    };
+    let filename = download_name.replace(['"', '\r', '\n'], "_");
+    let mut resp = Response::new(axum::body::Body::from(bytes));
+    let h = resp.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(&ctype).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
+    h.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
+            .unwrap_or(HeaderValue::from_static("attachment")),
+    );
+    resp
+}
+
 async fn thread_get(email: &str, _password: &str, args: &Value) -> Value {
     let ids = args
         .get("ids")
@@ -648,6 +711,209 @@ fn keywords_from_flags(flags: &[String]) -> Value {
     Value::Object(keywords)
 }
 
+/// One method's result inside an `Authentication-Results` header.
+#[derive(Debug, Clone, PartialEq)]
+struct AuthMethod {
+    result: String,
+    domain: Option<String>,
+    key_bits: Option<u32>,
+}
+
+/// Display rank for an auth result: a `pass` must win over any other
+/// observation when several hops stamped their own Authentication-Results.
+fn auth_result_rank(result: &str) -> u8 {
+    match result.to_ascii_lowercase().as_str() {
+        "pass" => 0,
+        "fail" | "hardfail" => 1,
+        "softfail" => 2,
+        "neutral" => 3,
+        "temperror" => 4,
+        "permerror" => 5,
+        "policy" => 6,
+        "none" => 7,
+        _ => 8,
+    }
+}
+
+/// Read `name=value` from a clause; the value ends at whitespace or `;()`
+/// and the `name` must sit on a token boundary.
+fn auth_prop(clause: &str, name: &str) -> Option<String> {
+    let lower = clause.to_ascii_lowercase();
+    let needle = format!("{name}=");
+    let mut from = 0usize;
+    while let Some(rel) = lower[from..].find(&needle) {
+        let start = from + rel;
+        let boundary = start == 0
+            || clause[..start]
+                .chars()
+                .last()
+                .map(|c| c.is_whitespace() || c == ';' || c == '(')
+                .unwrap_or(true);
+        if boundary {
+            let val: String = clause[start + needle.len()..]
+                .chars()
+                .take_while(|c| !c.is_whitespace() && *c != ';' && *c != '(' && *c != ')')
+                .collect();
+            if !val.is_empty() {
+                return Some(val);
+            }
+        }
+        from = start + needle.len();
+    }
+    None
+}
+
+/// Pull a key size out of a DKIM reason comment, e.g. `(2048-bit key)`.
+fn auth_key_bits(clause: &str) -> Option<u32> {
+    let idx = clause.to_ascii_lowercase().find("-bit")?;
+    let digits: String = clause[..idx]
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    digits.parse().ok()
+}
+
+/// Split an Authentication-Results value on `;` at the top level only — a
+/// `;` inside a `(...)` reason (e.g. `(2048-bit key; secure)`) is part of the
+/// same clause, not a separator.
+fn auth_clauses(raw: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut in_quote = false;
+    let mut start = 0usize;
+    for (i, c) in raw.char_indices() {
+        match c {
+            '"' => in_quote = !in_quote,
+            '(' if !in_quote => depth += 1,
+            ')' if !in_quote => depth = (depth - 1).max(0),
+            ';' if !in_quote && depth == 0 => {
+                out.push(&raw[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&raw[start..]);
+    out
+}
+
+/// Parse a single `method=result [reason] [prop=value ...]` clause. Returns
+/// `None` when the clause is not a recognisable auth method observation.
+fn parse_auth_clause(clause: &str) -> Option<(String, AuthMethod)> {
+    let clause = clause.trim();
+    let eq = clause.find('=')?;
+    let method = clause[..eq].trim().to_ascii_lowercase();
+    if method.is_empty()
+        || !method
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return None;
+    }
+    let rest = clause[eq + 1..].trim();
+    let result: String = rest
+        .split(|c: char| c.is_whitespace() || c == '(')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches(';')
+        .to_ascii_lowercase();
+    if result.is_empty() {
+        return None;
+    }
+
+    let domain = match method.as_str() {
+        "spf" => auth_prop(rest, "smtp.mailfrom").or_else(|| auth_prop(rest, "smtp.helo")),
+        "dkim" => auth_prop(rest, "header.d").or_else(|| {
+            auth_prop(rest, "header.i").map(|v| v.trim_start_matches('@').to_string())
+        }),
+        "dmarc" => auth_prop(rest, "header.from").or_else(|| auth_prop(rest, "header.d")),
+        _ => None,
+    };
+    let key_bits = if method == "dkim" {
+        auth_key_bits(rest)
+    } else {
+        None
+    };
+
+    Some((
+        method,
+        AuthMethod {
+            result,
+            domain,
+            key_bits,
+        },
+    ))
+}
+
+/// Turn every `Authentication-Results` value into the JMAP `authResults`
+/// object. Absent or malformed input yields `Value::Null` — never a fake pass.
+fn parse_authentication_results(raw_values: &[String]) -> Value {
+    let mut best: HashMap<String, AuthMethod> = HashMap::new();
+    for raw in raw_values {
+        for clause in auth_clauses(raw) {
+            if let Some((method, m)) = parse_auth_clause(clause) {
+                if !matches!(method.as_str(), "spf" | "dkim" | "dmarc") {
+                    continue;
+                }
+                let replace = match best.get(&method) {
+                    Some(existing) => auth_result_rank(&m.result) < auth_result_rank(&existing.result),
+                    None => true,
+                };
+                if replace {
+                    best.insert(method, m);
+                }
+            }
+        }
+    }
+    if best.is_empty() {
+        return Value::Null;
+    }
+    let mut obj = serde_json::Map::new();
+    for method in ["spf", "dkim", "dmarc"] {
+        if let Some(m) = best.get(method) {
+            let mut j = serde_json::Map::new();
+            j.insert("result".into(), json!(m.result));
+            if let Some(d) = &m.domain {
+                j.insert("domain".into(), json!(d));
+            }
+            if let Some(k) = m.key_bits {
+                j.insert("keyBits".into(), json!(k));
+            }
+            obj.insert(method.into(), Value::Object(j));
+        }
+    }
+    Value::Object(obj)
+}
+
+/// Real attachments with a `blobId` (`<folder>:<uid>:<index>`) the download
+/// route resolves back to the MIME part. Sizes and types come from the
+/// parsed message, never guessed.
+fn attachments_to_json(parsed: &mail_parser::Message<'_>, folder: &str, uid: u32) -> Value {
+    let mut list = Vec::new();
+    for (i, part) in parsed.attachments().enumerate() {
+        let name = part.attachment_name().unwrap_or("attachment").to_string();
+        let ctype = part
+            .content_type()
+            .map(|ct| {
+                let sub = ct.c_subtype.as_deref().unwrap_or("octet-stream");
+                format!("{}/{}", ct.c_type, sub)
+            })
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        list.push(json!({
+            "blobId": format!("{folder}:{uid}:{i}"),
+            "type": ctype,
+            "name": name,
+            "size": part.len(),
+        }));
+    }
+    Value::Array(list)
+}
+
 fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) -> Option<Value> {
     let parsed = match MessageParser::default().parse(raw) {
         Some(m) => m,
@@ -715,6 +981,15 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
     let has_attachment = !attachments.is_empty();
     let attachments_value = Value::Array(attachments);
 
+    // SPF/DKIM/DMARC come from the message's own Authentication-Results
+    // header(s) stamped inbound by Rspamd. No header → null → honest "none".
+    let auth_raw: Vec<String> = parsed
+        .headers_raw()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("Authentication-Results"))
+        .map(|(_, value)| value.to_string())
+        .collect();
+    let auth_results = parse_authentication_results(&auth_raw);
+
     // mailboxIds — the folder the message belongs to
     let mut mailbox_ids = serde_json::Map::new();
     mailbox_ids.insert(folder.to_string(), json!(true));
@@ -732,6 +1007,7 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
         "preview": preview,
         "hasAttachment": has_attachment,
         "attachments": attachments_value,
+        "authResults": auth_results,
         "bodyValues": Value::Object(body_values),
         "textBody": if !text_body.is_empty() {
             json!([{ "partId": "text", "type": "text/plain" }])
@@ -886,13 +1162,26 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
     let quote_name = |n: &str| n.replace('\\', "\\\\").replace('"', "\\\"");
 
     if atts.is_empty() {
-        // Single-part (html preferred when present, else plain text).
-        if let Some(html) = html {
-            headers.push_str("Content-Type: text/html; charset=utf-8\r\n\r\n");
-            headers.push_str(html);
-        } else {
-            headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
-            headers.push_str(text);
+        // With both a text and an html body, send multipart/alternative so a
+        // text-only client still gets the plain part.
+        match html {
+            Some(html) if !text.is_empty() && text != html => {
+                let alt_boundary = format!("=_affinmail_alt_{}", uuid::Uuid::new_v4().simple());
+                headers.push_str(&format!(
+                    "Content-Type: multipart/alternative; boundary=\"{alt_boundary}\"\r\n\r\n"
+                ));
+                headers.push_str(&format!("--{alt_boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n"));
+                headers.push_str(&format!("--{alt_boundary}\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n"));
+                headers.push_str(&format!("--{alt_boundary}--\r\n"));
+            }
+            Some(html) => {
+                headers.push_str("Content-Type: text/html; charset=utf-8\r\n\r\n");
+                headers.push_str(html);
+            }
+            None => {
+                headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+                headers.push_str(text);
+            }
         }
         return headers.into_bytes();
     }
@@ -1103,10 +1392,33 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
     })
 }
 
+/// The folder the submission should land in, read from the JMAP
+/// `onSuccessUpdateEmail` patch the webmail sends (it names the real Sent
+/// mailbox id). Only the key whose value is `true` is a target; `null` keys
+/// are removals.
+fn submission_target(args: &Value) -> Option<String> {
+    let patch = args.get("onSuccessUpdateEmail")?.as_object()?;
+    for value in patch.values() {
+        if let Some(obj) = value.as_object() {
+            for (key, v) in obj {
+                if let Some(folder) = key.strip_prefix("mailboxIds/") {
+                    if v.as_bool() == Some(true) {
+                        return Some(folder.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 async fn email_submission_set(email: &str, password: &str, args: &Value) -> Value {
     let create = args.get("create").cloned().unwrap_or(Value::Null);
     let mut created = serde_json::Map::new();
     let mut not_created = serde_json::Map::new();
+
+    // Prefer the Sent mailbox the client asked for; fall back to the literal.
+    let sent_folder = submission_target(args).unwrap_or_else(|| "Sent".to_string());
 
     if let Value::Object(map) = &create {
         for (client_id, obj) in map {
@@ -1130,16 +1442,32 @@ async fn email_submission_set(email: &str, password: &str, args: &Value) -> Valu
             }
             let rfc822 = rfc822.unwrap();
 
+            // Land exactly one copy in Sent BEFORE handing the message to SMTP.
+            // If the send then fails, remove that copy and keep the draft, so a
+            // successful send always has a Sent copy and a failed send leaves no
+            // phantom one. A suspended domain's mail is held here with a reason.
+            let sent_uid = match mail_imap::append_message(
+                email.to_string(), password.to_string(), sent_folder.clone(), rfc822.clone(),
+            ).await {
+                Ok(u) => u,
+                Err(e) => {
+                    not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": format!("Sent copy failed: {e}") }));
+                    continue;
+                }
+            };
+
             let to = if rcpts.is_empty() { vec![email.to_string()] } else { rcpts.clone() };
-            let send_res = mail_imap::send_message(email.to_string(), password.to_string(), from.to_string(), to, rfc822.clone()).await;
-            if let Err(e) = send_res {
-                // The draft is left in place (not appended to Sent, not deleted):
-                // a suspended domain's mail is held with an explicit reason.
+            if let Err(e) = mail_imap::send_message(email.to_string(), password.to_string(), from.to_string(), to, rfc822.clone()).await {
+                if sent_uid > 0 {
+                    let _ = mail_imap::delete_message(
+                        email.to_string(), password.to_string(), sent_folder.clone(), sent_uid,
+                    ).await;
+                }
                 not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": format!("send failed: {e}") }));
                 continue;
             }
 
-            let _ = mail_imap::append_message(email.to_string(), password.to_string(), "Sent".to_string(), rfc822.clone()).await;
+            // Sent copy landed and the message went out: remove the draft.
             let _ = mail_imap::delete_message(email.to_string(), password.to_string(), folder.to_string(), uid).await;
 
             created.insert(client_id.clone(), json!({ "id": client_id, "emailId": email_id, "threadId": email_id }));
@@ -2088,6 +2416,52 @@ mod tests {
     use super::*;
 
     #[test]
+    fn submission_target_reads_the_true_mailbox() {
+        let args = json!({
+            "onSuccessUpdateEmail": {
+                "#submit": {
+                    "mailboxIds/Sent": true,
+                    "mailboxIds/Drafts": null,
+                    "keywords/$draft": null
+                }
+            }
+        });
+        assert_eq!(submission_target(&args).as_deref(), Some("Sent"));
+        assert_eq!(submission_target(&json!({})), None);
+    }
+
+    #[test]
+    fn builds_alternative_and_attachment_parts() {
+        let obj = json!({
+            "from": [{ "email": "me@x.local" }],
+            "to": [{ "email": "you@x.local" }],
+            "subject": "Hi",
+            "bodyValues": {
+                "text": { "value": "plain" },
+                "html": { "value": "<p>rich</p>" }
+            },
+            "textBody": [{ "partId": "text", "type": "text/plain" }],
+            "htmlBody": [{ "partId": "html", "type": "text/html" }],
+        });
+
+        let text = String::from_utf8(build_rfc822_from_jmap(&obj, "me@x.local")).unwrap();
+        assert!(text.contains("Content-Type: multipart/alternative"));
+        assert!(text.contains("plain") && text.contains("<p>rich</p>"));
+
+        let mut obj = obj.clone();
+        obj["attachments"] = json!([{
+            "blobId": upload_blob_id(b"data"),
+            "name": "a.txt",
+            "type": "text/plain",
+        }]);
+        let text = String::from_utf8(build_rfc822_from_jmap(&obj, "me@x.local")).unwrap();
+        assert!(text.contains("multipart/mixed"));
+        assert!(text.contains("filename=\"a.txt\""));
+        assert!(text.contains(&base64::engine::general_purpose::STANDARD.encode(b"data")));
+        assert!(text.contains("Message-ID: <"));
+    }
+
+    #[test]
     fn parses_basic_header() {
         let mut h = HeaderMap::new();
         h.insert(
@@ -2159,6 +2533,20 @@ mod tests {
     }
 
     #[test]
+    fn flattens_date_filters_to_imap_since_before() {
+        let filter = json!({ "operator": "AND", "conditions": [
+            { "after": "2026-12-01" },
+            { "before": "2026-12-31T23:59:59Z" },
+            { "after": "not-a-date" }
+        ]});
+        let (_, fields, _) = flatten_filter(Some(&filter));
+        assert!(fields.iter().any(|f| f.key == "SINCE" && f.value == "01-Dec-2026"));
+        assert!(fields.iter().any(|f| f.key == "BEFORE" && f.value == "31-Dec-2026"));
+        // The bogus date is dropped, not passed through.
+        assert!(!fields.iter().any(|f| f.value == "not-a-date"));
+    }
+
+    #[test]
     fn message_blob_id_roundtrips() {
         let blob = message_blob_id("INBOX", 42, 7);
         assert!(blob.starts_with("m~"));
@@ -2220,5 +2608,112 @@ mod tests {
         let att = parsed.attachments().next().unwrap();
         assert_eq!(att.attachment_name(), Some("note.txt"));
         assert_eq!(part_body_bytes(att).unwrap(), b"ATTACH-DATA");
+    }
+
+    #[test]
+    fn parses_full_rspamd_authentication_results() {
+        // Shape Rspamd stamps: three methods, domains, and a key-size comment.
+        let raw = "mx.affinmail.com; \
+            spf=pass (mailfrom) smtp.mailfrom=example.com; \
+            dkim=pass (2048-bit key; secure) header.d=example.com header.i=@example.com header.b=abc; \
+            dmarc=pass (p=reject sp=reject dis=none) header.from=example.com";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "pass");
+        assert_eq!(out["spf"]["domain"], "example.com");
+        assert_eq!(out["dkim"]["result"], "pass");
+        assert_eq!(out["dkim"]["domain"], "example.com");
+        assert_eq!(out["dkim"]["keyBits"], 2048);
+        assert_eq!(out["dmarc"]["result"], "pass");
+        assert_eq!(out["dmarc"]["domain"], "example.com");
+    }
+
+    #[test]
+    fn parses_failures_without_inventing_dkim_key_size() {
+        let raw = "mx.example.net; spf=fail smtp.mailfrom=bad.example; \
+            dkim=fail header.d=bad.example; dmarc=fail header.from=bad.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "fail");
+        assert_eq!(out["dkim"]["result"], "fail");
+        assert_eq!(out["dkim"]["domain"], "bad.example");
+        assert!(out["dkim"].get("keyBits").is_none());
+        assert_eq!(out["dmarc"]["result"], "fail");
+    }
+
+    #[test]
+    fn absent_or_malformed_results_stay_null_never_pass() {
+        assert_eq!(parse_authentication_results(&[]), Value::Null);
+        assert_eq!(
+            parse_authentication_results(&["this is not an auth header".to_string()]),
+            Value::Null
+        );
+        // A method with no result token is not a pass.
+        let out = parse_authentication_results(&["mx; spf=".to_string()]);
+        assert_eq!(out, Value::Null);
+    }
+
+    #[test]
+    fn pass_wins_over_fail_across_hops() {
+        let raw = "hop1; dkim=fail header.d=a.example; hop2; dkim=pass header.d=a.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["dkim"]["result"], "pass");
+    }
+
+    #[test]
+    fn unrelated_methods_are_ignored() {
+        let raw = "mx; arc=pass; spf=pass smtp.mailfrom=a.example";
+        let out = parse_authentication_results(&[raw.to_string()]);
+        assert_eq!(out["spf"]["result"], "pass");
+        assert!(out.get("arc").is_none());
+    }
+
+    // A crafted message with a real Authentication-Results header and one
+    // attachment must expose both through the JMAP mapping (server-side
+    // exposure), without needing a live mail server.
+    #[test]
+    fn rfc822_exposes_auth_results_and_real_attachments() {
+        let raw = b"From: Alice <alice@example.com>\r\n\
+To: bob@affinmail.local\r\n\
+Subject: Hi\r\n\
+Date: Fri, 1 Dec 2026 10:00:00 +0000\r\n\
+Authentication-Results: mx.affinmail.local; spf=pass smtp.mailfrom=example.com; dkim=pass (2048-bit key) header.d=example.com; dmarc=pass header.from=example.com\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=\"b\"\r\n\
+\r\n\
+--b\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+\r\n\
+Hello world\r\n\
+--b\r\n\
+Content-Type: application/pdf; name=\"doc.pdf\"\r\n\
+Content-Transfer-Encoding: base64\r\n\
+Content-Disposition: attachment; filename=\"doc.pdf\"\r\n\
+\r\n\
+JVBERi0xLjQK\r\n\
+--b--\r\n";
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 7, &[]).unwrap();
+        assert_eq!(out["authResults"]["spf"]["result"], "pass");
+        assert_eq!(out["authResults"]["spf"]["domain"], "example.com");
+        assert_eq!(out["authResults"]["dkim"]["keyBits"], 2048);
+        assert_eq!(out["authResults"]["dmarc"]["result"], "pass");
+        assert_eq!(out["attachments"][0]["name"], "doc.pdf");
+        assert_eq!(out["attachments"][0]["type"], "application/pdf");
+        let blob = out["attachments"][0]["blobId"].as_str().unwrap();
+        let (folder, uid, _part) = decode_message_blob(blob).unwrap();
+        assert_eq!(folder, "INBOX");
+        assert_eq!(uid, 7);
+        assert!(out["attachments"][0]["size"].as_u64().unwrap() > 0);
+    }
+
+    #[test]
+    fn rfc822_without_auth_results_is_null_never_pass() {
+        let raw = b"From: a@b.com\r\n\
+To: c@d.com\r\n\
+Subject: x\r\n\
+Date: Fri, 1 Dec 2026 10:00:00 +0000\r\n\
+\r\n\
+body\r\n";
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 1, &[]).unwrap();
+        assert_eq!(out["authResults"], Value::Null);
+        assert_eq!(out["attachments"].as_array().unwrap().len(), 0);
     }
 }

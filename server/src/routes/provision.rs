@@ -369,12 +369,50 @@ pub async fn create_account(
         }
     }
 
+    // Every provisioned domain needs a :2083 owner login; create it in the
+    // same request. An existing owner row is left untouched (owner_exists).
+    let mut owner_login: Value = Value::Null;
+    let mut owner_exists = false;
+    if let Some(dom) = &created_domain {
+        if crate::provision_db::database_configured() {
+            if let Ok(client) = crate::provision_db::connect_db().await {
+                let domain_id = match crate::provision_db::get_domain_by_name(&client, &dom.domain_name).await {
+                    Ok(Some(d)) => Some(d.id),
+                    _ => crate::provision_db::create_domain(&client, &dom.domain_name, true)
+                        .await
+                        .ok()
+                        .map(|d| d.id),
+                };
+                if let Some(did) = domain_id {
+                    if let Ok(o) = crate::domain_panel::ensure_owner(
+                        &client,
+                        did,
+                        &dom.domain_name,
+                        Some(new_account.admin_email.as_str()),
+                        None,
+                    )
+                    .await
+                    {
+                        owner_exists = o.owner_exists;
+                        owner_login = o
+                            .temporary_password
+                            .as_ref()
+                            .map(|p| json!({ "email": o.email, "temporary_password": p }))
+                            .unwrap_or(Value::Null);
+                    }
+                }
+            }
+        }
+    }
+
     Ok((
         StatusCode::CREATED,
         Json(json!({
             "account": new_account,
             "domain": created_domain,
             "plan": plan_to_json(&plan),
+            "owner_login": owner_login,
+            "owner_exists": owner_exists,
             "welcome": {
                 "loginUrl": "/webmail",
                 "dnsSetup": "See the domain's /dns endpoint for the record table",

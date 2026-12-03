@@ -23,6 +23,13 @@ describe('JMAP query/filter building', () => {
       conditions: [{ from: 'alice@x' }, { to: 'bob@y' }, { subject: 'invoice' }],
     });
   });
+
+  it('builds after/before date conditions', () => {
+    expect(buildFilter({ after: '2026-01-01', before: '2026-02-01' })).toEqual({
+      operator: 'AND',
+      conditions: [{ after: '2026-01-01' }, { before: '2026-02-01' }],
+    });
+  });
 });
 
 describe('Email/set path patches', () => {

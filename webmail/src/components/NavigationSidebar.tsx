@@ -33,6 +33,7 @@ interface NavigationSidebarProps {
   onOpenCompose: () => void;
   unreadCount: number;
   draftCount?: number;
+  sentCount?: number;
   quota: PlanQuota | null;
   isCollapsed?: boolean;
   isOpenMobile?: boolean;
@@ -61,6 +62,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   onOpenCompose,
   unreadCount,
   draftCount,
+  sentCount,
   quota,
   isCollapsed = false,
   isOpenMobile = false,
@@ -84,7 +86,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
     { id: 'inbox' as MailboxFolderId, name: 'Inbox', icon: Inbox, count: unreadCount },
     { id: 'starred' as MailboxFolderId, name: 'Starred', icon: Star },
     { id: 'snoozed' as MailboxFolderId, name: 'Snoozed', icon: Clock },
-    { id: 'sent' as MailboxFolderId, name: 'Sent', icon: Send },
+    { id: 'sent' as MailboxFolderId, name: 'Sent', icon: Send, count: sentCount },
     { id: 'drafts' as MailboxFolderId, name: 'Drafts', icon: FileText, count: draftCount },
   ];
 

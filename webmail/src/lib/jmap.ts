@@ -40,6 +40,18 @@ export interface JmapMailbox {
   unreadEmails: number;
 }
 
+export interface JmapAuthMethod {
+  result: string;
+  domain?: string | null;
+  keyBits?: number | null;
+}
+
+export interface JmapAuthResults {
+  spf?: JmapAuthMethod;
+  dkim?: JmapAuthMethod;
+  dmarc?: JmapAuthMethod;
+}
+
 export interface JmapEmail {
   id: string;
   threadId: string;
@@ -53,6 +65,7 @@ export interface JmapEmail {
   preview: string;
   hasAttachment: boolean;
   attachments?: Array<{ blobId: string; type: string; name: string; size: number }>;
+  authResults?: JmapAuthResults | null;
   bodyValues?: Record<string, { value: string; isTruncated?: boolean }>;
   textBody?: Array<{ partId: string; type: string }>;
   htmlBody?: Array<{ partId: string; type: string }>;
@@ -252,6 +265,10 @@ export interface EmailQuery {
   from?: string;
   to?: string;
   subject?: string;
+  /** Inclusive lower bound (YYYY-MM-DD) on the message date. */
+  after?: string;
+  /** Exclusive upper bound (YYYY-MM-DD) on the message date. */
+  before?: string;
   limit?: number;
   position?: number;
 }
@@ -279,6 +296,8 @@ export function buildFilter(q: EmailQuery): unknown {
   if (q.from) conditions.push({ from: q.from });
   if (q.to) conditions.push({ to: q.to });
   if (q.subject) conditions.push({ subject: q.subject });
+  if (q.after) conditions.push({ after: q.after });
+  if (q.before) conditions.push({ before: q.before });
   if (conditions.length === 0) return null;
   return conditions.length === 1 ? conditions[0] : { operator: 'AND', conditions };
 }
@@ -467,6 +486,13 @@ export async function fetchBlobText(blobId: string, name = 'blob'): Promise<stri
   const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });
   if (!res.ok) throw new JmapError(`Download failed (${res.status})`, res.status);
   return res.text();
+}
+
+/** Resolve an attachment blob to an object URL (image previews, inline use). */
+export async function fetchBlobUrl(blobId: string, name: string): Promise<string> {
+  const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });
+  if (!res.ok) throw new JmapError(`Download failed (${res.status})`, res.status);
+  return URL.createObjectURL(await res.blob());
 }
 
 /** Download an attachment blob; link hrefs can't carry Basic auth, so fetch then save. */

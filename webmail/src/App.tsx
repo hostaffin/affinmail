@@ -14,6 +14,7 @@ import { CalendarView } from './components/CalendarView';
 import { ContactsView } from './components/ContactsView';
 import { SettingsView } from './components/SettingsView';
 import { ImportView } from './components/ImportView';
+import { ScheduledView } from './components/ScheduledView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } from './types';
 import { subscribeStateChanges } from './lib/collab';
@@ -41,6 +42,14 @@ import {
   saveDraft,
   setEmail,
 } from './lib/jmap';
+import {
+  cancelScheduled,
+  createScheduled,
+  listScheduled,
+  ScheduledMessage,
+  updateScheduled,
+} from './lib/scheduled';
+import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
@@ -96,8 +105,6 @@ function toThread(email: JmapEmail, folderByMailboxId: Record<string, MailboxFol
   };
 }
 
-const SECURITY = { spfPass: true, dkimPass: true, dmarcPass: true, tlsVersion: 'TLS 1.3' };
-
 function toMessage(email: JmapEmail): EmailMessage {
   const htmlPart = email.htmlBody?.[0];
   const textPart = email.textBody?.[0];
@@ -124,7 +131,7 @@ function toMessage(email: JmapEmail): EmailMessage {
       type: att.type,
     })),
     labels: Object.keys(email.mailboxIds ?? {}),
-    securityStatus: SECURITY,
+    authResults: email.authResults ?? undefined,
   };
 }
 
@@ -221,6 +228,8 @@ export const App: React.FC = () => {
   const [searchFrom, setSearchFrom] = useState('');
   const [searchTo, setSearchTo] = useState('');
   const [searchSubject, setSearchSubject] = useState('');
+  const [searchAfter, setSearchAfter] = useState('');
+  const [searchBefore, setSearchBefore] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Paging
@@ -243,9 +252,15 @@ export const App: React.FC = () => {
   // Compose Modal State
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [composeInitialTo, setComposeInitialTo] = useState<string | undefined>(undefined);
+  const [composeInitialCc, setComposeInitialCc] = useState<string | undefined>(undefined);
   const [composeInitialSubject, setComposeInitialSubject] = useState<string | undefined>(undefined);
   const [composeInitialBody, setComposeInitialBody] = useState<string | undefined>(undefined);
+  const [composeInitialHtml, setComposeInitialHtml] = useState<string | undefined>(undefined);
   const [composeDraftId, setComposeDraftId] = useState<string | undefined>(undefined);
+
+  // Scheduled send view state
+  const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
+  const [scheduledLoading, setScheduledLoading] = useState(false);
 
   // Toast Alerts State
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -353,6 +368,8 @@ export const App: React.FC = () => {
         from: searchFrom.trim() || undefined,
         to: searchTo.trim() || undefined,
         subject: searchSubject.trim() || undefined,
+        after: searchAfter.trim() || undefined,
+        before: searchBefore.trim() || undefined,
         // A custom folder is addressed directly by its IMAP name; role folders
         // resolve through the mailbox list.
         mailboxId: currentCustomFolder ?? mailboxForFolder(list, currentFolder),
@@ -366,7 +383,19 @@ export const App: React.FC = () => {
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Sync failed', 'error');
     }
-  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, pagePosition, loadMailboxes, addToast]);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore, pagePosition, loadMailboxes, addToast]);
+
+  const refreshScheduled = useCallback(async () => {
+    if (!authEmail) return;
+    setScheduledLoading(true);
+    try {
+      setScheduledMessages(await listScheduled());
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not load scheduled messages', 'error');
+    } finally {
+      setScheduledLoading(false);
+    }
+  }, [authEmail, addToast]);
 
   useEffect(() => {
     if (!authEmail) return;
@@ -375,12 +404,16 @@ export const App: React.FC = () => {
     setComparePicking(false);
     setCursorIndex(0);
     setPagePosition(0);
-  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject]);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore]);
 
   useEffect(() => {
     if (!authEmail) return;
+    if (currentFolder === 'scheduled') {
+      void refreshScheduled();
+      return;
+    }
     refreshThreads();
-  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, pagePosition, refreshThreads]);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore, pagePosition, refreshThreads, refreshScheduled]);
 
   // Live updates: JMAP SSE replaces polling. Mail changes refresh the list; calendar and
   // contact changes are pulled by their own views.
@@ -655,8 +688,10 @@ export const App: React.FC = () => {
       if (!full) return;
       const message = toMessage(full);
       setComposeInitialTo((full.to ?? []).map((a) => a.email).join(', ') || undefined);
+      setComposeInitialCc((full.cc ?? []).map((a) => a.email).join(', ') || undefined);
       setComposeInitialSubject(message.subject || undefined);
       setComposeInitialBody(message.bodyText ?? message.bodyHtml ?? '');
+      setComposeInitialHtml(message.bodyHtml || undefined);
       setComposeDraftId(full.id);
       setIsComposeOpen(true);
     } catch (err) {
@@ -768,39 +803,105 @@ export const App: React.FC = () => {
   const handleSendCompose = async (msg: ComposePayload) => {
     const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
     const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const bcc = msg.bcc ? msg.bcc.split(',').map((s) => s.trim()).filter(Boolean) : [];
     await createAndSubmit({
       to,
       cc,
+      bcc,
       subject: msg.subject,
       body: msg.body,
       htmlBody: msg.htmlBody,
       attachments: msg.attachments,
     });
     addToast('Message sent', 'success');
+    // Sending a resumed draft must not leave the original behind in Drafts.
+    if (composeDraftId) {
+      try {
+        await discardDraft(composeDraftId);
+      } catch {
+        // Best-effort: the server also removes the submitted draft.
+      }
+      setComposeDraftId(undefined);
+    }
+    // Refresh sidebar counts (and the list when in Sent/Drafts) so the folders
+    // reflect the send immediately.
+    if (currentFolder === 'sent' || currentFolder === 'drafts') await refreshThreads();
+    else await loadMailboxes();
+  };
+
+  const handleScheduleCompose = async (msg: ComposePayload, sendAt: Date) => {
+    const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
+    const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const created = await createScheduled({
+      to,
+      cc,
+      subject: msg.subject,
+      body: msg.body,
+      htmlBody: msg.htmlBody,
+      sendAt: toRfc3339(sendAt),
+    });
+    addToast(`Scheduled for ${formatScheduleLabel(sendAt)}`, 'success');
+    setScheduledMessages((prev) => [...prev, created].sort((a, b) => a.sendAt.localeCompare(b.sendAt)));
+    // A scheduled message is no longer a draft.
     if (composeDraftId) {
       discardDraft(composeDraftId).catch(() => undefined);
       setComposeDraftId(undefined);
     }
-    if (currentFolder === 'sent' || currentFolder === 'drafts') await refreshThreads();
+    if (currentFolder === 'scheduled') await refreshScheduled();
   };
 
-  const handleSaveDraft = async (msg: ComposePayload, draftId?: string): Promise<string | undefined> => {
+  const handleCancelScheduled = async (id: string) => {
+    try {
+      await cancelScheduled(id);
+      setScheduledMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, status: 'cancelled' as const } : m))
+      );
+      addToast('Scheduled message cancelled', 'info');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not cancel', 'error');
+      throw err;
+    }
+  };
+
+  const handleRescheduleScheduled = async (id: string, sendAt: Date) => {
+    try {
+      const updated = await updateScheduled(id, { sendAt: toRfc3339(sendAt) });
+      setScheduledMessages((prev) =>
+        prev
+          .map((m) => (m.id === id ? updated : m))
+          .sort((a, b) => a.sendAt.localeCompare(b.sendAt))
+      );
+      addToast(`Rescheduled for ${formatScheduleLabel(sendAt)}`, 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not reschedule', 'error');
+      throw err;
+    }
+  };
+
+  const handleSaveDraft = useCallback(async (
+    msg: ComposePayload,
+    draftId?: string,
+    options?: { silent?: boolean }
+  ): Promise<string | undefined> => {
     try {
       const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
       const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const bcc = msg.bcc ? msg.bcc.split(',').map((s) => s.trim()).filter(Boolean) : [];
       const id = await saveDraft(
-        { to, cc, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody, attachments: msg.attachments },
+        { to, cc, bcc, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody, attachments: msg.attachments },
         draftId
       );
       setComposeDraftId(id);
-      addToast('Draft saved', 'info');
+      if (!options?.silent) addToast('Draft saved', 'info');
+      // Keep the Drafts count truthful; refresh the list only when viewing it.
       if (currentFolder === 'drafts') await refreshThreads();
+      else await loadMailboxes();
       return id;
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not save draft', 'error');
       return draftId;
     }
-  };
+  }, [addToast, currentFolder, loadMailboxes, refreshThreads]);
 
   const handleQuickReply = (text: string) => {
     if (!activeThread) return;
@@ -812,6 +913,8 @@ export const App: React.FC = () => {
   const handleForward = (thread: EmailThread) => {
     const original = thread.messages?.[0]?.bodyText ?? thread.snippet;
     setComposeInitialTo(undefined);
+    setComposeInitialCc(undefined);
+    setComposeInitialHtml(undefined);
     setComposeInitialSubject(`Fwd: ${thread.subject}`);
     setComposeInitialBody(`\n\n---------- Forwarded message ----------\nFrom: ${thread.senderName} <${thread.senderEmail}>\nSubject: ${thread.subject}\n\n${original}`);
     setIsComposeOpen(true);
@@ -819,8 +922,10 @@ export const App: React.FC = () => {
 
   const handleComposeTo = (email: string) => {
     setComposeInitialTo(email);
+    setComposeInitialCc(undefined);
     setComposeInitialSubject(undefined);
     setComposeInitialBody(undefined);
+    setComposeInitialHtml(undefined);
     setIsComposeOpen(true);
   };
 
@@ -1034,9 +1139,13 @@ export const App: React.FC = () => {
         searchFrom={searchFrom}
         searchTo={searchTo}
         searchSubject={searchSubject}
+        searchAfter={searchAfter}
+        searchBefore={searchBefore}
         onSearchFromChange={setSearchFrom}
         onSearchToChange={setSearchTo}
         onSearchSubjectChange={setSearchSubject}
+        onSearchAfterChange={setSearchAfter}
+        onSearchBeforeChange={setSearchBefore}
         onRunAdvancedSearch={() => {
           setView('mail');
           setPagePosition(0);
@@ -1079,6 +1188,7 @@ export const App: React.FC = () => {
           onOpenCompose={() => setIsComposeOpen(true)}
           unreadCount={unreadCount}
           draftCount={mailboxes.find((m) => m.role === 'drafts')?.totalEmails}
+          sentCount={mailboxes.find((m) => m.role === 'sent')?.totalEmails}
           quota={quota}
           isCollapsed={isSidebarCollapsed}
           isOpenMobile={isMobileNavOpen}
@@ -1225,7 +1335,16 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               )}
-              {activeThread ? (
+              {currentFolder === 'scheduled' ? (
+                <ScheduledView
+                  messages={scheduledMessages}
+                  loading={scheduledLoading}
+                  onCancel={handleCancelScheduled}
+                  onReschedule={handleRescheduleScheduled}
+                  onCompose={() => setIsComposeOpen(true)}
+                  onRefresh={() => void refreshScheduled()}
+                />
+              ) : activeThread ? (
                 <ConversationView
                   thread={activeThread}
                   currentUserEmail={currentUser.email}
@@ -1269,11 +1388,14 @@ export const App: React.FC = () => {
         onClose={() => {
           setIsComposeOpen(false);
           setComposeInitialTo(undefined);
+          setComposeInitialCc(undefined);
           setComposeInitialSubject(undefined);
           setComposeInitialBody(undefined);
+          setComposeInitialHtml(undefined);
           setComposeDraftId(undefined);
         }}
         onSend={handleSendCompose}
+        onScheduleSend={handleScheduleCompose}
         onSaveDraft={handleSaveDraft}
         onDiscardDraft={(id) => {
           discardDraft(id)
@@ -1281,14 +1403,17 @@ export const App: React.FC = () => {
               addToast('Draft discarded', 'info');
               setComposeDraftId(undefined);
               if (currentFolder === 'drafts') refreshThreads();
+              else loadMailboxes();
             })
             .catch(() => addToast('Could not discard draft', 'error'));
         }}
         planLimitMb={quota?.maxAttachmentSizeMb ?? 25}
         onErrorToast={(msg) => addToast(msg, 'error')}
         initialTo={composeInitialTo}
+        initialCc={composeInitialCc}
         initialSubject={composeInitialSubject}
         initialBody={composeInitialBody}
+        initialHtml={composeInitialHtml}
         initialDraftId={composeDraftId}
       />
 

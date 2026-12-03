@@ -25,10 +25,17 @@ import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import { validateAttachment, formatFileSize } from '../utils/attachmentValidator';
 import { Contact, searchContacts } from '../lib/collab';
+import {
+  formatScheduleLabel,
+  isFuture,
+  minDateTimeLocalValue,
+  schedulePresets,
+} from '../lib/scheduleTime';
 
 export interface ComposePayload {
   to: string;
   cc: string;
+  bcc: string;
   subject: string;
   body: string;
   htmlBody?: string;
@@ -39,14 +46,18 @@ interface DockedComposeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSend: (message: ComposePayload) => Promise<void> | void;
+  /** Schedule the current message for a real future time (server-side). */
+  onScheduleSend?: (message: ComposePayload, sendAt: Date) => Promise<void> | void;
   /** Persist the current contents server-side (Drafts). Returns the draft email id. */
-  onSaveDraft?: (message: ComposePayload, draftId?: string) => Promise<string | undefined>;
+  onSaveDraft?: (message: ComposePayload, draftId?: string, options?: { silent?: boolean }) => Promise<string | undefined>;
   onDiscardDraft?: (draftId: string) => void;
   planLimitMb: number;
   onErrorToast: (msg: string) => void;
   initialTo?: string;
+  initialCc?: string;
   initialSubject?: string;
   initialBody?: string;
+  initialHtml?: string;
   initialDraftId?: string;
 }
 
@@ -59,6 +70,15 @@ function plainTextToHtml(text: string): string {
     .split(/\n{2,}/)
     .map((para) => `<p>${escape(para).replace(/\n/g, '<br>')}</p>`)
     .join('');
+}
+
+/** Split a comma/semicolon-separated address string into trimmed, non-empty chips. */
+function splitAddressList(value?: string): string[] {
+  if (!value) return [];
+  return value
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 interface RecipientRowProps {
@@ -187,13 +207,16 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   isOpen,
   onClose,
   onSend,
+  onScheduleSend,
   onSaveDraft,
   onDiscardDraft,
   planLimitMb,
   onErrorToast,
   initialTo,
+  initialCc,
   initialSubject,
   initialBody,
+  initialHtml,
   initialDraftId,
 }) => {
   const [isMinimized, setIsMinimized] = useState(false);
@@ -213,12 +236,18 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const [attachments, setAttachments] = useState<File[]>([]);
   const [showFormatting, setShowFormatting] = useState(false);
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
+  const [customSchedule, setCustomSchedule] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scheduleMenuRef = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
+  // Rising-edge guard: hydrate once when the composer opens. Autosave later
+  // changes `initialDraftId`, which must NOT re-hydrate and wipe the form.
+  const wasOpenRef = useRef(false);
+  const draftIdRef = useRef<string | undefined>(undefined);
+  const isSendingRef = useRef(false);
+  const lastSavedSigRef = useRef<string>('');
 
   const editor = useEditor({
     extensions: [StarterKit, Underline],
@@ -235,28 +264,42 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     },
   });
 
+  // Hydrate the form once per open. Prefer the HTML body for the editor so
+  // resumed drafts keep their formatting.
   useEffect(() => {
-    if (isOpen && !wasOpen.current && !initialTo && !initialSubject && !initialBody && !initialDraftId) {
-      setToChips([]);
-      setToInput('');
-      setSubject('');
-      setBody('');
-      setAttachments([]);
-      setDraftId(undefined);
-      editor?.commands.setContent('');
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
     }
-    wasOpen.current = isOpen;
-    if (!isOpen) return;
-    if (initialTo) {
-      setToChips((prev) => (prev.includes(initialTo) ? prev : [...prev, initialTo]));
-    }
-    if (initialSubject !== undefined) setSubject(initialSubject);
-    if (initialBody !== undefined) {
-      setBody(initialBody);
-      editor?.commands.setContent(plainTextToHtml(initialBody));
-    }
-    if (initialDraftId !== undefined) setDraftId(initialDraftId);
-  }, [initialTo, initialSubject, initialBody, initialDraftId, isOpen, editor]);
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
+    setToChips(splitAddressList(initialTo));
+    setToInput('');
+    setCcChips(splitAddressList(initialCc));
+    setCcInput('');
+    setShowCc(Boolean(initialCc));
+    setBccChips([]);
+    setBccInput('');
+    setSubject(initialSubject ?? '');
+    setBody(initialBody ?? '');
+    setAttachments([]);
+    setDraftId(initialDraftId);
+    draftIdRef.current = initialDraftId;
+    lastSavedSigRef.current = '';
+  }, [isOpen, initialDraftId, initialTo, initialCc, initialSubject, initialBody]);
+
+  // The editor is created asynchronously (immediatelyRender: false); seed it
+  // when it becomes available, using HTML when we have it.
+  useEffect(() => {
+    if (!isOpen || !editor) return;
+    const content = initialHtml || (initialBody ? plainTextToHtml(initialBody) : '');
+    editor.commands.setContent(content);
+  }, [isOpen, editor, initialHtml, initialBody]);
+
+  useEffect(() => {
+    isSendingRef.current = isSending;
+  }, [isSending]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -267,8 +310,6 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -319,7 +360,8 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     const html = editor && !editor.isEmpty ? editor.getHTML() : '';
     return {
       to: allTo.join(', '),
-      cc: [...allCc, ...allBcc].join(', '),
+      cc: allCc.join(', '),
+      bcc: allBcc.join(', '),
       subject: subject || '(no subject)',
       body: plain,
       htmlBody: html || undefined,
@@ -338,11 +380,46 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     setBody('');
     setAttachments([]);
     setDraftId(undefined);
+    setCustomSchedule('');
     editor?.commands.setContent('');
   };
 
   const hasContent = () =>
     Boolean(toChips.length || toInput.trim() || subject.trim() || body.trim() || attachments.length);
+
+  const saveSignature = () =>
+    JSON.stringify({
+      to: [...toChips, toInput.trim()].filter(Boolean),
+      cc: [...ccChips, ccInput.trim(), ...bccChips, bccInput.trim()].filter(Boolean),
+      subject,
+      body,
+      att: attachments.map((f) => `${f.name}:${f.size}`),
+    });
+
+  // Debounced autosave to the real Drafts folder while composing. Silent (no
+  // toast) so it does not spam; skips a save when nothing changed.
+  useEffect(() => {
+    if (!isOpen || !onSaveDraft) return;
+    if (!hasContent()) return;
+    if (isSending) return;
+    const sig = saveSignature();
+    if (sig === lastSavedSigRef.current) return;
+    const timer = setTimeout(async () => {
+      if (isSendingRef.current) return;
+      try {
+        const id = await onSaveDraft(currentPayload(), draftIdRef.current, { silent: true });
+        if (id) {
+          draftIdRef.current = id;
+          setDraftId(id);
+        }
+        lastSavedSigRef.current = sig;
+      } catch {
+        // onSaveDraft reports failures; the dirty signature stays so it retries.
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, onSaveDraft, isSending, toChips, toInput, ccChips, ccInput, bccChips, bccInput, subject, body, attachments]);
 
   const handleSend = async () => {
     const payload = currentPayload();
@@ -364,21 +441,64 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
   const handleClose = async () => {
     if (hasContent() && onSaveDraft) {
-      try {
-        const id = await onSaveDraft(currentPayload(), draftId);
-        if (id) setDraftId(id);
-      } catch {
-        // onSaveDraft already reports failures.
+      // Only save on close when autosave has not already captured this state.
+      if (saveSignature() !== lastSavedSigRef.current) {
+        try {
+          const id = await onSaveDraft(currentPayload(), draftIdRef.current);
+          if (id) {
+            draftIdRef.current = id;
+            setDraftId(id);
+          }
+        } catch {
+          // onSaveDraft already reports failures.
+        }
       }
     }
     onClose();
   };
 
-  const handleScheduleSend = async (scheduledTime: string) => {
+  const handleScheduleSend = async (sendAt: Date) => {
+    if (!onScheduleSend) {
+      onErrorToast('Scheduling is unavailable.');
+      return;
+    }
+    const payload = currentPayload();
+    if (!payload.to.trim()) {
+      onErrorToast('Please specify at least one recipient.');
+      return;
+    }
+    if (payload.attachments.length > 0) {
+      onErrorToast('Attachments cannot be scheduled yet; remove them or send now.');
+      return;
+    }
+    if (!isFuture(sendAt)) {
+      onErrorToast('Choose a time in the future.');
+      return;
+    }
     setShowScheduleMenu(false);
-    onErrorToast(`Scheduled send unavailable (${scheduledTime}); sending now.`);
-    await handleSend();
+    setIsSending(true);
+    try {
+      await onScheduleSend(payload, sendAt);
+      resetFields();
+      onClose();
+    } catch (err) {
+      onErrorToast(err instanceof Error ? err.message : 'Could not schedule message');
+    } finally {
+      setIsSending(false);
+    }
   };
+
+  const handleCustomSchedule = async () => {
+    if (!customSchedule) return;
+    const when = new Date(customSchedule);
+    if (!isFuture(when)) {
+      onErrorToast('Choose a time in the future.');
+      return;
+    }
+    await handleScheduleSend(when);
+  };
+
+  if (!isOpen) return null;
 
   return (
     <div
@@ -611,31 +731,41 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
                 {/* Schedule Send Popup Menu */}
                 {showScheduleMenu && (
-                  <div className="px-4 py-2 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
+                  <div className="absolute bottom-full right-0 mb-2 w-64 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
                     <div className="px-4 py-1.5 text-xs font-medium text-[#5E5E5E] dark:text-[#8E918F]">
                       Schedule send
                     </div>
-                    <button
-                      onClick={() => handleScheduleSend('Tomorrow morning (8:00 AM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Tomorrow morning</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">8:00 AM</span>
-                    </button>
-                    <button
-                      onClick={() => handleScheduleSend('Tomorrow afternoon (1:00 PM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Tomorrow afternoon</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">1:00 PM</span>
-                    </button>
-                    <button
-                      onClick={() => handleScheduleSend('Monday morning (8:00 AM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Monday morning</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">8:00 AM</span>
-                    </button>
+                    {schedulePresets().map((preset) => (
+                      <button
+                        key={preset.key}
+                        onClick={() => handleScheduleSend(preset.at)}
+                        className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
+                      >
+                        <span>{preset.label}</span>
+                        <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">
+                          {preset.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                      </button>
+                    ))}
+                    <div className="border-t border-[#E0E2E7] dark:border-[#333538] mt-1 pt-2 px-4">
+                      <label className="block text-[#5E5E5E] dark:text-[#8E918F] pb-1">Pick a date &amp; time</label>
+                      <input
+                        type="datetime-local"
+                        value={customSchedule}
+                        min={minDateTimeLocalValue()}
+                        onChange={(e) => setCustomSchedule(e.target.value)}
+                        className="w-full mb-2 px-2 py-1 rounded border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#282A2C] text-xs text-[#1F1F1F] dark:text-[#E3E3E3]"
+                      />
+                      <button
+                        onClick={handleCustomSchedule}
+                        disabled={!customSchedule}
+                        className="w-full mb-1 px-3 py-1.5 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-50 text-white text-xs font-medium transition-colors"
+                      >
+                        {customSchedule
+                          ? `Schedule for ${formatScheduleLabel(new Date(customSchedule))}`
+                          : 'Schedule'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
