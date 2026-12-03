@@ -167,31 +167,6 @@ pub async fn upload(
     Json(json!({ "blobId": blob_id, "type": ctype, "size": size })).into_response()
 }
 
-/// GET /jmap/download/{accountId}/{blobId}/{name} — return an uploaded blob.
-/// ponytail: only serves blobs uploaded this process; received-message
-/// attachment extraction belongs with the message view, not draft/sent.
-pub async fn download(
-    headers: HeaderMap,
-    Path((_account, blob_id, _name)): Path<(String, String, String)>,
-) -> Response {
-    let (email, _password) = match parse_basic(&headers) {
-        Some(c) => c,
-        None => return unauthorized(),
-    };
-    if !mailbox_exists(&email).await {
-        return unauthorized();
-    }
-    let blob = blob_store()
-        .lock()
-        .unwrap()
-        .get(&blob_id)
-        .map(|b| (b.ctype.clone(), b.data.clone()));
-    match blob {
-        Some((ctype, data)) => ([(header::CONTENT_TYPE, ctype)], data).into_response(),
-        None => (StatusCode::NOT_FOUND, "blob not found").into_response(),
-    }
-}
-
 /// Dispatch one mail method. Public so integration tests exercise the real
 /// JMAP⇄IMAP path without an HTTP auth round trip.
 pub async fn dispatch_mail(email: &str, password: &str, name: &str, args: &Value) -> Value {
@@ -468,6 +443,16 @@ pub async fn download(
     };
     if account_id != email {
         return unauthorized();
+    }
+
+    // Draft-attachment blobs uploaded this process (UUID blobIds from /jmap/upload).
+    if let Some((ctype, data)) = blob_store()
+        .lock()
+        .unwrap()
+        .get(&blob_id)
+        .map(|b| (b.ctype.clone(), b.data.clone()))
+    {
+        return ([(header::CONTENT_TYPE, ctype)], data).into_response();
     }
 
     let mut parts = blob_id.rsplitn(3, ':');
