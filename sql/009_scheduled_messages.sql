@@ -17,6 +17,11 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
     subject        TEXT NOT NULL DEFAULT '',
     body           TEXT NOT NULL DEFAULT '',
     html_body      TEXT,
+    -- Mailbox password captured when the message was scheduled, AES-256-GCM
+    -- encrypted with VAULT_KEY (same format as mail_users.secret_vault). The
+    -- dispatcher has no user session, so it sends with this credential instead
+    -- of depending on the mail-users vault (which may be missing or stale).
+    password_vault TEXT,
     send_at        TIMESTAMPTZ NOT NULL,
     status         TEXT NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending', 'sent', 'failed', 'cancelled')),
@@ -29,6 +34,9 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Additive for stores created before password capture was added.
+ALTER TABLE scheduled_messages ADD COLUMN IF NOT EXISTS password_vault TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_scheduled_messages_account
     ON scheduled_messages(account_email, status);
