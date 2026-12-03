@@ -305,6 +305,11 @@ export const setMailboxPassword = (email: string, password: string) =>
     { method: 'PUT', body: { password } }
   );
 
+/* ------------------------------------------------------------- change password */
+
+export const changePassword = (body: {current_password: string; new_password: string}) =>
+  apiFetch('/auth/change-password', { method: 'POST', body });
+
 /* ------------------------------------------------------------- aliases */
 
 export interface Alias {

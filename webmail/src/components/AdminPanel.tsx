@@ -57,6 +57,7 @@ import {
   clearToken,
   adminLogin,
   adminLogout,
+  changePassword,
   createSsoLink,
   setMailboxQuota,
   setMailboxPassword,
@@ -182,7 +183,8 @@ type AdminTab =
   | 'storage'
   | 'system'
   | 'apikeys'
-  | 'security';
+  | 'security'
+  | 'account';
 
 interface DomainRow {
   id: string;
@@ -515,6 +517,99 @@ const AdminModal: React.FC<{
 const StatusBadge: React.FC<{ active: boolean }> = ({ active }) => (
   <span className={active ? BADGE_OK : BADGE_BAD}>{active ? 'Active' : 'Suspended'}</span>
 );
+
+/* Change password form for the signed-in panel admin (POST /api/v1/auth/change-password). */
+interface ChangePasswordNotify {
+  (msg: string, type?: 'success' | 'error' | 'info'): void;
+}
+
+const ChangePasswordForm: React.FC<{ onNotify: ChangePasswordNotify }> = ({ onNotify }) => {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword) {
+      onNotify('Current password is required', 'error');
+      return;
+    }
+    if (newPassword.length < 10) {
+      onNotify('New password must be at least 10 characters', 'error');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      onNotify('New passwords do not match', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await changePassword({ current_password: currentPassword, new_password: newPassword });
+      onNotify('Password changed', 'success');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Password change failed', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`${PANEL} overflow-hidden`}>
+      <SectionTitle>Change password</SectionTitle>
+      <form className="space-y-4 p-5" onSubmit={(e) => void handleSubmit(e)}>
+        <div>
+          <label className={LABEL} htmlFor="cp-current-password">
+            Current password
+          </label>
+          <input
+            id="cp-current-password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="cp-new-password">
+            New password
+          </label>
+          <input
+            id="cp-new-password"
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="cp-confirm-password">
+            Confirm new password
+          </label>
+          <input
+            id="cp-confirm-password"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={INPUT}
+          />
+        </div>
+        <p className="text-[12px] text-[#667085] dark:text-[#8A94A6]">New password must be at least 10 characters.</p>
+        <div>
+          <button type="submit" className={btn('primary')} disabled={busy}>
+            {busy ? 'Changing…' : 'Change password'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
 
 /* Custom table: hairline row rules, no zebra, generous cells; narrow
    screens scroll the panel horizontally. */
@@ -1813,6 +1908,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         { id: 'activity', label: t('navActivity'), icon: <Lock className="w-4 h-4" /> },
         { id: 'apikeys', label: t('navApiKeys'), icon: <KeyRound className="w-4 h-4" /> },
         { id: 'security', label: t('navSecurity'), icon: <ShieldCheck className="w-4 h-4" /> },
+        { id: 'account', label: 'Account', icon: <KeyRound className="w-4 h-4" /> },
       ],
     },
   ];
@@ -4356,6 +4452,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </>
             )}
+
+            {/* ===================== TAB: ACCOUNT ===================== */}
+            {activeTab === 'account' && (
+              <>
+                <PageHeader
+                  title="Account"
+                  description="Manage the signed-in administrator account."
+                />
+                <ChangePasswordForm onNotify={onNotify} />
+              </>
+            )}
+
             {/* ===================== TAB: LOGIN ACTIVITY (F-008/F-010) ===================== */}
             {activeTab === 'activity' && (
               <>
