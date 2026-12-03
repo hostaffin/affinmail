@@ -19,6 +19,9 @@ import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } fr
 import { subscribeStateChanges } from './lib/collab';
 import {
   createAndSubmit,
+  createMailbox,
+  deleteMailbox,
+  destroyEmail,
   discardDraft,
   getAuth,
   getEmails,
@@ -33,7 +36,8 @@ import {
   login,
   logout,
   moveTo,
-  queryEmails,
+  queryEmailsPage,
+  renameMailbox,
   saveDraft,
   setEmail,
 } from './lib/jmap';
@@ -208,12 +212,21 @@ export const App: React.FC = () => {
 
   // Navigation & Filtering
   const [currentFolder, setCurrentFolder] = useState<MailboxFolderId>('inbox');
+  const [currentCustomFolder, setCurrentCustomFolder] = useState<string | null>(null);
   const [view, setView] = useState<AppView>('mail');
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [activeCategoryTab, setActiveCategoryTab] = useState<'primary' | 'promotions' | 'social'>('primary');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [searchFrom, setSearchFrom] = useState('');
+  const [searchTo, setSearchTo] = useState('');
+  const [searchSubject, setSearchSubject] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Paging
+  const PAGE_SIZE = 50;
+  const [pagePosition, setPagePosition] = useState(0);
+  const [totalThreads, setTotalThreads] = useState(0);
 
   // Sidebar Collapse state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -335,17 +348,25 @@ export const App: React.FC = () => {
         if (folder) byId[mb.id] = folder;
       }
 
-      const emails = await queryEmails({
+      const page = await queryEmailsPage({
         text: debouncedSearch || undefined,
-        mailboxId: mailboxForFolder(list, currentFolder),
-        keyword: keywordForFolder(currentFolder),
+        from: searchFrom.trim() || undefined,
+        to: searchTo.trim() || undefined,
+        subject: searchSubject.trim() || undefined,
+        // A custom folder is addressed directly by its IMAP name; role folders
+        // resolve through the mailbox list.
+        mailboxId: currentCustomFolder ?? mailboxForFolder(list, currentFolder),
+        keyword: currentCustomFolder ? undefined : keywordForFolder(currentFolder),
+        limit: PAGE_SIZE,
+        position: pagePosition,
       });
-      setThreads(emails.map((e) => toThread(e, byId)));
+      setThreads(page.emails.map((e) => toThread(e, byId)));
+      setTotalThreads(page.total);
       setSelectedThreadIds(new Set());
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Sync failed', 'error');
     }
-  }, [authEmail, currentFolder, debouncedSearch, loadMailboxes, addToast]);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, pagePosition, loadMailboxes, addToast]);
 
   useEffect(() => {
     if (!authEmail) return;
@@ -353,8 +374,13 @@ export const App: React.FC = () => {
     setCompareThreads([]);
     setComparePicking(false);
     setCursorIndex(0);
+    setPagePosition(0);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject]);
+
+  useEffect(() => {
+    if (!authEmail) return;
     refreshThreads();
-  }, [authEmail, currentFolder, debouncedSearch, refreshThreads]);
+  }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, pagePosition, refreshThreads]);
 
   // Live updates: JMAP SSE replaces polling. Mail changes refresh the list; calendar and
   // contact changes are pulled by their own views.
@@ -496,6 +522,16 @@ export const App: React.FC = () => {
     setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
     setSelectedThreadIds(new Set());
     setActiveThread(null);
+    // In Trash, Delete means "delete forever"; elsewhere it moves to Trash.
+    if (currentFolder === 'trash') {
+      Promise.all(ids.map((id) => destroyEmail(id)))
+        .then(() => addToast(`${ids.length} deleted permanently`, 'info'))
+        .catch((err) => {
+          addToast(err instanceof Error ? err.message : 'Delete failed', 'error');
+          refreshThreads();
+        });
+      return;
+    }
     const target = roleId('trash');
     if (!target) {
       addToast('No Trash mailbox available', 'error');
@@ -524,6 +560,29 @@ export const App: React.FC = () => {
     setActiveThread(null);
   };
 
+  /** Move the target conversations into a mailbox role (Spam, Inbox, ...). */
+  const handleMoveToRole = (role: string, doneMessage: string) => {
+    const ids = targetIds();
+    if (ids.length === 0) return;
+    const target = roleId(role);
+    if (!target) {
+      addToast(`No ${role} mailbox available`, 'error');
+      return;
+    }
+    setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+    setSelectedThreadIds(new Set());
+    setActiveThread(null);
+    Promise.all(ids.map((id) => moveThread(id, target)))
+      .then(() => addToast(doneMessage, 'info'))
+      .catch((err) => {
+        addToast(err instanceof Error ? err.message : 'Move failed', 'error');
+        refreshThreads();
+      });
+  };
+
+  const handleReportSpam = () => handleMoveToRole('junk', 'Moved to Spam');
+  const handleNotSpam = () => handleMoveToRole('inbox', 'Moved to Inbox');
+
   const handleArchiveSingle = (threadId: string) => {
     const target = roleId('archive');
     if (!target) {
@@ -540,16 +599,41 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteSingle = (threadId: string) => {
+    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    if (currentFolder === 'trash') {
+      destroyEmail(threadId)
+        .then(() => addToast('Deleted permanently', 'info'))
+        .catch(() => {
+          addToast('Delete failed', 'error');
+          refreshThreads();
+        });
+      return;
+    }
     const target = roleId('trash');
     if (!target) {
       addToast('No Trash mailbox available', 'error');
       return;
     }
-    setThreads((prev) => prev.filter((t) => t.id !== threadId));
     moveThread(threadId, target)
       .then(() => addToast('Conversation moved to trash', 'info'))
       .catch(() => {
         addToast('Delete failed', 'error');
+        refreshThreads();
+      });
+  };
+
+  /** Restore a conversation to the Inbox (used in Spam and Trash views). */
+  const handleRestoreSingle = (threadId: string) => {
+    const target = roleId('inbox');
+    if (!target) {
+      addToast('No Inbox mailbox available', 'error');
+      return;
+    }
+    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    moveThread(threadId, target)
+      .then(() => addToast('Moved to Inbox', 'info'))
+      .catch(() => {
+        addToast('Restore failed', 'error');
         refreshThreads();
       });
   };
@@ -773,7 +857,11 @@ export const App: React.FC = () => {
           handleToggleSelectCheckbox(filteredThreads[cursorIndex].id);
         }
       },
-      onMarkSpam: () => addToast('Reported as spam', 'info'),
+      onMarkSpam: handleReportSpam,
+      onMarkRead: () => {
+        if (activeThread) patchServer([activeThread.id], keywords({ $seen: true }), (t) => ({ ...t, isUnread: false }), 'Marked as read');
+        else handleMarkRead();
+      },
       onBackToList: () => {
         if (compareThreads.length >= 2 || comparePicking) exitCompare();
         else if (activeThread) setActiveThread(null);
@@ -787,6 +875,66 @@ export const App: React.FC = () => {
     },
     true
   );
+
+  // ---- Folder management ----
+  const handleCreateFolder = async (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      await createMailbox(trimmed);
+      await loadMailboxes();
+      addToast(`Folder "${trimmed}" created`, 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not create folder', 'error');
+    }
+  };
+
+  const handleRenameFolder = async (id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === id) return;
+    try {
+      await renameMailbox(id, trimmed);
+      await loadMailboxes();
+      if (currentFolder === id) setCurrentFolder('inbox');
+      addToast(`Folder renamed to "${trimmed}"`, 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not rename folder', 'error');
+    }
+  };
+
+  const handleDeleteFolder = async (id: string, role?: string | null) => {
+    if (role) {
+      addToast('System folders cannot be deleted', 'error');
+      return;
+    }
+    if (!window.confirm(`Delete folder "${id}" and all its messages?`)) return;
+    try {
+      await deleteMailbox(id);
+      await loadMailboxes();
+      if (currentFolder === id) setCurrentFolder('inbox');
+      addToast(`Folder "${id}" deleted`, 'info');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not delete folder', 'error');
+    }
+  };
+
+  const handleEmptyTrash = () => {
+    if (!window.confirm('Permanently delete all messages in Trash? This cannot be undone.')) return;
+    const trashId = roleId('trash');
+    if (!trashId) return;
+    setThreads([]);
+    // Fetch the whole Trash (not just the visible page) before deleting.
+    queryEmailsPage({ mailboxId: trashId, limit: 10000 })
+      .then((page) => Promise.all(page.emails.map((e) => destroyEmail(e.id))))
+      .then(() => {
+        addToast('Trash emptied', 'info');
+        refreshThreads();
+      })
+      .catch((err) => {
+        addToast(err instanceof Error ? err.message : 'Could not empty Trash', 'error');
+        refreshThreads();
+      });
+  };
 
   const handleLogout = () => {
     try {
@@ -883,6 +1031,17 @@ export const App: React.FC = () => {
         onToggleTheme={toggleTheme}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        searchFrom={searchFrom}
+        searchTo={searchTo}
+        searchSubject={searchSubject}
+        onSearchFromChange={setSearchFrom}
+        onSearchToChange={setSearchTo}
+        onSearchSubjectChange={setSearchSubject}
+        onRunAdvancedSearch={() => {
+          setView('mail');
+          setPagePosition(0);
+          refreshThreads();
+        }}
         searchInputRef={searchInputRef}
         user={currentUser}
         quota={quota}
@@ -906,6 +1065,8 @@ export const App: React.FC = () => {
           currentFolder={currentFolder}
           onSelectFolder={(folder) => {
             setCurrentFolder(folder);
+            setCurrentCustomFolder(null);
+            setSelectedLabel(null);
             setActiveThread(null);
             setView('mail');
           }}
@@ -925,6 +1086,18 @@ export const App: React.FC = () => {
           onOpenCalendar={() => setView('calendar')}
           onOpenContacts={() => setView('contacts')}
           onOpenImport={() => setView('import')}
+          customFolders={mailboxes.filter((m) => !m.role)}
+          currentCustomFolder={currentCustomFolder}
+          onSelectCustomFolder={(name) => {
+            setCurrentCustomFolder(name);
+            setCurrentFolder('inbox');
+            setSelectedLabel(null);
+            setActiveThread(null);
+            setView('mail');
+          }}
+          onCreateFolder={handleCreateFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolder={handleDeleteFolder}
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
@@ -949,10 +1122,32 @@ export const App: React.FC = () => {
             onToggleSelectAll={handleToggleSelectAll}
             onSelectSpecific={handleSelectSpecific}
             onArchive={handleArchive}
-            onReportSpam={() => addToast('Reported as spam', 'info')}
+            onReportSpam={currentFolder === 'spam' ? handleNotSpam : handleReportSpam}
             onDelete={handleDelete}
             onMarkRead={handleMarkRead}
             onMarkUnread={handleMarkUnread}
+            isEmptyTrash={currentFolder === 'trash'}
+            onEmptyTrash={handleEmptyTrash}
+            onRestore={currentFolder === 'trash' || currentFolder === 'spam' ? () => handleMoveToRole('inbox', 'Moved to Inbox') : undefined}
+            position={pagePosition}
+            total={totalThreads}
+            pageSize={PAGE_SIZE}
+            onPrevPage={pagePosition > 0 ? () => setPagePosition((p) => Math.max(0, p - PAGE_SIZE)) : undefined}
+            onNextPage={pagePosition + PAGE_SIZE < totalThreads ? () => setPagePosition((p) => p + PAGE_SIZE) : undefined}
+            moveTargets={mailboxes.map((m) => ({ id: m.id, name: m.name }))}
+            onMoveTo={(folderId) => {
+              const ids = targetIds();
+              if (ids.length === 0) return;
+              setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+              setSelectedThreadIds(new Set());
+              setActiveThread(null);
+              Promise.all(ids.map((id) => moveThread(id, folderId)))
+                .then(() => addToast('Conversation moved', 'info'))
+                .catch((err) => {
+                  addToast(err instanceof Error ? err.message : 'Move failed', 'error');
+                  refreshThreads();
+                });
+            }}
             onSnooze={() => {
               const ids = targetIds();
               if (ids.length > 0) {

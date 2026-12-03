@@ -26,6 +26,14 @@ interface HeaderBarProps {
   onToggleTheme: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  /** Advanced search fields; search runs server-side on submit. */
+  searchFrom?: string;
+  searchTo?: string;
+  searchSubject?: string;
+  onSearchFromChange?: (q: string) => void;
+  onSearchToChange?: (q: string) => void;
+  onSearchSubjectChange?: (q: string) => void;
+  onRunAdvancedSearch?: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   user: UserProfile;
   quota: PlanQuota | null;
@@ -43,6 +51,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleTheme,
   searchQuery,
   onSearchChange,
+  searchFrom = '',
+  searchTo = '',
+  searchSubject = '',
+  onSearchFromChange,
+  onSearchToChange,
+  onSearchSubjectChange,
+  onRunAdvancedSearch,
   searchInputRef,
   user,
   quota,
@@ -173,6 +188,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <input
                   type="text"
                   placeholder="Sender name or address"
+                  value={searchFrom}
+                  onChange={(e) => onSearchFromChange?.(e.target.value)}
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>
@@ -181,6 +198,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <input
                   type="text"
                   placeholder="Recipient"
+                  value={searchTo}
+                  onChange={(e) => onSearchToChange?.(e.target.value)}
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>
@@ -190,16 +209,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <input
                 type="text"
                 placeholder="Subject keywords"
+                value={searchSubject}
+                onChange={(e) => onSearchSubjectChange?.(e.target.value)}
                 className="input input-sm input-bordered w-full rounded-lg text-xs"
               />
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-gmail-border dark:border-gmail-dark-border">
-              <label className="flex items-center gap-2 cursor-pointer text-[#444746] dark:text-[#C4C7C5]">
-                <input type="checkbox" className="checkbox checkbox-xs checkbox-primary rounded" />
-                <span>Has attachment</span>
-              </label>
+            <div className="flex items-center justify-end pt-2 border-t border-gmail-border dark:border-gmail-dark-border">
               <button
-                onClick={() => setShowSearchFilter(false)}
+                onClick={() => {
+                  onRunAdvancedSearch?.();
+                  setShowSearchFilter(false);
+                }}
                 className="btn btn-sm btn-primary px-4 rounded-lg font-medium text-xs normal-case"
               >
                 Search

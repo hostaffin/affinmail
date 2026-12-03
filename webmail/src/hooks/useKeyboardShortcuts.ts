@@ -14,6 +14,7 @@ export interface ShortcutHandlers {
   onEscape?: () => void;
   onToggleSelect?: () => void;
   onMarkSpam?: () => void;
+  onMarkRead?: () => void;
   onBackToList?: () => void;
 }
 
@@ -93,6 +94,11 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
         case '!':
           e.preventDefault();
           handlers.onMarkSpam?.();
+          break;
+        case 'i':
+        case 'I':
+          e.preventDefault();
+          handlers.onMarkRead?.();
           break;
         case 'u':
         case 'U':

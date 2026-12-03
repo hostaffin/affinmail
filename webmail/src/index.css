@@ -276,3 +276,27 @@ body {
   transform-origin: center;
   animation: flapDrop 300ms var(--ease-out) 200ms both;
 }
+
+/* Print view: strip the app chrome so window.print() yields the message only. */
+@media print {
+  header,
+  aside,
+  nav,
+  .gmail-hover-actions,
+  [role='dialog'] {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  main {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+}

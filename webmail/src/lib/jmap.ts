@@ -199,9 +199,7 @@ export async function listMailboxes(): Promise<JmapMailbox[]> {
   let list = (getRes[1].list ?? []) as JmapMailbox[];
   if (!list.some((m) => m.role === 'archive')) {
     try {
-      await request([
-        ['Mailbox/set', { accountId: id, create: { archive: { name: 'Archive', role: 'archive' } } }, '0'],
-      ]);
+      await createMailbox('Archive', 'archive');
       const [refreshed] = await request([['Mailbox/get', { accountId: id }, '0']]);
       list = (refreshed[1].list ?? []) as JmapMailbox[];
     } catch {
@@ -209,6 +207,42 @@ export async function listMailboxes(): Promise<JmapMailbox[]> {
     }
   }
   return list;
+}
+
+/** Create a folder (IMAP mailbox). Returns its id (the folder name). */
+export async function createMailbox(name: string, role?: string): Promise<string> {
+  const session = await getSession();
+  const id = accountId(session);
+  const create: Record<string, unknown> = { name };
+  if (role) create.role = role;
+  const [res] = await request([['Mailbox/set', { accountId: id, create: { mb: create } }, '0']]);
+  const created = res[1].created?.mb?.id as string | undefined;
+  if (!created) {
+    const failure = res[1].notCreated?.mb;
+    throw new JmapError(failure?.description || 'Could not create folder', 400, failure?.type);
+  }
+  return created;
+}
+
+/** Rename a folder. `id` is the current folder name. */
+export async function renameMailbox(id: string, name: string): Promise<void> {
+  const session = await getSession();
+  const [res] = await request([
+    ['Mailbox/set', { accountId: accountId(session), update: { [id]: { name } } }, '0'],
+  ]);
+  const failure = res[1].notUpdated?.[id];
+  if (failure) throw new JmapError(failure.description || 'Could not rename folder', 400, failure.type);
+}
+
+/** Delete a folder. Refuses to delete a role mailbox (Inbox/Sent/Trash...). */
+export async function deleteMailbox(id: string, role?: string | null): Promise<void> {
+  if (role) throw new JmapError('System folders cannot be deleted');
+  const session = await getSession();
+  const [res] = await request([
+    ['Mailbox/set', { accountId: accountId(session), destroy: [id] }, '0'],
+  ]);
+  const failure = res[1].notDestroyed?.[id];
+  if (failure) throw new JmapError(failure.description || 'Could not delete folder', 400, failure.type);
 }
 
 export interface EmailQuery {
@@ -219,6 +253,7 @@ export interface EmailQuery {
   to?: string;
   subject?: string;
   limit?: number;
+  position?: number;
 }
 
 const EMAIL_PROPERTIES = [
@@ -249,17 +284,30 @@ export function buildFilter(q: EmailQuery): unknown {
 }
 
 export async function queryEmails(q: EmailQuery = {}): Promise<JmapEmail[]> {
+  return (await queryEmailsPage(q)).emails;
+}
+
+export interface EmailPage {
+  emails: JmapEmail[];
+  total: number;
+  position: number;
+}
+
+/** Paged query: the server reports `total` so the UI can page a large folder. */
+export async function queryEmailsPage(q: EmailQuery = {}): Promise<EmailPage> {
   const session = await getSession();
   const id = accountId(session);
   const filter = buildFilter(q);
+  const position = q.position ?? 0;
   const queryArgs: Record<string, unknown> = {
     accountId: id,
     collapseThreads: true,
     sort: [{ property: 'receivedAt', isAscending: false }],
-    limit: q.limit ?? 100,
+    limit: q.limit ?? 50,
+    position,
   };
   if (filter) queryArgs.filter = filter;
-  const [, getRes] = await request([
+  const [queryRes, getRes] = await request([
     ['Email/query', queryArgs, '0'],
     [
       'Email/get',
@@ -271,7 +319,12 @@ export async function queryEmails(q: EmailQuery = {}): Promise<JmapEmail[]> {
       '1',
     ],
   ]);
-  return (getRes[1].list ?? []) as JmapEmail[];
+  const total = typeof queryRes[1]?.total === 'number' ? (queryRes[1].total as number) : (getRes[1].list ?? []).length;
+  return {
+    emails: (getRes[1].list ?? []) as JmapEmail[],
+    total,
+    position,
+  };
 }
 
 export async function getEmails(ids: string[]): Promise<JmapEmail[]> {
@@ -344,6 +397,14 @@ export async function setEmail(emailId: string, patch: EmailPatch): Promise<void
   const [res] = await request([['Email/set', { accountId: accountId(session), update: { [emailId]: patch } }, '0']]);
   const failure = res[1].notUpdated?.[emailId];
   if (failure) throw new JmapError(failure.description || 'Update rejected', 400, failure.type);
+}
+
+/** Permanently delete (expunge) an email. Used for "delete forever" in Trash. */
+export async function destroyEmail(emailId: string): Promise<void> {
+  const session = await getSession();
+  const [res] = await request([['Email/set', { accountId: accountId(session), destroy: [emailId] }, '0']]);
+  const failure = res[1].notDestroyed?.[emailId];
+  if (failure) throw new JmapError(failure.description || 'Delete rejected', 400, failure.type);
 }
 
 /** Quota/get; Stalwart returns an empty list when quotas are not enforced → null (widget hidden). */

@@ -450,22 +450,78 @@ fn fetch_message_b(
     Ok(body)
 }
 
-fn search_b(
+/// One IMAP SEARCH field: the IMAP key and its operand (already unescaped).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchField {
+    pub key: String,
+    pub value: String,
+}
+
+/// Build the IMAP SEARCH criteria string from structured fields.
+/// Empty fields are ignored; an empty set means ALL. CHARSET UTF-8 is
+/// declared whenever any operand is non-ASCII (RFC 3501 s6.4.4), which the
+/// SEARCH command requires for 8-bit data.
+fn build_search_criteria(fields: &[SearchField], keyword: Option<&str>) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut non_ascii = false;
+    for f in fields {
+        if f.value.trim().is_empty() {
+            continue;
+        }
+        if !f.value.is_ascii() {
+            non_ascii = true;
+        }
+        let esc = f.value.replace('\\', "\\\\").replace('"', "\\\"");
+        parts.push(format!("{} \"{}\"", f.key, esc));
+    }
+    if let Some(kw) = keyword {
+        if !kw.trim().is_empty() {
+            // Well-known JMAP keywords map onto IMAP system flags; anything
+            // else is a custom IMAP keyword atom.
+            let flag = match kw {
+                "$flagged" => Some("FLAGGED".to_string()),
+                "$seen" => Some("SEEN".to_string()),
+                "$answered" => Some("ANSWERED".to_string()),
+                "$draft" => Some("DRAFT".to_string()),
+                "$deleted" => Some("DELETED".to_string()),
+                _ => None,
+            };
+            if let Some(flag) = flag {
+                parts.push(flag);
+            } else {
+                let atom: String = kw
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || *c == '$' || *c == '_' || *c == '-')
+                    .collect();
+                if !atom.is_empty() {
+                    parts.push(format!("KEYWORD {atom}"));
+                }
+            }
+        }
+    }
+    let base = if parts.is_empty() {
+        "ALL".to_string()
+    } else {
+        parts.join(" ")
+    };
+    if non_ascii {
+        format!("CHARSET UTF-8 {base}")
+    } else {
+        base
+    }
+}
+
+fn search_fields_b(
     email: &str,
     password: &str,
     folder: &str,
-    query: &str,
+    fields: &[SearchField],
+    keyword: Option<&str>,
 ) -> Result<Vec<u32>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
-    let criteria = if query.trim().is_empty() {
-        "ALL".to_string()
-    } else {
-        // M4: SEARCH with non-ASCII data must declare CHARSET UTF-8.
-        let esc = query.replace('\\', "\\\\").replace('"', "\\\"");
-        format!("CHARSET UTF-8 TEXT \"{esc}\"")
-    };
+    let criteria = build_search_criteria(fields, keyword);
     let mut uids: Vec<u32> = s
         .uid_search(&criteria)
         .map_err(|e| format!("imap search: {e}"))?
@@ -473,6 +529,23 @@ fn search_b(
         .collect();
     uids.sort_unstable_by(|a, b| b.cmp(a));
     Ok(uids)
+}
+
+fn search_b(
+    email: &str,
+    password: &str,
+    folder: &str,
+    query: &str,
+) -> Result<Vec<u32>, String> {
+    let fields = if query.trim().is_empty() {
+        Vec::new()
+    } else {
+        vec![SearchField {
+            key: "TEXT".to_string(),
+            value: query.to_string(),
+        }]
+    };
+    search_fields_b(email, password, folder, &fields, None)
 }
 
 fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u64), String> {
@@ -891,6 +964,58 @@ pub async fn create_folder(
         .map_err(|e| format!("join: {e}"))?
 }
 
+fn rename_folder_b(
+    email: &str,
+    password: &str,
+    from: &str,
+    to: &str,
+) -> Result<(), String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    s.rename(from, to).map_err(|e| format!("imap rename: {e}"))?;
+    Ok(())
+}
+
+fn delete_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    s.delete(folder).map_err(|e| format!("imap delete: {e}"))?;
+    Ok(())
+}
+
+pub async fn rename_folder(
+    email: String,
+    password: String,
+    from: String,
+    to: String,
+) -> Result<(), String> {
+    task::spawn_blocking(move || rename_folder_b(&email, &password, &from, &to))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+pub async fn delete_folder(
+    email: String,
+    password: String,
+    folder: String,
+) -> Result<(), String> {
+    task::spawn_blocking(move || delete_folder_b(&email, &password, &folder))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+pub async fn search_fields(
+    email: String,
+    password: String,
+    folder: String,
+    fields: Vec<SearchField>,
+    keyword: Option<String>,
+) -> Result<Vec<u32>, String> {
+    task::spawn_blocking(move || {
+        search_fields_b(&email, &password, &folder, &fields, keyword.as_deref())
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+}
+
 pub async fn set_flag(
     email: String,
     password: String,
@@ -969,4 +1094,50 @@ pub async fn send_message(
     task::spawn_blocking(move || send_b(&email, &password, &from, &to, &rfc822))
         .await
         .map_err(|e| format!("join: {e}"))?
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    fn f(key: &str, value: &str) -> SearchField {
+        SearchField { key: key.to_string(), value: value.to_string() }
+    }
+
+    #[test]
+    fn empty_fields_search_all() {
+        assert_eq!(build_search_criteria(&[], None), "ALL");
+        assert_eq!(build_search_criteria(&[f("FROM", "  ")], None), "ALL");
+    }
+
+    #[test]
+    fn builds_multi_field_criteria() {
+        let crit = build_search_criteria(&[f("FROM", "alice"), f("SUBJECT", "invoice")], None);
+        assert_eq!(crit, "FROM \"alice\" SUBJECT \"invoice\"");
+    }
+
+    #[test]
+    fn declares_charset_for_non_ascii() {
+        let crit = build_search_criteria(&[f("SUBJECT", "বিল")], None);
+        assert!(crit.starts_with("CHARSET UTF-8 "));
+        assert!(crit.contains("SUBJECT \"বিল\""));
+    }
+
+    #[test]
+    fn escapes_quotes_and_backslashes() {
+        let crit = build_search_criteria(&[f("TEXT", "a\"b\\c")], None);
+        assert_eq!(crit, "TEXT \"a\\\"b\\\\c\"");
+    }
+
+    #[test]
+    fn appends_keyword_atom() {
+        // Well-known JMAP keywords map to IMAP system flags.
+        assert_eq!(build_search_criteria(&[], Some("$flagged")), "FLAGGED");
+        assert_eq!(build_search_criteria(&[], Some("$seen")), "SEEN");
+        // Custom keywords stay as KEYWORD atoms with unsafe chars stripped.
+        let crit = build_search_criteria(&[], Some("$snoozed"));
+        assert_eq!(crit, "KEYWORD $snoozed");
+        let crit = build_search_criteria(&[], Some("bad) UID 1"));
+        assert_eq!(crit, "KEYWORD badUID1");
+    }
 }

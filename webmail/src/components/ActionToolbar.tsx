@@ -16,6 +16,7 @@ import {
   MoreVertical,
   CheckSquare,
   Columns2,
+  Inbox,
 } from 'lucide-react';
 import { GmailCheckbox } from './GmailCheckbox';
 
@@ -36,6 +37,20 @@ interface ActionToolbarProps {
   onBackToList?: () => void;
   /** Shown when 2-3 conversations are checkbox-selected. */
   onCompare?: () => void;
+  /** Trash view: permanently delete everything in the folder. */
+  isEmptyTrash?: boolean;
+  onEmptyTrash?: () => void;
+  /** Spam/Trash view: move back to Inbox. */
+  onRestore?: () => void;
+  /** Paging: current 0-based offset, total matching, page size. */
+  position?: number;
+  total?: number;
+  pageSize?: number;
+  onPrevPage?: () => void;
+  onNextPage?: () => void;
+  /** Destination folders for the "Move to" menu (id + label). */
+  moveTargets?: Array<{ id: string; name: string }>;
+  onMoveTo?: (folderId: string) => void;
 }
 
 const ICON_BTN =
@@ -59,11 +74,23 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   isDetailView = false,
   onBackToList,
   onCompare,
+  isEmptyTrash = false,
+  onEmptyTrash,
+  onRestore,
+  position = 0,
+  total = 0,
+  pageSize = 50,
+  onPrevPage,
+  onNextPage,
+  moveTargets = [],
+  onMoveTo,
 }) => {
   const [isSelectMenuOpen, setIsSelectMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isMoveMenuOpen, setIsMoveMenuOpen] = useState(false);
   const selectMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  const moveMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -72,6 +99,9 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
       }
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setIsMoreMenuOpen(false);
+      }
+      if (moveMenuRef.current && !moveMenuRef.current.contains(e.target as Node)) {
+        setIsMoveMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -152,8 +182,24 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           </button>
         )}
 
+        {!isDetailView && selectedCount === 0 && isEmptyTrash && onEmptyTrash && (
+          <button
+            onClick={onEmptyTrash}
+            title="Empty Trash"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 shrink-0 flex items-center gap-1.5 rounded-full border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+          >
+            <Trash2 className="w-4 h-4 stroke-[1.5]" />
+            <span className="hidden sm:inline">Empty Trash</span>
+          </button>
+        )}
+
         {(selectedCount > 0 || isDetailView) && (
           <>
+            {onRestore && (
+              <button onClick={onRestore} title="Move to Inbox" className={ICON_BTN}>
+                <Inbox className="w-4 h-4 stroke-[1.5]" />
+              </button>
+            )}
             <button onClick={onArchive} title="Archive (e)" className={ICON_BTN}>
               <Archive className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -196,11 +242,34 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
             <div className="h-4 w-px bg-[#E0E2E7] dark:bg-[#333538] mx-1 hidden md:block"></div>
 
-            <button title="Move to" className={`${ICON_BTN} hidden md:inline-flex`}>
-              <FolderInput className="w-4 h-4 stroke-[1.5]" />
-            </button>
+            <div className="relative hidden md:inline-flex" ref={moveMenuRef}>
+              <button
+                onClick={() => setIsMoveMenuOpen((prev) => !prev)}
+                disabled={!onMoveTo || moveTargets.length === 0}
+                title="Move to"
+                className={`${ICON_BTN} disabled:opacity-40`}
+              >
+                <FolderInput className="w-4 h-4 stroke-[1.5]" />
+              </button>
+              {isMoveMenuOpen && moveTargets.length > 0 && (
+                <div className="absolute top-full left-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1.5 z-40 text-xs">
+                  {moveTargets.map((folder) => (
+                    <button
+                      key={folder.id}
+                      onClick={() => {
+                        setIsMoveMenuOpen(false);
+                        onMoveTo?.(folder.id);
+                      }}
+                      className={MENU_ITEM}
+                    >
+                      {folder.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-            <button title="Labels" className={`${ICON_BTN} hidden md:inline-flex`}>
+            <button title="Labels" className={`${ICON_BTN} hidden md:inline-flex`} disabled>
               <Tag className="w-4 h-4 stroke-[1.5]" />
             </button>
           </>
@@ -256,19 +325,23 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
       {/* Right: count and paging */}
       <div className="flex items-center gap-1 sm:gap-2 text-xs text-[#444746] dark:text-[#C4C7C5] shrink-0 font-normal select-none">
         <span className="text-xs tabular-nums hidden sm:inline">
-          {totalCount > 0 ? `1–${totalCount} of ${totalCount}` : '0 of 0'}
+          {total > 0
+            ? `${position + 1}–${Math.min(position + pageSize, total)} of ${total}`
+            : '0 of 0'}
         </span>
         <div className="flex items-center">
           <button
+            onClick={onPrevPage}
+            disabled={!onPrevPage || position <= 0}
             className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
-            disabled
             title="Newer"
           >
             <ChevronLeft className="w-4 h-4 stroke-[1.5]" />
           </button>
           <button
+            onClick={onNextPage}
+            disabled={!onNextPage || position + pageSize >= total}
             className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
-            disabled
             title="Older"
           >
             <ChevronRight className="w-4 h-4 stroke-[1.5]" />

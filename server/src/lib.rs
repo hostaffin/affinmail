@@ -14,6 +14,7 @@ pub mod auto_suspend;
 
 use axum::{
     routing::{delete, get, patch, post, put},
+    extract::DefaultBodyLimit,
     Router,
 };
 use state::AppState;
@@ -490,6 +491,10 @@ pub fn create_app(state: AppState) -> Router {
         // Batch 3 JMAP layer (Rust IMAP backend answering webmail JMAP calls)
         .route("/jmap/session", get(jmap::session))
         .route("/jmap", post(jmap::jmap)).route("/jmap/", post(jmap::jmap))
+        .route("/jmap/upload/{account_id}/{name}", post(jmap::upload))
+        .route("/jmap/download/{account_id}/{blob_id}/{name}", get(jmap::download))
+        // Attachments and JMAP bodies can exceed axum's 2 MB default; cap at 50 MB.
+        .layer(DefaultBodyLimit::max(50 * 1024 * 1024))
         .route("/api/v1/admin/roles", get(routes::infra::roles))
         .route("/api/v1/admin/admins", post(routes::auth::create_admin))
         .route("/api/v1/domain/login", post(routes::domain::login))

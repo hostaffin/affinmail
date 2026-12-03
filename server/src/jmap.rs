@@ -6,13 +6,14 @@
 
 use axum::{
     body::Bytes,
-    http::{header, HeaderMap, StatusCode},
+    extract::Path,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
 use base64::Engine;
 use chrono::{TimeZone, Utc};
-use mail_parser::{Addr, Address, MessageParser};
+use mail_parser::{Addr, Address, MessageParser, MimeHeaders, PartType};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use tokio_postgres::Client;
@@ -101,6 +102,85 @@ pub async fn session(headers: HeaderMap) -> Response {
     Json(body).into_response()
 }
 
+/// POST /jmap/upload/{accountId}/{name} — store an attachment. The bytes are
+/// encoded into the returned blobId (u~...), so no server-side temp storage is
+/// used and an upload cannot be read by another account.
+pub async fn upload(headers: HeaderMap, body: Bytes) -> Response {
+    if parse_basic(&headers).is_none() {
+        return unauthorized();
+    }
+    let ctype = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    let blob_id = upload_blob_id(&body);
+    Json(json!({
+        "accountId": "",
+        "blobId": blob_id,
+        "type": ctype,
+        "size": body.len(),
+    }))
+    .into_response()
+}
+
+/// GET /jmap/download/{accountId}/{blobId}/{name} — return one attachment.
+/// `m~` blobs re-fetch the source message and extract the MIME part; `u~`
+/// blobs decode their embedded bytes.
+pub async fn download(headers: HeaderMap, Path((_account, blob_id, name)): Path<(String, String, String)>) -> Response {
+    let (email, password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if !mailbox_exists(&email).await {
+        return unauthorized();
+    }
+    if !verify_credentials(&email, &password).await {
+        return unauthorized();
+    }
+
+    let (bytes, ctype) = if let Some((folder, uid, part_id)) = decode_message_blob(&blob_id) {
+        let raw = match mail_imap::fetch_message(email, password, folder, uid).await {
+            Ok(b) => b,
+            Err(_) => return (StatusCode::NOT_FOUND, "message not found").into_response(),
+        };
+        let parsed = match MessageParser::default().parse(&raw) {
+            Some(m) => m,
+            None => return (StatusCode::NOT_FOUND, "unparseable message").into_response(),
+        };
+        let Some(part) = parsed.part(part_id) else {
+            return (StatusCode::NOT_FOUND, "part not found").into_response();
+        };
+        let ctype = part
+            .content_type()
+            .map(|ct| match ct.subtype() {
+                Some(sub) => format!("{}/{}", ct.ctype(), sub),
+                None => ct.ctype().to_string(),
+            })
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        match part_body_bytes(part) {
+            Some(b) => (b, ctype),
+            None => return (StatusCode::NOT_FOUND, "part has no content").into_response(),
+        }
+    } else if let Some(bytes) = decode_upload_blob(&blob_id) {
+        (bytes, "application/octet-stream".to_string())
+    } else {
+        return (StatusCode::NOT_FOUND, "unknown blob").into_response();
+    };
+
+    let download_name = if name.trim().is_empty() { "attachment".to_string() } else { name };
+    let disposition = format!(
+        "attachment; filename=\"{}\"",
+        download_name.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    let mut resp = Response::new(axum::body::Body::from(bytes));
+    let h = resp.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_str(&ctype).unwrap_or(HeaderValue::from_static("application/octet-stream")));
+    h.insert(header::CONTENT_DISPOSITION, HeaderValue::from_str(&disposition).unwrap_or(HeaderValue::from_static("attachment")));
+    resp
+}
+
 /// POST /jmap/ — methodCalls dispatch.
 pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
     let (email, password) = match parse_basic(&headers) {
@@ -146,6 +226,10 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
             "Mailbox/get" => {
                 let result = mailbox_get(&email, &password, &args).await;
                 json!(["Mailbox/get", result, cid])
+            }
+            "Mailbox/set" => {
+                let result = mailbox_set(&email, &password, &args).await;
+                json!(["Mailbox/set", result, cid])
             }
             "Identity/get" => {
                 let result = identity_get(&email);
@@ -232,6 +316,80 @@ async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
     json!({ "list": list, "notFound": [] })
 }
 
+/// Mailbox ids are IMAP folder names, so create/rename/delete map directly
+/// onto IMAP folder operations. Only `name` is writable; role/parent are
+/// server-derived and ignored if sent.
+async fn mailbox_set(email: &str, password: &str, args: &Value) -> Value {
+    let mut created = serde_json::Map::new();
+    let mut not_created = serde_json::Map::new();
+    let mut updated = serde_json::Map::new();
+    let mut not_updated = serde_json::Map::new();
+    let mut destroyed = Vec::new();
+    let mut not_destroyed = serde_json::Map::new();
+
+    if let Some(Value::Object(map)) = args.get("create") {
+        for (client_id, obj) in map {
+            let name = obj.get("name").and_then(|v| v.as_str()).map(|s| s.trim()).unwrap_or("");
+            if name.is_empty() {
+                not_created.insert(client_id.clone(), json!({ "type": "invalidArguments", "description": "name required" }));
+                continue;
+            }
+            match mail_imap::create_folder(email.to_string(), password.to_string(), name.to_string()).await {
+                Ok(_) => {
+                    created.insert(client_id.clone(), json!({ "id": name }));
+                }
+                Err(e) => {
+                    not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": e }));
+                }
+            }
+        }
+    }
+
+    if let Some(Value::Object(map)) = args.get("update") {
+        for (id, patch) in map {
+            let new_name = patch.get("name").and_then(|v| v.as_str()).map(|s| s.trim()).filter(|s| !s.is_empty());
+            let Some(new_name) = new_name else {
+                updated.insert(id.clone(), Value::Null);
+                continue;
+            };
+            if new_name == id {
+                updated.insert(id.clone(), Value::Null);
+                continue;
+            }
+            match mail_imap::rename_folder(email.to_string(), password.to_string(), id.clone(), new_name.to_string()).await {
+                Ok(_) => {
+                    updated.insert(id.clone(), Value::Null);
+                }
+                Err(e) => {
+                    not_updated.insert(id.clone(), json!({ "type": "serverFail", "description": e }));
+                }
+            }
+        }
+    }
+
+    if let Some(Value::Array(ids)) = args.get("destroy") {
+        for id in ids {
+            let Some(name) = id.as_str() else { continue };
+            match mail_imap::delete_folder(email.to_string(), password.to_string(), name.to_string()).await {
+                Ok(_) => destroyed.push(json!(name)),
+                Err(e) => {
+                    not_destroyed.insert(name.to_string(), json!({ "type": "serverFail", "description": e }));
+                }
+            }
+        }
+    }
+
+    json!({
+        "accountId": email,
+        "created": Value::Object(created),
+        "notCreated": Value::Object(not_created),
+        "updated": Value::Object(updated),
+        "notUpdated": Value::Object(not_updated),
+        "destroyed": destroyed,
+        "notDestroyed": Value::Object(not_destroyed),
+    })
+}
+
 fn identity_get(email: &str) -> Value {
     json!({
         "list": [{
@@ -244,39 +402,60 @@ fn identity_get(email: &str) -> Value {
     })
 }
 
+/// Flatten a JMAP filter (single condition or AND of conditions) into
+/// (inMailbox, [fields], hasKeyword). Only the conditions the webmail can send
+/// are honoured; unknown keys are ignored so a client extension never breaks
+/// the basic search.
+fn flatten_filter(filter: Option<&Value>) -> (Option<String>, Vec<mail_imap::SearchField>, Option<String>) {
+    let mut mailbox = None;
+    let mut fields: Vec<mail_imap::SearchField> = Vec::new();
+    let mut keyword = None;
+    let mut visit = |cond: &Value| {
+        let Some(obj) = cond.as_object() else { return };
+        for (key, val) in obj {
+            let Some(val) = val.as_str() else { continue };
+            match key.as_str() {
+                "inMailbox" => mailbox = Some(val.to_string()),
+                "text" => fields.push(mail_imap::SearchField { key: "TEXT".into(), value: val.into() }),
+                "from" => fields.push(mail_imap::SearchField { key: "FROM".into(), value: val.into() }),
+                "to" => fields.push(mail_imap::SearchField { key: "TO".into(), value: val.into() }),
+                "subject" => fields.push(mail_imap::SearchField { key: "SUBJECT".into(), value: val.into() }),
+                "body" => fields.push(mail_imap::SearchField { key: "BODY".into(), value: val.into() }),
+                "hasKeyword" => keyword = Some(val.to_string()),
+                _ => {}
+            }
+        }
+    };
+    match filter {
+        Some(f) => {
+            if let Some(conds) = f.get("conditions").and_then(|c| c.as_array()) {
+                for cond in conds {
+                    visit(cond);
+                }
+            } else {
+                visit(f);
+            }
+        }
+        None => {}
+    }
+    (mailbox, fields, keyword)
+}
+
 async fn email_query(email: &str, password: &str, args: &Value) -> Value {
-    let folder = args
-        .get("filter")
-        .and_then(|f| f.get("inMailbox"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("INBOX");
-    let text = args
-        .get("filter")
-        .and_then(|f| f.get("text"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let (mailbox, fields, keyword) = flatten_filter(args.get("filter"));
+    let folder = mailbox.unwrap_or_else(|| "INBOX".to_string());
     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
     let position = args.get("position").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
 
-    let uids = if text.is_empty() {
-        mail_imap::search_basic(
-            email.to_string(),
-            password.to_string(),
-            folder.to_string(),
-            "".to_string(),
-        )
-        .await
-        .unwrap_or_default()
-    } else {
-        mail_imap::search_basic(
-            email.to_string(),
-            password.to_string(),
-            folder.to_string(),
-            text.to_string(),
-        )
-        .await
-        .unwrap_or_default()
-    };
+    let uids = mail_imap::search_fields(
+        email.to_string(),
+        password.to_string(),
+        folder.clone(),
+        fields,
+        keyword,
+    )
+    .await
+    .unwrap_or_default();
 
     let total = uids.len();
     let paged: Vec<u32> = uids.into_iter().skip(position).take(limit).collect();
@@ -286,6 +465,7 @@ async fn email_query(email: &str, password: &str, args: &Value) -> Value {
         "accountId": email,
         "queryState": "0",
         "canCalculateChanges": false,
+        "position": position,
         "total": total,
         "ids": ids,
     })
@@ -505,9 +685,35 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
 
     let preview = text_body.chars().take(200).collect::<String>().trim().to_string();
 
-    // hasAttachment: attachments field is Vec<MessagePartId>
-    let has_attachment = !parsed.attachments.is_empty();
-    let attachments = json!([]);
+    // Real attachment list. Each blobId encodes (folder, uid, absolute part id)
+    // so the download endpoint can re-fetch the message and extract the part.
+    let mut attachments = Vec::new();
+    for part_id in &parsed.attachments {
+        let Some(part) = parsed.part(*part_id) else { continue };
+        let name = part
+            .attachment_name()
+            .map(|s| s.to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("attachment-{part_id}"));
+        let ctype = part
+            .content_type()
+            .map(|ct| match ct.subtype() {
+                Some(sub) => format!("{}/{}", ct.ctype(), sub),
+                None => ct.ctype().to_string(),
+            })
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        let size = part_body_bytes(part).map(|b| b.len()).unwrap_or(0);
+        let blob = message_blob_id(folder, uid, *part_id);
+        attachments.push(json!({
+            "blobId": blob,
+            "type": ctype,
+            "name": name,
+            "size": size,
+            "disposition": "attachment",
+        }));
+    }
+    let has_attachment = !attachments.is_empty();
+    let attachments_value = Value::Array(attachments);
 
     // mailboxIds — the folder the message belongs to
     let mut mailbox_ids = serde_json::Map::new();
@@ -525,7 +731,7 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
         "mailboxIds": Value::Object(mailbox_ids),
         "preview": preview,
         "hasAttachment": has_attachment,
-        "attachments": attachments,
+        "attachments": attachments_value,
         "bodyValues": Value::Object(body_values),
         "textBody": if !text_body.is_empty() {
             json!([{ "partId": "text", "type": "text/plain" }])
@@ -538,6 +744,50 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
             json!([])
         },
     }))
+}
+
+/// Decoded bytes of a MIME part, whichever variant the parser produced.
+fn part_body_bytes(part: &mail_parser::MessagePart<'_>) -> Option<Vec<u8>> {
+    match &part.body {
+        PartType::Binary(b) | PartType::InlineBinary(b) => Some(b.to_vec()),
+        PartType::Text(t) | PartType::Html(t) => Some(t.as_bytes().to_vec()),
+        _ => None,
+    }
+}
+
+fn b64url_encode(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn b64url_decode(s: &str) -> Option<Vec<u8>> {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(s).ok()
+}
+
+/// Attachment blob id for a part already stored in IMAP: `m~<folder>\0<uid>\0<part>`.
+fn message_blob_id(folder: &str, uid: u32, part_id: usize) -> String {
+    let raw = format!("{folder}\u{0}{uid}\u{0}{part_id}");
+    format!("m~{}", b64url_encode(raw.as_bytes()))
+}
+
+/// Blob id for content uploaded by the composer: `u~<bytes>`. Stateless by
+/// design — the bytes travel with the id into Email/set create, so no server
+/// disk is used and no upload can leak between accounts.
+fn upload_blob_id(bytes: &[u8]) -> String {
+    format!("u~{}", b64url_encode(bytes))
+}
+
+fn decode_upload_blob(blob: &str) -> Option<Vec<u8>> {
+    blob.strip_prefix("u~").and_then(b64url_decode)
+}
+
+fn decode_message_blob(blob: &str) -> Option<(String, u32, usize)> {
+    let raw = b64url_decode(blob.strip_prefix("m~")?)?;
+    let text = String::from_utf8(raw).ok()?;
+    let mut parts = text.split('\u{0}');
+    let folder = parts.next()?.to_string();
+    let uid: u32 = parts.next()?.parse().ok()?;
+    let part: usize = parts.next()?.parse().ok()?;
+    Some((folder, uid, part))
 }
 
 fn sanitize_header(s: &str) -> String {
@@ -572,6 +822,32 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
         .and_then(|pid| body_val.get(pid))
         .and_then(|b| b.get("value").and_then(|v| v.as_str()))
         .unwrap_or("");
+    // HTML body (optional). When present, the text part becomes the plain
+    // alternative and the message is multipart/alternative.
+    let html_part = obj.get("htmlBody").and_then(|v| v.as_array()).and_then(|a| a.first());
+    let html = html_part
+        .and_then(|p| p.get("partId"))
+        .and_then(|v| v.as_str())
+        .and_then(|pid| body_val.get(pid))
+        .and_then(|b| b.get("value").and_then(|v| v.as_str()));
+
+    // Attachments: each carries a blobId. `u~` ids embed the bytes; anything
+    // else is ignored (a message blob cannot be re-used as an attachment).
+    struct Att { name: String, ctype: String, data: Vec<u8> }
+    let mut atts: Vec<Att> = Vec::new();
+    if let Some(list) = obj.get("attachments").and_then(|v| v.as_array()) {
+        for att in list {
+            let Some(blob) = att.get("blobId").and_then(|v| v.as_str()) else { continue };
+            let Some(data) = decode_upload_blob(blob) else { continue };
+            let name = sanitize_header(
+                att.get("name").and_then(|v| v.as_str()).unwrap_or("attachment"),
+            );
+            let ctype = sanitize_header(
+                att.get("type").and_then(|v| v.as_str()).unwrap_or("application/octet-stream"),
+            );
+            atts.push(Att { name, ctype, data });
+        }
+    }
 
     let fmt_addr = |n: &str, e: &str| -> String {
         if n.trim().is_empty() {
@@ -580,6 +856,7 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
             format!("{} <{}>", n, e)
         }
     };
+
     let mut headers = String::new();
     headers.push_str(&format!(
         "From: {}\r\n",
@@ -597,9 +874,66 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
     headers.push_str(&format!("Date: {}\r\n", Utc::now().to_rfc2822()));
     headers.push_str(&format!("Message-ID: <{}>\r\n", uuid::Uuid::new_v4()));
     headers.push_str("MIME-Version: 1.0\r\n");
-    headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
 
-    let out = format!("{headers}{text}");
+    let wrap76 = |b64: &str| -> String {
+        let mut out = String::new();
+        for chunk in b64.as_bytes().chunks(76) {
+            out.push_str(std::str::from_utf8(chunk).unwrap_or(""));
+            out.push_str("\r\n");
+        }
+        out
+    };
+    let quote_name = |n: &str| n.replace('\\', "\\\\").replace('"', "\\\"");
+
+    if atts.is_empty() {
+        // Single-part (html preferred when present, else plain text).
+        if let Some(html) = html {
+            headers.push_str("Content-Type: text/html; charset=utf-8\r\n\r\n");
+            headers.push_str(html);
+        } else {
+            headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+            headers.push_str(text);
+        }
+        return headers.into_bytes();
+    }
+
+    // multipart/mixed carrying the body (alternative when both parts exist)
+    // plus one base64 part per attachment.
+    let mixed_boundary = format!("=_affinmail_{}", uuid::Uuid::new_v4().simple());
+    headers.push_str(&format!(
+        "Content-Type: multipart/mixed; boundary=\"{mixed_boundary}\"\r\n\r\n"
+    ));
+
+    let mut out = headers;
+    out.push_str(&format!("--{mixed_boundary}\r\n"));
+    match html {
+        Some(html) => {
+            let alt_boundary = format!("=_affinmail_alt_{}", uuid::Uuid::new_v4().simple());
+            out.push_str(&format!(
+                "Content-Type: multipart/alternative; boundary=\"{alt_boundary}\"\r\n\r\n"
+            ));
+            out.push_str(&format!("--{alt_boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n"));
+            out.push_str(&format!("--{alt_boundary}\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n"));
+            out.push_str(&format!("--{alt_boundary}--\r\n"));
+        }
+        None => {
+            out.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+            out.push_str(text);
+            out.push_str("\r\n");
+        }
+    }
+
+    for att in &atts {
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&att.data);
+        out.push_str(&format!("--{mixed_boundary}\r\n"));
+        out.push_str(&format!(
+            "Content-Type: {}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{}\"\r\n\r\n",
+            att.ctype,
+            quote_name(&att.name),
+        ));
+        out.push_str(&wrap76(&b64));
+    }
+    out.push_str(&format!("--{mixed_boundary}--\r\n"));
     out.into_bytes()
 }
 
@@ -663,9 +997,13 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
                 for (k, v) in patch_obj {
                     if let Some(property) = k.strip_prefix("keywords/") {
                         let imap_flag = match property {
-                            "$seen" => Some("\\Seen"),
-                            "$flagged" => Some("\\Flagged"),
-                            "$draft" => Some("\\Draft"),
+                            "$seen" => Some("\\Seen".to_string()),
+                            "$flagged" => Some("\\Flagged".to_string()),
+                            "$draft" => Some("\\Draft".to_string()),
+                            "$answered" => Some("\\Answered".to_string()),
+                            // Custom keywords (webmail snooze/important) are
+                            // stored as IMAP keywords so they survive reload.
+                            other if !other.is_empty() => Some(other.to_string()),
                             _ => None,
                         };
                         if let Some(flag) = imap_flag {
@@ -675,7 +1013,7 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
                             let add = v.as_bool().unwrap_or(false);
                             let res = mail_imap::set_flag(
                                 email.to_string(), password.to_string(), folder.to_string(), uid,
-                                flag.to_string(), add,
+                                flag, add,
                             ).await;
                             if res.is_err() {
                                 not_updated.insert(id.clone(), json!({ "type": "serverFail", "description": "set flag failed" }));
@@ -1786,5 +2124,101 @@ mod tests {
         });
         let resolved = resolve_result_refs(&args, &prior);
         assert_eq!(resolved["ids"], json!(["e1", "e2"]));
+    }
+
+    #[test]
+    fn flattens_and_filter_into_search_fields() {
+        let filter = json!({
+            "operator": "AND",
+            "conditions": [
+                { "inMailbox": "INBOX" },
+                { "from": "alice" },
+                { "subject": "invoice" },
+                { "hasKeyword": "$flagged" }
+            ]
+        });
+        let (mailbox, fields, keyword) = flatten_filter(Some(&filter));
+        assert_eq!(mailbox.as_deref(), Some("INBOX"));
+        assert_eq!(keyword.as_deref(), Some("$flagged"));
+        assert_eq!(fields.len(), 2);
+        assert!(fields.iter().any(|f| f.key == "FROM" && f.value == "alice"));
+        assert!(fields.iter().any(|f| f.key == "SUBJECT" && f.value == "invoice"));
+    }
+
+    #[test]
+    fn flatten_handles_single_condition_and_empty() {
+        let single = json!({ "text": "hello" });
+        let (mailbox, fields, keyword) = flatten_filter(Some(&single));
+        assert!(mailbox.is_none());
+        assert!(keyword.is_none());
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].key, "TEXT");
+
+        let (m, f, k) = flatten_filter(None);
+        assert!(m.is_none() && f.is_empty() && k.is_none());
+    }
+
+    #[test]
+    fn message_blob_id_roundtrips() {
+        let blob = message_blob_id("INBOX", 42, 7);
+        assert!(blob.starts_with("m~"));
+        let (folder, uid, part) = decode_message_blob(&blob).unwrap();
+        assert_eq!(folder, "INBOX");
+        assert_eq!(uid, 42);
+        assert_eq!(part, 7);
+    }
+
+    #[test]
+    fn upload_blob_id_embeds_and_decodes_bytes() {
+        let data = b"hello attachment bytes";
+        let blob = upload_blob_id(data);
+        assert!(blob.starts_with("u~"));
+        assert_eq!(decode_upload_blob(&blob).unwrap(), data);
+    }
+
+    #[test]
+    fn unknown_blob_is_rejected() {
+        assert!(decode_message_blob("x~nope").is_none());
+        assert!(decode_upload_blob("m~abc").is_none());
+    }
+
+    #[test]
+    fn builds_plain_text_message() {
+        let obj = json!({
+            "from": [{ "email": "me@x.local", "name": "Me" }],
+            "to": [{ "email": "you@y.local" }],
+            "subject": "Hi",
+            "bodyValues": { "body": { "value": "hello world" } },
+            "textBody": [{ "partId": "body", "type": "text/plain" }],
+        });
+        let raw = build_rfc822_from_jmap(&obj, "me@x.local");
+        let text = String::from_utf8(raw).unwrap();
+        assert!(text.contains("Subject: Hi"));
+        assert!(text.contains("Content-Type: text/plain; charset=utf-8"));
+        assert!(text.trim_end().ends_with("hello world"));
+    }
+
+    #[test]
+    fn builds_multipart_with_attachment() {
+        let blob = upload_blob_id(b"ATTACH-DATA");
+        let obj = json!({
+            "from": [{ "email": "me@x.local" }],
+            "to": [{ "email": "you@y.local" }],
+            "subject": "With file",
+            "bodyValues": { "body": { "value": "see attached" } },
+            "textBody": [{ "partId": "body", "type": "text/plain" }],
+            "attachments": [{ "blobId": blob, "name": "note.txt", "type": "text/plain" }],
+        });
+        let raw = build_rfc822_from_jmap(&obj, "me@x.local");
+        let text = String::from_utf8(raw).unwrap();
+        assert!(text.contains("multipart/mixed"));
+        assert!(text.contains("Content-Disposition: attachment; filename=\"note.txt\""));
+        assert!(text.contains("Content-Transfer-Encoding: base64"));
+        // Round-trip through the parser: the attachment must be listed.
+        let parsed = MessageParser::default().parse(text.as_bytes()).unwrap();
+        assert_eq!(parsed.attachment_count(), 1);
+        let att = parsed.attachments().next().unwrap();
+        assert_eq!(att.attachment_name(), Some("note.txt"));
+        assert_eq!(part_body_bytes(att).unwrap(), b"ATTACH-DATA");
     }
 }

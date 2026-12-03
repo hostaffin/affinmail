@@ -16,6 +16,13 @@ describe('JMAP query/filter building', () => {
       conditions: [{ inMailbox: 'a' }, { hasKeyword: '$flagged' }, { text: 'x' }],
     });
   });
+
+  it('builds from/to/subject search conditions', () => {
+    expect(buildFilter({ from: 'alice@x', to: 'bob@y', subject: 'invoice' })).toEqual({
+      operator: 'AND',
+      conditions: [{ from: 'alice@x' }, { to: 'bob@y' }, { subject: 'invoice' }],
+    });
+  });
 });
 
 describe('Email/set path patches', () => {

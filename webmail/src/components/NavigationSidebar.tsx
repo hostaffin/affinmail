@@ -9,7 +9,6 @@ import {
   Trash2,
   Plus,
   Pencil,
-  Tag,
   Mail,
   Clock,
   ChevronDown,
@@ -20,8 +19,11 @@ import {
   Users,
   Upload,
   X,
+  Folder,
+  MoreHorizontal,
 } from 'lucide-react';
 import { MailboxFolderId, PlanQuota } from '../types';
+import type { JmapMailbox } from '../lib/jmap';
 
 interface NavigationSidebarProps {
   currentFolder: MailboxFolderId;
@@ -38,6 +40,14 @@ interface NavigationSidebarProps {
   onOpenCalendar?: () => void;
   onOpenContacts?: () => void;
   onOpenImport?: () => void;
+  /** Real custom folders from the server (role === null). */
+  customFolders?: JmapMailbox[];
+  /** Folder currently open by name (custom folder selection). */
+  currentCustomFolder?: string | null;
+  onSelectCustomFolder?: (name: string) => void;
+  onCreateFolder?: (name: string) => void;
+  onRenameFolder?: (id: string, name: string) => void;
+  onDeleteFolder?: (id: string, role?: string | null) => void;
 }
 
 const ACTIVE_ROW = 'bg-[#D3E3FD] dark:bg-[#004A77] font-medium text-[#001D35] dark:text-[#C2E7FF]';
@@ -58,8 +68,17 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   onOpenCalendar,
   onOpenContacts,
   onOpenImport,
+  customFolders = [],
+  currentCustomFolder = null,
+  onSelectCustomFolder,
+  onCreateFolder,
+  onRenameFolder,
+  onDeleteFolder,
 }) => {
   const [isMoreExpanded, setIsMoreExpanded] = useState(false);
+  const [folderMenu, setFolderMenu] = useState<string | null>(null);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [showNewFolder, setShowNewFolder] = useState(false);
 
   const primaryFolders = [
     { id: 'inbox' as MailboxFolderId, name: 'Inbox', icon: Inbox, count: unreadCount },
@@ -75,13 +94,6 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
     { id: 'archive' as MailboxFolderId, name: 'All mail', icon: Mail },
     { id: 'spam' as MailboxFolderId, name: 'Spam', icon: AlertOctagon },
     { id: 'trash' as MailboxFolderId, name: 'Trash', icon: Trash2 },
-  ];
-
-  const labels = [
-    { name: 'VIP' },
-    { name: 'Billing' },
-    { name: 'Security' },
-    { name: 'Operations' },
   ];
 
   const renderFolderButton = (folder: { id: MailboxFolderId; name: string; icon: React.ComponentType<{ className?: string }>; count?: number }, isMini = false) => {
@@ -254,37 +266,115 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           })}
         </div>
 
-        {/* Labels */}
+        {/* Folders (server-backed custom IMAP mailboxes) */}
         {!isMini && (
           <div className="mt-4 pt-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
             <div className="pl-6 pr-4 pb-2 flex items-center justify-between text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">
-              <span>Labels</span>
+              <span>Folders</span>
               <button
+                onClick={() => setShowNewFolder((v) => !v)}
                 className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                title="Create new label"
+                title="Create new folder"
+                aria-label="Create new folder"
               >
                 <Plus className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
+
+            {showNewFolder && onCreateFolder && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (newFolderName.trim()) {
+                    onCreateFolder(newFolderName);
+                    setNewFolderName('');
+                    setShowNewFolder(false);
+                  }
+                }}
+                className="px-4 pb-2 flex items-center gap-1"
+              >
+                <input
+                  autoFocus
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="Folder name"
+                  className="flex-1 h-8 px-2 rounded-md border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue"
+                />
+                <button
+                  type="submit"
+                  className="h-8 px-2 rounded-md bg-gmail-blue text-white text-xs font-medium"
+                >
+                  Add
+                </button>
+              </form>
+            )}
+
             <div className="flex flex-col gap-1">
-              {labels.map((lbl) => {
-                const isLblActive = selectedLabel === lbl.name.toLowerCase();
+              {customFolders.length === 0 && !showNewFolder && (
+                <span className="pl-6 pr-4 text-xs text-[#8E918F]">No folders yet</span>
+              )}
+              {customFolders.map((folder) => {
+                const isActive = currentCustomFolder === folder.name;
+                const menuOpen = folderMenu === folder.id;
                 return (
-                  <button
-                    key={lbl.name}
-                    onClick={() => {
-                      onSelectLabel(isLblActive ? null : lbl.name.toLowerCase());
-                      if (isOpenMobile) onCloseMobile?.();
-                    }}
-                    className={`w-full flex items-center justify-between pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${
-                      isLblActive ? ACTIVE_ROW : IDLE_ROW
-                    }`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <Tag className="w-4 h-4 stroke-[1.5]" />
-                      <span className="truncate">{lbl.name}</span>
-                    </div>
-                  </button>
+                  <div key={folder.id} className="relative group">
+                    <button
+                      onClick={() => {
+                        onSelectCustomFolder?.(folder.name);
+                        if (isOpenMobile) onCloseMobile?.();
+                      }}
+                      className={`w-full flex items-center justify-between pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${
+                        isActive ? ACTIVE_ROW : IDLE_ROW
+                      }`}
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <Folder className="w-4 h-4 stroke-[1.5] shrink-0" />
+                        <span className="truncate">{folder.name}</span>
+                      </div>
+                      {folder.unreadEmails > 0 && (
+                        <span className="text-xs tabular-nums font-medium">{folder.unreadEmails}</span>
+                      )}
+                    </button>
+                    {(onRenameFolder || onDeleteFolder) && (
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                        <button
+                          onClick={() => setFolderMenu(menuOpen ? null : folder.id)}
+                          className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-white/10"
+                          title="Folder actions"
+                          aria-label="Folder actions"
+                        >
+                          <MoreHorizontal className="w-4 h-4 stroke-[1.5]" />
+                        </button>
+                        {menuOpen && (
+                          <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-[#1E1F20] rounded-lg shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1 z-40 text-xs">
+                            {onRenameFolder && (
+                              <button
+                                onClick={() => {
+                                  const next = window.prompt('Rename folder', folder.name);
+                                  setFolderMenu(null);
+                                  if (next && next.trim()) onRenameFolder(folder.id, next);
+                                }}
+                                className="w-full text-left px-3 py-1.5 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                              >
+                                Rename
+                              </button>
+                            )}
+                            {onDeleteFolder && (
+                              <button
+                                onClick={() => {
+                                  setFolderMenu(null);
+                                  onDeleteFolder(folder.id, folder.role);
+                                }}
+                                className="w-full text-left px-3 py-1.5 text-red-600 dark:text-red-400 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
