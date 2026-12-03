@@ -29,6 +29,7 @@
   "navTrack": "Track delivery",
   "navIpPools": "IP pools",
   "navDeliverability": "IP deliverability",
+  "navBounces": "Bounce dashboard",
   "navServers": "Server nodes",
   "navRateLimits": "Rate limits",
   "navMta": "MTA & migration",

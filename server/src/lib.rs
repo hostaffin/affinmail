@@ -387,6 +387,7 @@ pub fn create_app(state: AppState) -> Router {
         )
         .route("/api/v1/mail/track", get(routes::admin::mail_track))
         .route("/api/v1/admin/track-delivery", get(routes::admin::track_delivery))
+.route("/api/v1/admin/bounces", get(routes::admin::get_admin_bounces))
         .route("/api/v1/system/logs", get(routes::admin::system_logs))
         .route(
             "/api/v1/ip-pools",

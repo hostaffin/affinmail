@@ -74,6 +74,9 @@ import {
   retryQueuedMessage,
   type Deliverability,
   getDeliverability,
+  type BounceDomain,
+  type BouncesReport,
+  getAdminBounces,
   setCatchAll,
   rotateDkim,
   trackMail,
@@ -176,6 +179,7 @@ type AdminTab =
   | 'ippools'
   | 'servers'
   | 'deliverability'
+  | 'bounces'
   | 'activity'
   | 'notifications'
   | 'ratelimits'
@@ -667,6 +671,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [selectedDnsDomain, setSelectedDnsDomain] = useState<string | null>(null);
   const [deliv, setDeliv] = useState<Deliverability | null>(null);
   const [delivLoading, setDelivLoading] = useState(false);
+  const [bounces, setBounces] = useState<BouncesReport | null>(null);
+  const [bouncesLoading, setBouncesLoading] = useState(false);
   const [catchAllInput, setCatchAllInput] = useState('');
 
   const [showAddMailboxModal, setShowAddMailboxModal] = useState(false);
@@ -793,6 +799,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       cancelled = true;
     };
   }, [selectedDnsDomain, fail]);
+
+  const loadBounces = useCallback(async () => {
+    setBouncesLoading(true);
+    setBounces(null);
+    try {
+      const r = await getAdminBounces();
+      setBounces(r);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBouncesLoading(false);
+    }
+  }, [fail]);
+
+  useEffect(() => {
+    if (authed && activeTab === 'bounces') void loadBounces();
+  }, [authed, activeTab, loadBounces]);
 
   const handleLogin = async () => {
     const username = usernameInput.trim();
@@ -1884,6 +1907,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       items: [
         { id: 'ippools', label: t('navIpPools'), icon: <Layers className="w-4 h-4" /> },
         { id: 'deliverability', label: t('navDeliverability'), icon: <Network className="w-4 h-4" /> },
+        { id: 'bounces', label: t('navBounces'), icon: <AlertTriangle className="w-4 h-4" /> },
         { id: 'servers', label: t('navServers'), icon: <Server className="w-4 h-4" /> },
         { id: 'ratelimits', label: t('navRateLimits'), icon: <Thermometer className="w-4 h-4" /> },
         { id: 'mta', label: t('navMta'), icon: <FileCode2 className="w-4 h-4" /> },
@@ -3697,6 +3721,128 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
                 </div>
+              </>
+            )}
+
+            {/* ===================== TAB: BOUNCE DASHBOARD (F-051) ===================== */}
+            {activeTab === 'bounces' && (
+              <>
+                <PageHeader
+                  title="Bounce dashboard"
+                  description="Per-domain hard/soft/policy bounce breakdown. Alert when hard bounce rate exceeds 3%."
+                />
+
+                {bouncesLoading ? (
+                  <div className={`${PANEL} p-5`}>
+                    <p className={`text-[13px] ${MUTED}`}>Loading bounce data…</p>
+                    <SkeletonRows cols={8} />
+                  </div>
+                ) : bounces ? (
+                  <>
+                    {/* Alert banner */}
+                    {bounces.alert && (
+                      <div className={`${PANEL} mb-4 p-4 bg-[#FEF3F2] border border-[#FECACA] dark:bg-[#B42318]/20 dark:border-[#D92D20]/50`}>
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 text-[#D92D20] shrink-0" />
+                          <span className="text-[13.5px] font-medium text-[#B42318] dark:text-[#F97066]">
+                            Alert: {bounces.domains.filter((d: BounceDomain) => d.bounce_rate_pct > 3).length} domain(s) exceed 3% hard bounce rate
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bounces table */}
+                    <div className={`${PANEL} overflow-hidden`}>
+                      <SectionTitle
+                        actions={
+                          <span className={`${BADGE_NEUTRAL} tabular-nums`}>
+                            {bounces.total_domains} domains · {bounces.days}d window
+                          </span>
+                        }
+                      >
+                        Bounce breakdown
+                      </SectionTitle>
+                      <div className="overflow-x-auto">
+                        <table className={TABLE}>
+                          <thead>
+                            <tr>
+                              <th className={TH}>Domain</th>
+                              <th className={`${TH} text-right`}>Sent</th>
+                              <th className={`${TH} text-right`}>Hard bounces</th>
+                              <th className={`${TH} text-right`}>Hard rate</th>
+                              <th className={`${TH} text-right`}>Soft bounces</th>
+                              <th className={`${TH} text-right`}>Soft rate</th>
+                              <th className={`${TH} text-right`}>Policy bounces</th>
+                              <th className={`${TH} text-right`}>Policy rate</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {bounces.domains.length === 0 ? (
+                              <tr>
+                                <td colSpan={8}>
+                                  <EmptyState
+                                    icon={<Inbox className="w-5 h-5" />}
+                                    title="No bounce data"
+                                    description="No sent or bounced messages found in the selected window."
+                                  />
+                                </td>
+                              </tr>
+                            ) : (
+                              bounces.domains.map((d: BounceDomain) => (
+                                <tr key={d.domain} className={T.row}>
+                                  <td className={`${TD} font-medium`}>{d.domain}</td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>{d.sent}</td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    {d.hard_bounces}
+                                  </td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    <span className={d.bounce_rate_pct > 3 ? BADGE_BAD : BADGE_NEUTRAL}>
+                                      {d.bounce_rate_pct.toFixed(1)}%
+                                    </span>
+                                  </td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    {d.soft_bounces}
+                                  </td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    {d.soft_rate_pct.toFixed(1)}%
+                                  </td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    {d.policy_bounces}
+                                  </td>
+                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                    {d.policy_rate_pct.toFixed(1)}%
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Days selector */}
+                    <div className={`${PANEL} p-5`}>
+                      <label className={LABEL}>Time window</label>
+                      <select
+                        value={bounces.days}
+                        onChange={(e) => {
+                          const days = Number(e.target.value);
+                          void getAdminBounces(days).then(setBounces);
+                        }}
+                        className={`${INPUT} w-auto sm:w-48`}
+                      >
+                        <option value={7}>Last 7 days</option>
+                        <option value={30}>Last 30 days</option>
+                        <option value={60}>Last 60 days</option>
+                        <option value={90}>Last 90 days</option>
+                      </select>
+                    </div>
+                  </>
+                ) : (
+                  <div className={`${PANEL} p-5`}>
+                    <p className={`text-[13px] ${MUTED}`}>No bounce data loaded.</p>
+                  </div>
+                )}
               </>
             )}
 

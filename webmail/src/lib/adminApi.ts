@@ -375,8 +375,29 @@ export interface Deliverability {
   catchAllAddress: string | null;
 }
 
+export interface BounceDomain {
+  domain: string;
+  sent: number;
+  hard_bounces: number;
+  soft_bounces: number;
+  policy_bounces: number;
+  bounce_rate_pct: number;
+  soft_rate_pct: number;
+  policy_rate_pct: number;
+}
+
+export interface BouncesReport {
+  domains: BounceDomain[];
+  alert: boolean;
+  days: number;
+  total_domains: number;
+}
+
 export const getDeliverability = (domain: string) =>
   apiFetch<Deliverability>(`/domains/${encodeURIComponent(domain)}/deliverability`);
+
+export const getAdminBounces = (days: number = 30) =>
+  apiFetch<BouncesReport>(`/admin/bounces?days=${days}`);
 
 export const setCatchAll = (domain: string, email: string | null) =>
   apiFetch<{ domain: string; catchAllAddress: string | null }>(

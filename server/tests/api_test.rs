@@ -912,6 +912,61 @@ async fn test_2fa_totp_enrolment_flow() {
 }
 
 /* ================================================================== */
+/* F-051: Bounce dashboard                                                   */
+/* ================================================================== */
+
+#[tokio::test]
+async fn test_admin_bounces_endpoint() {
+    let app = create_app(AppState::new());
+
+    // GET /api/v1/admin/bounces without auth → 401
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/admin/bounces?days=30")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    // GET /api/v1/admin/bounces with auth → valid response shape
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .header("Authorization", "Bearer aff_adm_secret_token_2026")
+                .uri("/api/v1/admin/bounces?days=30")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(body["domains"].is_array());
+    assert!(body["alert"].is_boolean());
+    assert!(body["days"].is_number());
+    assert!(body["total_domains"].is_number());
+    // Verify domain shape
+    let domains = body["domains"].as_array().unwrap();
+    if domains.len() > 0 {
+        let d = &domains[0];
+        assert!(d["domain"].is_string());
+        assert!(d["sent"].is_number());
+        assert!(d["hard_bounces"].is_number());
+        assert!(d["soft_bounces"].is_number());
+        assert!(d["policy_bounces"].is_number());
+        assert!(d["bounce_rate_pct"].is_number());
+        assert!(d["soft_rate_pct"].is_number());
+        assert!(d["policy_rate_pct"].is_number());
+    }
+}
+
+/* ================================================================== */
 /* Close-out: DKIM private key never serialized, admin aliases 200      */
 /* ================================================================== */
 

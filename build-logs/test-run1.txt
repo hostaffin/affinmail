@@ -1,0 +1,60 @@
+  left: 401
+ right: 200
+
+---- test_admin_aliases_list_ok stdout ----
+
+thread 'test_admin_aliases_list_ok' (882223) panicked at server/tests/api_test.rs:944:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+---- test_health_and_stats stdout ----
+
+thread 'test_health_and_stats' (882228) panicked at server/tests/api_test.rs:44:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+---- test_password_policy_and_enforcement stdout ----
+
+thread 'test_password_policy_and_enforcement' (882229) panicked at server/tests/api_test.rs:620:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+---- test_distribution_lists_crud stdout ----
+
+thread 'test_distribution_lists_crud' (882226) panicked at server/tests/api_test.rs:487:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+---- test_2fa_totp_enrolment_flow stdout ----
+
+thread 'test_2fa_totp_enrolment_flow' (882222) panicked at server/tests/api_test.rs:764:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+---- test_provisioning_lifecycle stdout ----
+
+thread 'test_provisioning_lifecycle' (882230) panicked at server/tests/api_test.rs:65:5:
+assertion `left == right` failed
+  left: 401
+ right: 200
+
+
+failures:
+    test_2fa_totp_enrolment_flow
+    test_admin_aliases_list_ok
+    test_admin_and_queue_operations
+    test_client_self_service_and_configs
+    test_distribution_lists_crud
+    test_domains_never_expose_dkim_private_key
+    test_health_and_stats
+    test_password_policy_and_enforcement
+    test_provisioning_lifecycle
+
+test result: FAILED. 0 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `--test api_test`

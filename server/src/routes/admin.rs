@@ -1,7 +1,9 @@
 use crate::provision_db;
 use crate::security_keys;
 use crate::state::AppState;
+use crate::stats::parse_bounce_kind;
 use crate::types::{Domain, ErrorResponse, IpPool, Mailbox, QueueMessage};
+use std::collections::HashMap;
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
@@ -1250,6 +1252,195 @@ pub async fn track_delivery(Query(params): Query<std::collections::HashMap<Strin
     }
     let count = records.len();
     Json(json!({ "records": records, "count": count }))
+}
+
+/// GET /api/v1/admin/bounces?days=<n>
+/// Per-domain bounce stats over a sliding window (default 30 days).
+/// Returns sent count, hard/soft/policy bounce counts + rates,
+/// and an alert flag when a domain's hard bounce rate exceeds 3%.
+pub async fn get_admin_bounces(
+    State(state): State<AppState>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    let days: i64 = params
+        .get("days")
+        .map(|v| v.parse().unwrap_or(30))
+        .unwrap_or(30);
+    let since = chrono::Utc::now() - chrono::Duration::days(days);
+    let path = "/var/log/mail.log";
+    let data = match std::fs::read(path) {
+        Ok(d) => d,
+        Err(_) => return Ok(Json(json!({ "domains": [], "alert": false }))),
+    };
+    let text = String::from_utf8_lossy(&data);
+    let lines: Vec<&str> = text.lines().collect();
+
+    // --- Count sent events per domain within the window ---
+    let mut sent_per_domain: HashMap<String, i64> = HashMap::new();
+    // --- Count bounces per domain+kind within the window ---
+    let mut bounce_counts: HashMap<(String, &'static str), i64> = HashMap::new();
+
+    for line in &lines {
+        // Skip lines outside the time window (first token is ISO timestamp)
+        let ts = line.split_whitespace().next();
+        let within_window = match ts {
+            Some(t) => {
+                if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(t) {
+                    dt.with_timezone(&chrono::Utc) >= since
+                } else {
+                    true
+                }
+            }
+            None => true,
+        };
+        if !within_window {
+            continue;
+        }
+
+        // Count sent events: extract first recipient and its domain
+        if line.contains("status=sent") {
+            if let Some(recipient) = extract_first_recipient(line) {
+                if let Some(dom) = addr_domain(&recipient) {
+                    *sent_per_domain.entry(dom).or_insert(0) += 1;
+                }
+            }
+        }
+
+        // Classify bounces
+        if line.contains("status=bounced") {
+            if let Some(kind) = parse_bounce_kind(line) {
+                // Extract domain from the line: try recipient addr, then any word
+                let dom = extract_domain_from_line(line);
+                if let Some(d) = dom {
+                    *bounce_counts.entry((d, kind)).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    // --- Collect per-domain summary ---
+    let mut domains: Vec<Value> = Vec::new();
+    let mut any_alert = false;
+
+    // Gather all domains that appear in sent or bounce data
+    let mut all_domains: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (d, _) in &sent_per_domain {
+        all_domains.insert(d.clone());
+    }
+    for ((d, _), _) in &bounce_counts {
+        all_domains.insert(d.clone());
+    }
+
+    let mut sorted_domains: Vec<String> = all_domains.into_iter().collect();
+    sorted_domains.sort();
+
+    for dom in sorted_domains {
+        let sent = *sent_per_domain.get(&dom).unwrap_or(&0);
+        let mut hard = 0i64;
+        let mut soft = 0i64;
+        let mut policy = 0i64;
+        for ((d, k), count) in &bounce_counts {
+            if d == &dom {
+                match *k {
+                    "hard" => hard += *count,
+                    "soft" => soft += *count,
+                    "policy" => policy += *count,
+                    _ => {}
+                }
+            }
+        }
+
+        let sent_f = sent as f64;
+        let hard_f = hard as f64;
+        let soft_f = soft as f64;
+        let policy_f = policy as f64;
+
+        let bounce_rate = if sent_f > 0.0 { hard_f / sent_f * 100.0 } else { 0.0 };
+        let soft_rate = if sent_f > 0.0 { soft_f / sent_f * 100.0 } else { 0.0 };
+        let policy_rate = if sent_f > 0.0 { policy_f / sent_f * 100.0 } else { 0.0 };
+
+        if sent_f > 0.0 && hard_f / sent_f > 0.03 {
+            any_alert = true;
+        }
+
+        domains.push(json!({
+            "domain": dom,
+            "sent": sent,
+            "hard_bounces": hard,
+            "soft_bounces": soft,
+            "policy_bounces": policy,
+            "bounce_rate_pct": round1(bounce_rate),
+            "soft_rate_pct": round1(soft_rate),
+            "policy_rate_pct": round1(policy_rate),
+        }));
+    }
+
+    domains.sort_by(|a, b| {
+        b["bounce_rate_pct"]
+            .as_f64()
+            .unwrap_or(0.0)
+            .partial_cmp(&a["bounce_rate_pct"].as_f64().unwrap_or(0.0))
+            .unwrap()
+    });
+
+    Ok(Json(json!({
+        "domains": domains,
+        "alert": any_alert,
+        "days": days,
+        "total_domains": domains.len(),
+    })))
+}
+
+/// --- Helper: extract first recipient from a Postfix-style mail.log line ---
+fn extract_first_recipient(line: &str) -> Option<String> {
+    let start = line.find("to = [\"")? + 7;
+    let end = line[start..].find('"')? + start;
+    Some(line[start..end].to_string())
+}
+
+/// --- Helper: extract domain from an email address ---
+fn addr_domain(addr: &str) -> Option<String> {
+    let d = addr.rsplit('@').next()?.trim().to_lowercase();
+    if d.is_empty() || !d.contains('.') {
+        return None;
+    }
+    Some(d)
+}
+
+/// --- Helper: extract a domain from a bounce/log line ---
+fn extract_domain_from_line(line: &str) -> Option<String> {
+    // Postfix style: to=<user@domain.com>
+    if let Some(start) = line.find("to=<") {
+        let rest = &line[start + 4..];
+        if let Some(end) = rest.find('>') {
+            let addr = &rest[..end];
+            if let Some(dom) = addr_domain(addr) {
+                return Some(dom);
+            }
+        }
+    }
+    // Stalwart style: to = ["user@domain.com"]
+    if let Some(start) = line.find("to = [\"") {
+        let rest = &line[start + 7..];
+        if let Some(end) = rest.find('"') {
+            let addr = &rest[..end];
+            if let Some(dom) = addr_domain(addr) {
+                return Some(dom);
+            }
+        }
+    }
+    // Fallback: any whitespace-delimited word containing @domain
+    for word in line.split_whitespace() {
+        if let Some(dom) = addr_domain(word) {
+            return Some(dom);
+        }
+    }
+    None
+}
+
+/// Round to 1 decimal place (matching existing `round1` in stats.rs)
+fn round1(x: f64) -> f64 {
+    (x * 10.0).round() / 10.0
 }
 
 // GET /api/v1/system/logs

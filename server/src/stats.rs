@@ -481,6 +481,52 @@ fn classify(event: &str) -> Option<&'static str> {
     }
 }
 
+/// Classify a bounce line (status=bounced) into hard / soft / policy / none.
+/// Returns one of: "hard" (permanent, never retry), "soft" (retry per schedule),
+/// "policy" (rejection / blacklisting), or None (e.g. auto-reply / out-of-office).
+pub(crate) fn parse_bounce_kind(line: &str) -> Option<&'static str> {
+    // Hard bounces: permanent failures (550 user unknown, 550 domain not found)
+    if line.contains("550 user unknown") || line.contains("550 domain not found") {
+        return Some("hard");
+    }
+    if line.contains("dsn=5.1.1") || line.contains("dsn=5.1.2") {
+        return Some("hard");
+    }
+    // Soft bounces: temporary failures (450 try later, 452 over quota, 421 too many connections)
+    if line.contains("450 try later") || line.contains("450 deferred") {
+        return Some("soft");
+    }
+    if line.contains("dsn=4.5.2") || line.contains("dsn=4.4.7") || line.contains("452 over quota") {
+        return Some("soft");
+    }
+    if line.contains("421 too many connections") {
+        return Some("soft");
+    }
+    // Policy blocks: reputation / blocking (550 blocked by policy, 554 blacklisted)
+    if line.contains("550 blocked by policy") || line.contains("554 blacklisted") {
+        return Some("policy");
+    }
+    if line.contains("dsn=5.7.1") || line.contains("550 5.7.1") || line.contains("554 5.7.1") {
+        return Some("policy");
+    }
+    // Explicitly NOT bounces: auto-reply / out-of-office / vacation
+    if line.contains("auto-reply")
+        || line.contains("out-of-office")
+        || line.contains("auto_response")
+        || line.contains("vacation")
+        || line.contains("OOO")
+        || line.contains("out of office")
+    {
+        return None;
+    }
+    // Fallback: if it's a bounce but we can't classify, treat as soft
+    if line.contains("status=bounced") {
+        Some("soft")
+    } else {
+        None
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* Collector                                                           */
 /* ------------------------------------------------------------------ */
@@ -1586,4 +1632,69 @@ pub async fn stats_export(
         }
     }
     (StatusCode::OK, Body::from(csv))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_hard_bounce_550_user_unknown() {
+        let line = "status=bounced 550 user unknown";
+        assert_eq!(parse_bounce_kind(line), Some("hard"));
+    }
+
+    #[test]
+    fn test_hard_bounce_550_domain_not_found() {
+        let line = "status=bounced 550 domain not found";
+        assert_eq!(parse_bounce_kind(line), Some("hard"));
+    }
+
+    #[test]
+    fn test_hard_bounce_dsn_5_1_1() {
+        let line = "status=bounced dsn=5.1.1";
+        assert_eq!(parse_bounce_kind(line), Some("hard"));
+    }
+
+    #[test]
+    fn test_soft_bounce_450_try_later() {
+        let line = "status=bounced 450 try later";
+        assert_eq!(parse_bounce_kind(line), Some("soft"));
+    }
+
+    #[test]
+    fn test_soft_bounce_452_over_quota() {
+        let line = "status=bounced 452 over quota";
+        assert_eq!(parse_bounce_kind(line), Some("soft"));
+    }
+
+    #[test]
+    fn test_soft_bounce_421_too_many_connections() {
+        let line = "status=bounced 421 too many connections";
+        assert_eq!(parse_bounce_kind(line), Some("soft"));
+    }
+
+    #[test]
+    fn test_policy_bounce_554_blacklisted() {
+        let line = "status=bounced 554 blacklisted";
+        assert_eq!(parse_bounce_kind(line), Some("policy"));
+    }
+
+    #[test]
+    fn test_policy_bounce_550_blocked() {
+        let line = "status=bounced 550 blocked by policy";
+        assert_eq!(parse_bounce_kind(line), Some("policy"));
+    }
+
+    #[test]
+    fn test_auto_reply_not_bounce() {
+        let line = "status=bounced auto-reply vacation";
+        assert_eq!(parse_bounce_kind(line), None);
+    }
+
+    #[test]
+    fn test_auto_reply_not_bounce_ooo() {
+        let line = "status=bounced out of office auto-reply";
+        assert_eq!(parse_bounce_kind(line), None);
+    }
 }
