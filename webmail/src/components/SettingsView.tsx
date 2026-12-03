@@ -33,11 +33,9 @@ import {
   VacationSettings,
 } from '../lib/collab';
 import { AiMcpSettings } from './settings/AiMcpSettings';
-import { DnsWizardSettings } from './settings/DnsWizardSettings';
 import { ForwardingSettings } from './settings/ForwardingSettings';
 import { AppPasswordsSettings } from './settings/AppPasswordsSettings';
 import { ClientConfigSettings } from './settings/ClientConfigSettings';
-import { DomainActivitySettings } from './settings/DomainActivitySettings';
 import { SpamSettings } from './settings/SpamSettings';
 
 interface SettingsViewProps {
@@ -55,8 +53,6 @@ type Section =
   | 'spam'
   | 'app_passwords'
   | 'client_setup'
-  | 'dns'
-  | 'domain_activity'
   | 'ai_mcp';
 
 const NEW_SCRIPT = `require ["fileinto"];\n\n# Example: file invoices into a folder\n# if header :contains "subject" "invoice" {\n#     fileinto "Invoices";\n# }\n`;
@@ -242,8 +238,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
     { id: 'spam', label: 'Spam', icon: Shield },
     { id: 'app_passwords', label: 'App passwords', icon: Smartphone },
     { id: 'client_setup', label: 'Client setup', icon: Mail },
-    { id: 'dns', label: 'DNS setup & verify', icon: Globe },
-    { id: 'domain_activity', label: 'Domain activity', icon: Activity },
     { id: 'ai_mcp', label: 'AI & MCP integration', icon: Bot },
   ];
 
@@ -519,9 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
         {section === 'client_setup' && <ClientConfigSettings userEmail={userEmail} onNotify={onNotify} />}
 
-        {section === 'dns' && <DnsWizardSettings userEmail={userEmail} onNotify={onNotify} />}
 
-        {section === 'domain_activity' && <DomainActivitySettings userEmail={userEmail} onNotify={onNotify} />}
 
         {section === 'ai_mcp' && <AiMcpSettings userEmail={userEmail} onNotify={onNotify} />}
       </div>
