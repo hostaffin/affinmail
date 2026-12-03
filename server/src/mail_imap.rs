@@ -26,6 +26,37 @@ pub struct MessageSummary {
 
 type ImapSession = imap::Session<native_tls::TlsStream<TcpStream>>;
 
+// H1: owns the session and logs out on drop, so every early `?` return still
+// closes the connection (LOGOUT). Deref lets call sites use it as a session.
+struct SessionGuard(Option<ImapSession>);
+
+impl SessionGuard {
+    fn new(s: ImapSession) -> Self {
+        SessionGuard(Some(s))
+    }
+}
+
+impl std::ops::Deref for SessionGuard {
+    type Target = ImapSession;
+    fn deref(&self) -> &Self::Target {
+        self.0.as_ref().expect("session present")
+    }
+}
+
+impl std::ops::DerefMut for SessionGuard {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.0.as_mut().expect("session present")
+    }
+}
+
+impl Drop for SessionGuard {
+    fn drop(&mut self) {
+        if let Some(mut s) = self.0.take() {
+            let _ = s.logout();
+        }
+    }
+}
+
 fn connect(email: &str, password: &str) -> Result<ImapSession, String> {
     let tls = native_tls::TlsConnector::builder()
         .danger_accept_invalid_certs(true)
@@ -90,7 +121,7 @@ fn header_field(headers: &[u8], field: &str) -> String {
 // ---------- blocking implementations ----------
 
 fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     let names = s
         .list(Some(""), Some("*"))
         .map_err(|e| format!("imap list: {e}"))?;
@@ -104,7 +135,6 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
             }
         })
         .collect();
-    let _ = s.logout();
     Ok(out)
 }
 
@@ -115,7 +145,7 @@ fn list_messages_b(
     limit: usize,
     offset: usize,
 ) -> Result<Vec<MessageSummary>, String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let mut uids: Vec<u32> = s
@@ -126,7 +156,6 @@ fn list_messages_b(
     uids.sort_unstable_by(|a, b| b.cmp(a));
     let page: Vec<u32> = uids.into_iter().skip(offset).take(limit).collect();
     if page.is_empty() {
-        let _ = s.logout();
         return Ok(Vec::new());
     }
     let set = page
@@ -154,7 +183,6 @@ fn list_messages_b(
         });
     }
     out.sort_by(|a, b| b.uid.cmp(&a.uid));
-    let _ = s.logout();
     Ok(out)
 }
 
@@ -164,7 +192,7 @@ fn fetch_message_b(
     folder: &str,
     uid: u32,
 ) -> Result<Vec<u8>, String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let fetches = s
@@ -175,7 +203,6 @@ fn fetch_message_b(
         .and_then(|f| f.body())
         .ok_or_else(|| "message not found".to_string())?
         .to_vec();
-    let _ = s.logout();
     Ok(body)
 }
 
@@ -185,7 +212,7 @@ fn search_b(
     folder: &str,
     query: &str,
 ) -> Result<Vec<u32>, String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let criteria = if query.trim().is_empty() {
@@ -200,12 +227,11 @@ fn search_b(
         .into_iter()
         .collect();
     uids.sort_unstable_by(|a, b| b.cmp(a));
-    let _ = s.logout();
     Ok(uids)
 }
 
 fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u64), String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let total = s
@@ -216,12 +242,11 @@ fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u6
         .uid_search("UNSEEN")
         .map_err(|e| format!("imap search unseen: {e}"))?
         .len() as u64;
-    let _ = s.logout();
     Ok((total, unseen))
 }
 
 fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<Vec<String>, String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let fetches = s
@@ -231,12 +256,11 @@ fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<
         .first()
         .map(|f| f.flags().iter().map(flag_name).collect())
         .unwrap_or_default();
-    let _ = s.logout();
     Ok(flags)
 }
 
 fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<(), String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     if s.append(folder, content).is_err() {
         // Folder may not exist yet (Dovecot does not auto-create specials):
         // create it and retry once.
@@ -244,15 +268,13 @@ fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result
         s.append(folder, content)
             .map_err(|e| format!("imap append: {e}"))?;
     }
-    let _ = s.logout();
     Ok(())
 }
 
 fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.create(folder)
         .map_err(|e| format!("imap create: {e}"))?;
-    let _ = s.logout();
     Ok(())
 }
 
@@ -264,24 +286,23 @@ fn set_flag_b(
     flag: &str,
     add: bool,
 ) -> Result<(), String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     let op = if add { "+FLAGS" } else { "-FLAGS" };
     s.uid_store(uid.to_string(), format!("{op} ({flag})"))
         .map_err(|e| format!("imap store: {e}"))?;
-    let _ = s.logout();
     Ok(())
 }
 
 fn delete_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<(), String> {
-    let mut s = connect(email, password)?;
+    let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
         .map_err(|e| format!("imap select: {e}"))?;
     s.uid_store(uid.to_string(), "+FLAGS (\\Deleted)")
         .map_err(|e| format!("imap store: {e}"))?;
-    s.expunge().map_err(|e| format!("imap expunge: {e}"))?;
-    let _ = s.logout();
+    s.uid_expunge(uid.to_string())
+        .map_err(|e| format!("imap expunge: {e}"))?;
     Ok(())
 }
 

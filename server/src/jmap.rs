@@ -618,32 +618,46 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
             let mut handled = false;
 
             if let Some(patch_obj) = patch.as_object() {
+                // H4: a move is expressed as mailboxIds/<target>: true plus
+                // mailboxIds/<source>: null. Only the key whose value is true
+                // is a target; null keys are removals and must not drive a
+                // move. Resolve the target once so the move runs exactly once.
+                let move_target = patch_obj.iter().find_map(|(k, v)| {
+                    k.strip_prefix("mailboxIds/")
+                        .filter(|_| v.as_bool() == Some(true))
+                        .map(|f| f.to_string())
+                });
+                let has_mailbox_patch = patch_obj.keys().any(|k| k.starts_with("mailboxIds/"));
+
                 // keywords changes
                 for (k, v) in patch_obj {
-                    if let Some(_keyword) = k.strip_prefix("keywords/") {
-                        if let Some(flag_name) = v.as_str() {
-                            let imap_flag = match flag_name {
-                                "$seen" => Some("\\Seen"),
-                                "$flagged" => Some("\\Flagged"),
-                                "$draft" => Some("\\Draft"),
-                                _ => None,
-                            };
-                            if let Some(flag) = imap_flag {
-                                let add = v.as_str().map(|s| s != "$draft").unwrap_or(true);
-                                let res = mail_imap::set_flag(
-                                    email.to_string(), password.to_string(), folder.to_string(), uid,
-                                    flag.to_string(), add,
-                                ).await;
-                                if res.is_err() {
-                                    not_updated.insert(id.clone(), json!({ "type": "serverFail", "description": "set flag failed" }));
-                                }
+                    if let Some(property) = k.strip_prefix("keywords/") {
+                        let imap_flag = match property {
+                            "$seen" => Some("\\Seen"),
+                            "$flagged" => Some("\\Flagged"),
+                            "$draft" => Some("\\Draft"),
+                            _ => None,
+                        };
+                        if let Some(flag) = imap_flag {
+                            // H3: the property name carries the flag; the
+                            // boolean/null value carries add (true) vs
+                            // remove (null/false).
+                            let add = v.as_bool().unwrap_or(false);
+                            let res = mail_imap::set_flag(
+                                email.to_string(), password.to_string(), folder.to_string(), uid,
+                                flag.to_string(), add,
+                            ).await;
+                            if res.is_err() {
+                                not_updated.insert(id.clone(), json!({ "type": "serverFail", "description": "set flag failed" }));
                             }
                             handled = true;
                         }
                     }
-                    // mailboxIds change = move
-                    if let Some(rest) = k.strip_prefix("mailboxIds/") {
-                        let target_folder = rest;
+                }
+
+                // mailboxIds change = move
+                if has_mailbox_patch {
+                    if let Some(target_folder) = move_target {
                         if target_folder != folder {
                             // fetch RFC822 from source
                             let rfc822 = mail_imap::fetch_message(
@@ -670,8 +684,8 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
                                 not_updated.insert(id.clone(), json!({ "type": "serverFail", "description": "move: fetch failed" }));
                             }
                         }
-                        handled = true;
                     }
+                    handled = true;
                 }
             }
             if !handled {
