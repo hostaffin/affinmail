@@ -230,8 +230,10 @@ export const App: React.FC = () => {
   // Compose Modal State
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [composeInitialTo, setComposeInitialTo] = useState<string | undefined>(undefined);
+  const [composeInitialCc, setComposeInitialCc] = useState<string | undefined>(undefined);
   const [composeInitialSubject, setComposeInitialSubject] = useState<string | undefined>(undefined);
   const [composeInitialBody, setComposeInitialBody] = useState<string | undefined>(undefined);
+  const [composeInitialHtml, setComposeInitialHtml] = useState<string | undefined>(undefined);
   const [composeDraftId, setComposeDraftId] = useState<string | undefined>(undefined);
 
   // Toast Alerts State
@@ -571,8 +573,10 @@ export const App: React.FC = () => {
       if (!full) return;
       const message = toMessage(full);
       setComposeInitialTo((full.to ?? []).map((a) => a.email).join(', ') || undefined);
+      setComposeInitialCc((full.cc ?? []).map((a) => a.email).join(', ') || undefined);
       setComposeInitialSubject(message.subject || undefined);
       setComposeInitialBody(message.bodyText ?? message.bodyHtml ?? '');
+      setComposeInitialHtml(message.bodyHtml || undefined);
       setComposeDraftId(full.id);
       setIsComposeOpen(true);
     } catch (err) {
@@ -684,39 +688,56 @@ export const App: React.FC = () => {
   const handleSendCompose = async (msg: ComposePayload) => {
     const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
     const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const bcc = msg.bcc ? msg.bcc.split(',').map((s) => s.trim()).filter(Boolean) : [];
     await createAndSubmit({
       to,
       cc,
+      bcc,
       subject: msg.subject,
       body: msg.body,
       htmlBody: msg.htmlBody,
       attachments: msg.attachments,
     });
     addToast('Message sent', 'success');
+    // Sending a resumed draft must not leave the original behind in Drafts.
     if (composeDraftId) {
-      discardDraft(composeDraftId).catch(() => undefined);
+      try {
+        await discardDraft(composeDraftId);
+      } catch {
+        // Best-effort: the server also removes the submitted draft.
+      }
       setComposeDraftId(undefined);
     }
+    // Refresh sidebar counts (and the list when in Sent/Drafts) so the folders
+    // reflect the send immediately.
     if (currentFolder === 'sent' || currentFolder === 'drafts') await refreshThreads();
+    else await loadMailboxes();
   };
 
-  const handleSaveDraft = async (msg: ComposePayload, draftId?: string): Promise<string | undefined> => {
+  const handleSaveDraft = useCallback(async (
+    msg: ComposePayload,
+    draftId?: string,
+    options?: { silent?: boolean }
+  ): Promise<string | undefined> => {
     try {
       const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
       const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const bcc = msg.bcc ? msg.bcc.split(',').map((s) => s.trim()).filter(Boolean) : [];
       const id = await saveDraft(
-        { to, cc, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody, attachments: msg.attachments },
+        { to, cc, bcc, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody, attachments: msg.attachments },
         draftId
       );
       setComposeDraftId(id);
-      addToast('Draft saved', 'info');
+      if (!options?.silent) addToast('Draft saved', 'info');
+      // Keep the Drafts count truthful; refresh the list only when viewing it.
       if (currentFolder === 'drafts') await refreshThreads();
+      else await loadMailboxes();
       return id;
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not save draft', 'error');
       return draftId;
     }
-  };
+  }, [addToast, currentFolder, loadMailboxes, refreshThreads]);
 
   const handleQuickReply = (text: string) => {
     if (!activeThread) return;
@@ -728,6 +749,8 @@ export const App: React.FC = () => {
   const handleForward = (thread: EmailThread) => {
     const original = thread.messages?.[0]?.bodyText ?? thread.snippet;
     setComposeInitialTo(undefined);
+    setComposeInitialCc(undefined);
+    setComposeInitialHtml(undefined);
     setComposeInitialSubject(`Fwd: ${thread.subject}`);
     setComposeInitialBody(`\n\n---------- Forwarded message ----------\nFrom: ${thread.senderName} <${thread.senderEmail}>\nSubject: ${thread.subject}\n\n${original}`);
     setIsComposeOpen(true);
@@ -735,8 +758,10 @@ export const App: React.FC = () => {
 
   const handleComposeTo = (email: string) => {
     setComposeInitialTo(email);
+    setComposeInitialCc(undefined);
     setComposeInitialSubject(undefined);
     setComposeInitialBody(undefined);
+    setComposeInitialHtml(undefined);
     setIsComposeOpen(true);
   };
 
@@ -918,6 +943,7 @@ export const App: React.FC = () => {
           onOpenCompose={() => setIsComposeOpen(true)}
           unreadCount={unreadCount}
           draftCount={mailboxes.find((m) => m.role === 'drafts')?.totalEmails}
+          sentCount={mailboxes.find((m) => m.role === 'sent')?.totalEmails}
           quota={quota}
           isCollapsed={isSidebarCollapsed}
           isOpenMobile={isMobileNavOpen}
@@ -1074,8 +1100,10 @@ export const App: React.FC = () => {
         onClose={() => {
           setIsComposeOpen(false);
           setComposeInitialTo(undefined);
+          setComposeInitialCc(undefined);
           setComposeInitialSubject(undefined);
           setComposeInitialBody(undefined);
+          setComposeInitialHtml(undefined);
           setComposeDraftId(undefined);
         }}
         onSend={handleSendCompose}
@@ -1086,14 +1114,17 @@ export const App: React.FC = () => {
               addToast('Draft discarded', 'info');
               setComposeDraftId(undefined);
               if (currentFolder === 'drafts') refreshThreads();
+              else loadMailboxes();
             })
             .catch(() => addToast('Could not discard draft', 'error'));
         }}
         planLimitMb={quota?.maxAttachmentSizeMb ?? 25}
         onErrorToast={(msg) => addToast(msg, 'error')}
         initialTo={composeInitialTo}
+        initialCc={composeInitialCc}
         initialSubject={composeInitialSubject}
         initialBody={composeInitialBody}
+        initialHtml={composeInitialHtml}
         initialDraftId={composeDraftId}
       />
 

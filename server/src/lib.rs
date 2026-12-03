@@ -490,6 +490,11 @@ pub fn create_app(state: AppState) -> Router {
         // Batch 3 JMAP layer (Rust IMAP backend answering webmail JMAP calls)
         .route("/jmap/session", get(jmap::session))
         .route("/jmap", post(jmap::jmap)).route("/jmap/", post(jmap::jmap))
+        .route("/jmap/upload/{accountId}/{name}", post(jmap::upload))
+        .route(
+            "/jmap/download/{accountId}/{blobId}/{name}",
+            get(jmap::download),
+        )
         .route("/api/v1/admin/roles", get(routes::infra::roles))
         .route("/api/v1/admin/admins", post(routes::auth::create_admin))
         .route("/api/v1/domain/login", post(routes::domain::login))

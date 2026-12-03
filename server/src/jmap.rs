@@ -6,6 +6,7 @@
 
 use axum::{
     body::Bytes,
+    extract::Path,
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -15,10 +16,26 @@ use chrono::{TimeZone, Utc};
 use mail_parser::{Addr, Address, MessageParser};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use tokio_postgres::Client;
 use uuid::Uuid;
 
 use crate::{mail_imap, provision_db};
+
+/// An uploaded attachment held in memory between `POST /jmap/upload` and the
+/// `Email/set` that references it. ponytail: process-local, lost on restart;
+/// move to disk/S3 (STORAGE_LOCAL_PATH) if attachments must survive a restart.
+struct StoredBlob {
+    name: String,
+    ctype: String,
+    data: Vec<u8>,
+}
+
+fn blob_store() -> &'static Mutex<HashMap<String, StoredBlob>> {
+    static STORE: OnceLock<Mutex<HashMap<String, StoredBlob>>> = OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 
 /// Parse `Authorization: Basic base64(email:password)`.
 fn parse_basic(headers: &HeaderMap) -> Option<(String, String)> {
@@ -101,6 +118,82 @@ pub async fn session(headers: HeaderMap) -> Response {
     Json(body).into_response()
 }
 
+/// POST /jmap/upload/{accountId}/{name} — store an attachment blob and return
+/// its id so a later Email/set can reference it.
+pub async fn upload(
+    headers: HeaderMap,
+    Path((account, name)): Path<(String, String)>,
+    body: Bytes,
+) -> Response {
+    let (email, password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if !mailbox_exists(&email).await || !verify_credentials(&email, &password).await {
+        return unauthorized();
+    }
+    if account != email {
+        return (StatusCode::FORBIDDEN, "account mismatch").into_response();
+    }
+    let ctype = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    let blob_id = Uuid::new_v4().to_string();
+    let size = body.len();
+    blob_store().lock().unwrap().insert(
+        blob_id.clone(),
+        StoredBlob {
+            name,
+            ctype: ctype.clone(),
+            data: body.to_vec(),
+        },
+    );
+    Json(json!({ "blobId": blob_id, "type": ctype, "size": size })).into_response()
+}
+
+/// GET /jmap/download/{accountId}/{blobId}/{name} — return an uploaded blob.
+/// ponytail: only serves blobs uploaded this process; received-message
+/// attachment extraction belongs with the message view, not draft/sent.
+pub async fn download(
+    headers: HeaderMap,
+    Path((_account, blob_id, _name)): Path<(String, String, String)>,
+) -> Response {
+    let (email, _password) = match parse_basic(&headers) {
+        Some(c) => c,
+        None => return unauthorized(),
+    };
+    if !mailbox_exists(&email).await {
+        return unauthorized();
+    }
+    let blob = blob_store()
+        .lock()
+        .unwrap()
+        .get(&blob_id)
+        .map(|b| (b.ctype.clone(), b.data.clone()));
+    match blob {
+        Some((ctype, data)) => ([(header::CONTENT_TYPE, ctype)], data).into_response(),
+        None => (StatusCode::NOT_FOUND, "blob not found").into_response(),
+    }
+}
+
+/// Dispatch one mail method. Public so integration tests exercise the real
+/// JMAP⇄IMAP path without an HTTP auth round trip.
+pub async fn dispatch_mail(email: &str, password: &str, name: &str, args: &Value) -> Value {
+    match name {
+        "Mailbox/get" => mailbox_get(email, password, args).await,
+        "Identity/get" => identity_get(email),
+        "Email/query" => email_query(email, password, args).await,
+        "Email/get" => email_get(email, password, args).await,
+        "Thread/get" => thread_get(email, password, args).await,
+        "Email/set" => email_set(email, password, args).await,
+        "EmailSubmission/set" => email_submission_set(email, password, args).await,
+        "Quota/get" => quota_get(email, password, args).await,
+        other => json!({ "type": "unknownMethod", "description": format!("unsupported JMAP method: {other}") }),
+    }
+}
+
 /// POST /jmap/ — methodCalls dispatch.
 pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
     let (email, password) = match parse_basic(&headers) {
@@ -143,42 +236,15 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
         let cid = call.get(2).cloned().unwrap_or(Value::Null);
 
         let resp = match name {
-            "Mailbox/get" => {
-                let result = mailbox_get(&email, &password, &args).await;
-                json!(["Mailbox/get", result, cid])
-            }
-            "Identity/get" => {
-                let result = identity_get(&email);
-                json!(["Identity/get", result, cid])
-            }
-            "Email/query" => {
-                let result = email_query(&email, &password, &args).await;
-                json!(["Email/query", result, cid])
-            }
-            "Email/get" => {
-                let result = email_get(&email, &password, &args).await;
-                json!(["Email/get", result, cid])
-            }
-            "Thread/get" => {
-                let result = thread_get(&email, &password, &args).await;
-                json!(["Thread/get", result, cid])
-            }
-            "Email/set" => {
-                let result = email_set(&email, &password, &args).await;
-                json!(["Email/set", result, cid])
-            }
-            "EmailSubmission/set" => {
-                let result = email_submission_set(&email, &password, &args).await;
-                json!(["EmailSubmission/set", result, cid])
-            }
-            "Quota/get" => {
-                let result = quota_get(&email, &password, &args).await;
-                json!(["Quota/get", result, cid])
-            }
             "Calendar/get" | "CalendarEvent/query" | "CalendarEvent/get"
             | "CalendarEvent/set" | "AddressBook/get" | "ContactCard/query"
             | "ContactCard/get" | "ContactCard/set" => {
                 let result = collab_method(&email, name, &args).await;
+                json!([name, result, cid])
+            }
+            "Mailbox/get" | "Identity/get" | "Email/query" | "Email/get" | "Thread/get"
+            | "Email/set" | "EmailSubmission/set" | "Quota/get" => {
+                let result = dispatch_mail(&email, &password, name, &args).await;
                 json!([name, result, cid])
             }
             other => json!([
@@ -203,9 +269,17 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
 }
 
 async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
-    let folders = mail_imap::list_folders(email.to_string(), password.to_string())
+    // Ensure the standard role folders exist so the webmail can resolve the
+    // Drafts/Sent mailbox ids on a fresh account (and the counts are truthful).
+    // Fall back to a plain list if the account cannot create folders.
+    let folders = match mail_imap::ensure_standard_folders(email.to_string(), password.to_string())
         .await
-        .unwrap_or_default();
+    {
+        Ok(f) => f,
+        Err(_) => mail_imap::list_folders(email.to_string(), password.to_string())
+            .await
+            .unwrap_or_default(),
+    };
 
     let mut list = Vec::with_capacity(folders.len());
     for f in folders {
@@ -558,20 +632,47 @@ fn addr_list_from_value(arr: Option<&Value>) -> Vec<(String, String)> {
     out
 }
 
-fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
+/// RFC 2045 base64 body, wrapped at 76 columns.
+fn base64_lines(data: &[u8]) -> String {
+    let raw = base64::engine::general_purpose::STANDARD.encode(data);
+    let mut out = String::with_capacity(raw.len() + raw.len() / 76 * 2);
+    for chunk in raw.as_bytes().chunks(76) {
+        out.push_str(std::str::from_utf8(chunk).unwrap_or(""));
+        out.push_str("\r\n");
+    }
+    out
+}
+
+/// The body of a `multipart/alternative` part carrying both text and html.
+fn alternative_part(boundary: &str, text: &str, html: &str) -> String {
+    format!(
+        "--{boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n\
+         --{boundary}\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n\
+         --{boundary}--\r\n"
+    )
+}
+
+fn build_rfc822_from_jmap(obj: &Value, from_email: &str, attachments: &[StoredBlob]) -> Vec<u8> {
     let from_addrs = addr_list_from_value(obj.get("from"));
     let (from_name, from_addr) = from_addrs.first().map(|a| a.clone()).unwrap_or((from_email.to_string(), from_email.to_string()));
     let to_addrs = addr_list_from_value(obj.get("to"));
     let cc_addrs = addr_list_from_value(obj.get("cc"));
     let subject = obj.get("subject").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let body_val = obj.get("bodyValues").cloned().unwrap_or(Value::Null);
-    let text_part = obj.get("textBody").and_then(|v| v.as_array()).and_then(|a| a.first());
-    let text = text_part
-        .and_then(|p| p.get("partId"))
-        .and_then(|v| v.as_str())
-        .and_then(|pid| body_val.get(pid))
-        .and_then(|b| b.get("value").and_then(|v| v.as_str()))
-        .unwrap_or("");
+    let part_value = |prop: &str| -> &str {
+        obj.get(prop)
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|p| p.get("partId"))
+            .and_then(|v| v.as_str())
+            .and_then(|pid| body_val.get(pid))
+            .and_then(|b| b.get("value"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+    };
+    let text = part_value("textBody");
+    let html = part_value("htmlBody");
+    let has_html = !html.is_empty() && html != text;
 
     let fmt_addr = |n: &str, e: &str| -> String {
         if n.trim().is_empty() {
@@ -597,10 +698,73 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
     headers.push_str(&format!("Date: {}\r\n", Utc::now().to_rfc2822()));
     headers.push_str(&format!("Message-ID: <{}>\r\n", uuid::Uuid::new_v4()));
     headers.push_str("MIME-Version: 1.0\r\n");
-    headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
 
-    let out = format!("{headers}{text}");
-    out.into_bytes()
+    if attachments.is_empty() {
+        if has_html {
+            let boundary = format!("alt-{}", Uuid::new_v4());
+            headers.push_str(&format!(
+                "Content-Type: multipart/alternative; boundary=\"{boundary}\"\r\n\r\n"
+            ));
+            let out = format!("{headers}{}", alternative_part(&boundary, text, html));
+            return out.into_bytes();
+        }
+        headers.push_str("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+        let out = format!("{headers}{text}");
+        return out.into_bytes();
+    }
+
+    // multipart/mixed: the message body first, then each attachment.
+    let boundary = format!("mix-{}", Uuid::new_v4());
+    headers.push_str(&format!(
+        "Content-Type: multipart/mixed; boundary=\"{boundary}\"\r\n\r\n"
+    ));
+    let mut body = String::new();
+    if has_html {
+        let alt = format!("alt-{}", Uuid::new_v4());
+        body.push_str(&format!(
+            "--{boundary}\r\nContent-Type: multipart/alternative; boundary=\"{alt}\"\r\n\r\n{}",
+            alternative_part(&alt, text, html)
+        ));
+    } else {
+        body.push_str(&format!(
+            "--{boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n"
+        ));
+    }
+    for att in attachments {
+        let name = sanitize_header(&att.name.replace('"', "'"));
+        body.push_str(&format!(
+            "--{boundary}\r\nContent-Type: {}; name=\"{name}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n\r\n",
+            att.ctype
+        ));
+        body.push_str(&base64_lines(&att.data));
+        body.push_str("\r\n");
+    }
+    body.push_str(&format!("--{boundary}--\r\n"));
+
+    format!("{headers}{body}").into_bytes()
+}
+
+/// Resolve `attachments: [{blobId,...}]` against the in-memory upload store.
+fn resolve_attachments(obj: &Value) -> Result<Vec<StoredBlob>, String> {
+    let mut out = Vec::new();
+    if let Some(arr) = obj.get("attachments").and_then(|v| v.as_array()) {
+        if arr.is_empty() {
+            return Ok(out);
+        }
+        let store = blob_store().lock().unwrap();
+        for item in arr {
+            let blob_id = item.get("blobId").and_then(|v| v.as_str()).unwrap_or("");
+            let blob = store
+                .get(blob_id)
+                .ok_or_else(|| format!("attachment {blob_id} not found (re-attach the file)"))?;
+            out.push(StoredBlob {
+                name: blob.name.clone(),
+                ctype: blob.ctype.clone(),
+                data: blob.data.clone(),
+            });
+        }
+    }
+    Ok(out)
 }
 
 async fn email_set(email: &str, password: &str, args: &Value) -> Value {
@@ -617,7 +781,16 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
                     f.clone()
                 } else { "Drafts".to_string() }
             } else { "Drafts".to_string() };
-            let bytes = build_rfc822_from_jmap(obj, email);
+            // Resolve uploaded attachment blobs before building the message so
+            // a missing blob fails the create instead of silently dropping it.
+            let attachments = match resolve_attachments(obj) {
+                Ok(a) => a,
+                Err(e) => {
+                    not_created.insert(name.clone(), json!({ "type": "serverFail", "description": e }));
+                    continue;
+                }
+            };
+            let bytes = build_rfc822_from_jmap(obj, email, &attachments);
             match mail_imap::append_message(email.to_string(), password.to_string(), folder.clone(), bytes).await {
                 Ok(new_uid) => {
                     // M7: use the UID returned by append (Message-ID search),
@@ -765,10 +938,33 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
     })
 }
 
+/// The folder the submission should land in, read from the JMAP
+/// `onSuccessUpdateEmail` patch the webmail sends (it names the real Sent
+/// mailbox id). Only the key whose value is `true` is a target; `null` keys
+/// are removals.
+fn submission_target(args: &Value) -> Option<String> {
+    let patch = args.get("onSuccessUpdateEmail")?.as_object()?;
+    for value in patch.values() {
+        if let Some(obj) = value.as_object() {
+            for (key, v) in obj {
+                if let Some(folder) = key.strip_prefix("mailboxIds/") {
+                    if v.as_bool() == Some(true) {
+                        return Some(folder.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 async fn email_submission_set(email: &str, password: &str, args: &Value) -> Value {
     let create = args.get("create").cloned().unwrap_or(Value::Null);
     let mut created = serde_json::Map::new();
     let mut not_created = serde_json::Map::new();
+
+    // Prefer the Sent mailbox the client asked for; fall back to the literal.
+    let sent_folder = submission_target(args).unwrap_or_else(|| "Sent".to_string());
 
     if let Value::Object(map) = &create {
         for (client_id, obj) in map {
@@ -792,16 +988,32 @@ async fn email_submission_set(email: &str, password: &str, args: &Value) -> Valu
             }
             let rfc822 = rfc822.unwrap();
 
+            // Land exactly one copy in Sent BEFORE handing the message to SMTP.
+            // If the send then fails, remove that copy and keep the draft, so a
+            // successful send always has a Sent copy and a failed send leaves no
+            // phantom one. A suspended domain's mail is held here with a reason.
+            let sent_uid = match mail_imap::append_message(
+                email.to_string(), password.to_string(), sent_folder.clone(), rfc822.clone(),
+            ).await {
+                Ok(u) => u,
+                Err(e) => {
+                    not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": format!("Sent copy failed: {e}") }));
+                    continue;
+                }
+            };
+
             let to = if rcpts.is_empty() { vec![email.to_string()] } else { rcpts.clone() };
-            let send_res = mail_imap::send_message(email.to_string(), password.to_string(), from.to_string(), to, rfc822.clone()).await;
-            if let Err(e) = send_res {
-                // The draft is left in place (not appended to Sent, not deleted):
-                // a suspended domain's mail is held with an explicit reason.
+            if let Err(e) = mail_imap::send_message(email.to_string(), password.to_string(), from.to_string(), to, rfc822.clone()).await {
+                if sent_uid > 0 {
+                    let _ = mail_imap::delete_message(
+                        email.to_string(), password.to_string(), sent_folder.clone(), sent_uid,
+                    ).await;
+                }
                 not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": format!("send failed: {e}") }));
                 continue;
             }
 
-            let _ = mail_imap::append_message(email.to_string(), password.to_string(), "Sent".to_string(), rfc822.clone()).await;
+            // Sent copy landed and the message went out: remove the draft.
             let _ = mail_imap::delete_message(email.to_string(), password.to_string(), folder.to_string(), uid).await;
 
             created.insert(client_id.clone(), json!({ "id": client_id, "emailId": email_id, "threadId": email_id }));
@@ -1748,6 +1960,58 @@ fn eval_path(base: &Value, path: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn submission_target_reads_the_true_mailbox() {
+        let args = json!({
+            "onSuccessUpdateEmail": {
+                "#submit": {
+                    "mailboxIds/Sent": true,
+                    "mailboxIds/Drafts": null,
+                    "keywords/$draft": null
+                }
+            }
+        });
+        assert_eq!(submission_target(&args).as_deref(), Some("Sent"));
+        assert_eq!(submission_target(&json!({})), None);
+    }
+
+    #[test]
+    fn builds_alternative_and_attachment_parts() {
+        let obj = json!({
+            "from": [{ "email": "me@x.local" }],
+            "to": [{ "email": "you@x.local" }],
+            "subject": "Hi",
+            "bodyValues": {
+                "text": { "value": "plain" },
+                "html": { "value": "<p>rich</p>" }
+            },
+            "textBody": [{ "partId": "text", "type": "text/plain" }],
+            "htmlBody": [{ "partId": "html", "type": "text/html" }],
+        });
+
+        let text = String::from_utf8(build_rfc822_from_jmap(&obj, "me@x.local", &[])).unwrap();
+        assert!(text.contains("Content-Type: multipart/alternative"));
+        assert!(text.contains("plain") && text.contains("<p>rich</p>"));
+
+        let att = vec![StoredBlob {
+            name: "a.txt".into(),
+            ctype: "text/plain".into(),
+            data: b"data".to_vec(),
+        }];
+        let text = String::from_utf8(build_rfc822_from_jmap(&obj, "me@x.local", &att)).unwrap();
+        assert!(text.contains("multipart/mixed"));
+        assert!(text.contains("filename=\"a.txt\""));
+        assert!(text.contains(&base64::engine::general_purpose::STANDARD.encode(b"data")));
+        assert!(text.contains("Message-ID: <"));
+    }
+
+    #[test]
+    fn resolve_attachments_rejects_missing_blob() {
+        let obj = json!({ "attachments": [{ "blobId": "does-not-exist" }] });
+        assert!(resolve_attachments(&obj).is_err());
+        assert!(resolve_attachments(&json!({})).unwrap().is_empty());
+    }
 
     #[test]
     fn parses_basic_header() {

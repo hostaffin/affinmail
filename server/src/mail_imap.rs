@@ -365,7 +365,18 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
     let names = s
         .list(Some(""), Some("*"))
         .map_err(|e| format!("imap list: {e}"))?;
-    let out = names
+    Ok(folder_entries(&names))
+}
+
+// Standard role folders every mailbox should have. Names match `role_for`
+// (Drafts/Sent/Junk/Trash) so the webmail can resolve role ids on a fresh
+// account instead of failing with "Mailbox with role drafts not found".
+const STANDARD_FOLDERS: [&str; 4] = ["Drafts", "Sent", "Junk", "Trash"];
+
+fn folder_entries(
+    names: &imap::types::ZeroCopy<Vec<imap::types::Name>>,
+) -> Vec<FolderEntry> {
+    names
         .iter()
         .map(|n| {
             // M1: decode modified UTF-7 mailbox name
@@ -375,8 +386,28 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
                 name,
             }
         })
+        .collect()
+}
+
+fn ensure_standard_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    let existing: std::collections::HashSet<String> = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?
+        .iter()
+        .map(|n| decode_modified_utf7(n.name()))
         .collect();
-    Ok(out)
+    for folder in STANDARD_FOLDERS {
+        if !existing.contains(folder) {
+            // Best-effort: a concurrent create (or a server that refuses) is
+            // harmless; the re-list below reports the truth.
+            let _ = s.create(folder);
+        }
+    }
+    let names = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?;
+    Ok(folder_entries(&names))
 }
 
 fn list_messages_b(
@@ -887,6 +918,17 @@ pub async fn create_folder(
     folder: String,
 ) -> Result<(), String> {
     task::spawn_blocking(move || create_folder_b(&email, &password, &folder))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+/// List folders, creating the standard role folders that are missing. Used by
+/// Mailbox/get so Drafts/Sent always resolve on a fresh mailbox.
+pub async fn ensure_standard_folders(
+    email: String,
+    password: String,
+) -> Result<Vec<FolderEntry>, String> {
+    task::spawn_blocking(move || ensure_standard_folders_b(&email, &password))
         .await
         .map_err(|e| format!("join: {e}"))?
 }
