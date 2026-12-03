@@ -287,3 +287,35 @@ async fn wrong_or_missing_session_is_rejected_and_domain_cannot_be_overridden() 
     wipe(&client, domain_b).await;
     let _ = id_b;
 }
+
+#[tokio::test]
+async fn delete_removes_the_dkim_mirror_row() {
+    let Some(url) = arm_db() else { return };
+    let client = db(&url).await;
+    let domain = "scratch-dkim-del.example.invalid";
+    let id = seed_domain(&client, domain).await;
+    affinmail_server::provision_db::upsert_domain_dkim(&client, domain, "affin", "cHVi", "cHJpdi")
+        .await
+        .expect("upsert mirror");
+    let n: i64 = client
+        .query_one("SELECT count(*) FROM domains WHERE domain_name = $1", &[&domain])
+        .await
+        .expect("count mirror")
+        .get(0);
+    assert_eq!(n, 1, "mirror row seeded");
+    affinmail_server::provision_db::delete_domain_by_id(&client, id)
+        .await
+        .expect("delete domain");
+    let n: i64 = client
+        .query_one("SELECT count(*) FROM domains WHERE domain_name = $1", &[&domain])
+        .await
+        .expect("count mirror after delete")
+        .get(0);
+    assert_eq!(n, 0, "mirror row must not outlive its domain");
+    let n: i64 = client
+        .query_one("SELECT count(*) FROM mail_domains WHERE domain = $1", &[&domain])
+        .await
+        .expect("count mail_domains after delete")
+        .get(0);
+    assert_eq!(n, 0);
+}

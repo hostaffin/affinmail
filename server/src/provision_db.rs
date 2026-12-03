@@ -295,7 +295,24 @@ pub async fn get_domain_by_name(client: &Client, domain: &str) -> DbResult<Optio
 }
 
 pub async fn delete_domain_by_id(client: &Client, id: i32) -> DbResult<()> {
+    let name = client
+        .query_opt("SELECT domain FROM mail_domains WHERE id = $1", &[&id])
+        .await?
+        .map(|r| r.get::<_, String>(0));
     client.execute("DELETE FROM mail_domains WHERE id = $1", &[&id]).await?;
+    if let Some(domain) = name {
+        // Best-effort: the parallel `domains` table may not exist on old installs.
+        let _ = delete_domain_dkim_mirror(client, &domain).await;
+    }
+    Ok(())
+}
+
+/// Remove the DKIM mirror row for `domain` from the parallel `domains` table.
+/// Call when a domain is deleted so a rotated key does not outlive its domain.
+pub async fn delete_domain_dkim_mirror(client: &Client, domain: &str) -> DbResult<()> {
+    client
+        .execute("DELETE FROM domains WHERE domain_name = $1", &[&domain])
+        .await?;
     Ok(())
 }
 
