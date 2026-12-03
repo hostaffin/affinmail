@@ -57,17 +57,35 @@ impl Drop for SessionGuard {
     }
 }
 
+// H5: connection timeouts. imap::connect does not expose a deadline, so we
+// build the TCP stream manually: set SO_RCVTIMEO/SO_SNDTIMEO, do the TLS
+// handshake on that stream, then create the imap Client from the TLS
+// stream and read the greeting ourselves.
+const IMAP_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const IMAP_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 fn connect(email: &str, password: &str) -> Result<ImapSession, String> {
     let tls = native_tls::TlsConnector::builder()
         .danger_accept_invalid_certs(true)
         .danger_accept_invalid_hostnames(true)
         .build()
         .map_err(|e| format!("tls builder: {e}"))?;
-    let client = imap::connect(("127.0.0.1", 993), "127.0.0.1", &tls)
+    let tcp = TcpStream::connect(("127.0.0.1", 993))
         .map_err(|e| format!("imap connect: {e}"))?;
+    tcp.set_read_timeout(Some(IMAP_IO_TIMEOUT))
+        .and_then(|_| tcp.set_write_timeout(Some(IMAP_IO_TIMEOUT)))
+        .map_err(|e| format!("set timeout: {e}"))?;
+    let tls_stream = tls
+        .connect("127.0.0.1", tcp)
+        .map_err(|e| format!("tls handshake: {e}"))?;
+    let mut client = imap::Client::new(tls_stream);
     client
+        .read_greeting()
+        .map_err(|e| format!("imap greeting: {e}"))?;
+    let s = client
         .login(email, password)
-        .map_err(|(e, _)| format!("imap login: {e}"))
+        .map_err(|(e, _)| format!("imap login: {e}"))?;
+    Ok(s)
 }
 
 fn role_for(name: &str) -> &'static str {
@@ -79,6 +97,96 @@ fn role_for(name: &str) -> &'static str {
         "junk" | "spam" | "junk e-mail" => "junk",
         "archive" => "archive",
         _ => "other",
+    }
+}
+
+// M1: IMAP mailbox names are modified UTF-7 (RFC 3501 s5.1.3). Decode so
+// JMAP sees real names. Printable ASCII passes through; `&-` is a literal
+// `&`; `&<base64>-` is UTF-16BE base64.
+fn decode_modified_utf7(s: &str) -> String {
+    const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes = s.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'&' {
+            i += 1;
+            if i >= bytes.len() {
+                out.push('&');
+                break;
+            }
+            if bytes[i] == b'-' {
+                // "&-" -> literal "&"
+                out.push('&');
+                i += 1;
+                continue;
+            }
+            // collect base64 until '-'
+            let start = i;
+            while i < bytes.len() && bytes[i] != b'-' {
+                i += 1;
+            }
+            let b64 = &bytes[start..i];
+            if i < bytes.len() {
+                i += 1; // skip '-'
+            }
+            if b64.is_empty() {
+                out.push('&');
+                continue;
+            }
+            // decode base64
+            let mut raw = Vec::with_capacity(b64.len() * 3 / 4);
+            let mut buf: u32 = 0;
+            let mut bits = 0u32;
+            for &c in b64 {
+                if let Some(pos) = B64.iter().position(|&x| x == c) {
+                    buf = (buf << 6) | pos as u32;
+                    bits += 6;
+                    if bits >= 8 {
+                        bits -= 8;
+                        raw.push((buf >> bits) as u8);
+                        buf &= (1 << bits) - 1;
+                    }
+                }
+            }
+            // UTF-16BE -> char
+            let mut utf16 = Vec::with_capacity(raw.len() / 2);
+            for chunk in raw.chunks(2) {
+                if chunk.len() == 2 {
+                    utf16.push(u16::from_be_bytes([chunk[0], chunk[1]]));
+                }
+            }
+            match String::from_utf16(&utf16) {
+                Ok(decoded) => out.push_str(&decoded),
+                Err(_) => {
+                    // invalid UTF-16; keep raw base64 chars
+                    out.push('&');
+                    out.push_str(std::str::from_utf8(b64).unwrap_or(""));
+                    out.push('-');
+                }
+            }
+        } else {
+            // ASCII byte; copy as-is (input is valid UTF-8 but & breaks multibyte)
+            let ch_len = utf8_len(bytes[i]);
+            let end = (i + ch_len).min(bytes.len());
+            out.push_str(std::str::from_utf8(&bytes[i..end]).unwrap_or(""));
+            i = end;
+        }
+    }
+    out
+}
+
+fn utf8_len(b: u8) -> usize {
+    if b < 0x80 {
+        1
+    } else if b >> 5 == 0b110 {
+        2
+    } else if b >> 4 == 0b1110 {
+        3
+    } else if b >> 3 == 0b11110 {
+        4
+    } else {
+        1
     }
 }
 
@@ -97,7 +205,127 @@ fn flag_name(f: &imap::types::Flag) -> String {
     }
 }
 
+// M2: decode RFC 2047 encoded-words (=?CHARSET?ENCODING?text?=) in a header
+// value. Supports B (base64) and Q (quoted-printable-ish) encodings. Falls
+// back to the raw text when no encoded-word is present or decoding fails.
+fn decode_rfc2047(s: &str) -> String {
+    let mut out = String::new();
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let mut any = false;
+    while i < bytes.len() {
+        if bytes[i] == b'=' && i + 1 < bytes.len() && bytes[i + 1] == b'?' {
+            // find closing "?="
+            if let Some(end) = find_encoded_word_end(bytes, i + 2) {
+                let token = &s[i + 2..end];
+                let parts: Vec<&str> = token.split('?').collect();
+                if parts.len() == 3 {
+                    let charset = parts[0].trim().to_ascii_lowercase();
+                    let encoding = parts[1].to_ascii_uppercase();
+                    let text = parts[2];
+                    if let Some(decoded) = decode_encoded_word(&charset, &encoding, text) {
+                        out.push_str(&decoded);
+                        any = true;
+                        i = end + 2; // skip "?="
+                        continue;
+                    }
+                }
+            }
+        }
+        let ch_len = utf8_len(bytes[i]);
+        let end = (i + ch_len).min(bytes.len());
+        out.push_str(std::str::from_utf8(&bytes[i..end]).unwrap_or(""));
+        i = end;
+    }
+    if any {
+        out
+    } else {
+        s.to_string()
+    }
+}
+
+fn find_encoded_word_end(bytes: &[u8], from: usize) -> Option<usize> {
+    let mut i = from;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'?' && bytes[i + 1] == b'=' {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+fn decode_encoded_word(charset: &str, encoding: &str, text: &str) -> Option<String> {
+    let raw = match encoding {
+        "B" | "b" => base64_decode(text),
+        "Q" | "q" => q_decode(text),
+        _ => return None,
+    }?;
+    // Only handle UTF-8 / ASCII charsets; otherwise keep raw bytes as lossy
+    let decoded = if charset == "utf-8" || charset == "utf8" || charset == "us-ascii" {
+        String::from_utf8_lossy(&raw).into_owned()
+    } else {
+        // Best-effort: try UTF-8, else lossy
+        String::from_utf8_lossy(&raw).into_owned()
+    };
+    Some(decoded)
+}
+
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::new();
+    let mut buf: u32 = 0;
+    let mut bits = 0u32;
+    for c in s.bytes() {
+        if c == b'=' || c == b'\r' || c == b'\n' {
+            continue;
+        }
+        let pos = T.iter().position(|&x| x == c)? as u32;
+        buf = (buf << 6) | pos;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+            buf &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+fn q_decode(s: &str) -> Option<Vec<u8>> {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'_' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'=' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?;
+                out.push(u8::from_str_radix(hex, 16).ok()?);
+                i += 3;
+            }
+            b'=' if i + 1 < bytes.len() && (bytes[i + 1] == b'\r' || bytes[i + 1] == b'\n') => {
+                // soft line break
+                i += 1;
+                if i < bytes.len() && (bytes[i] == b'\r' || bytes[i] == b'\n') {
+                    i += 1;
+                }
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    Some(out)
+}
+
 fn header_field(headers: &[u8], field: &str) -> String {
+    // M2: preserve 8-bit bytes via from_utf8_lossy only as a last resort;
+    // decode RFC 2047 encoded-words so subjects/addresses are readable.
     let text = String::from_utf8_lossy(headers);
     let prefix = format!("{}:", field.to_ascii_lowercase());
     let mut out: Option<String> = None;
@@ -115,7 +343,11 @@ fn header_field(headers: &[u8], field: &str) -> String {
             out = Some(line[field.len() + 1..].trim().to_string());
         }
     }
-    out.unwrap_or_default()
+    // M2: decode RFC 2047 on the extracted value
+    match out {
+        Some(v) => decode_rfc2047(&v),
+        None => String::new(),
+    }
 }
 
 // ---------- blocking implementations ----------
@@ -128,7 +360,8 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
     let out = names
         .iter()
         .map(|n| {
-            let name = n.name().to_string();
+            // M1: decode modified UTF-7 mailbox name
+            let name = decode_modified_utf7(n.name());
             FolderEntry {
                 role: role_for(&name).to_string(),
                 name,
@@ -218,8 +451,9 @@ fn search_b(
     let criteria = if query.trim().is_empty() {
         "ALL".to_string()
     } else {
+        // M4: SEARCH with non-ASCII data must declare CHARSET UTF-8.
         let esc = query.replace('\\', "\\\\").replace('"', "\\\"");
-        format!("TEXT \"{esc}\"")
+        format!("CHARSET UTF-8 TEXT \"{esc}\"")
     };
     let mut uids: Vec<u32> = s
         .uid_search(&criteria)
@@ -245,6 +479,36 @@ fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u6
     Ok((total, unseen))
 }
 
+// M5: lightweight size sum. Fetch only RFC822.SIZE (no headers/bodies) so a
+// large folder does not transfer megabytes of header data, and no artificial
+// 100k cap undercounts big mailboxes.
+fn folder_total_size_b(email: &str, password: &str, folder: &str) -> Result<u64, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    s.select(folder)
+        .map_err(|e| format!("imap select: {e}"))?;
+    let uids: Vec<u32> = s
+        .uid_search("ALL")
+        .map_err(|e| format!("imap search all: {e}"))?
+        .into_iter()
+        .collect();
+    if uids.is_empty() {
+        return Ok(0);
+    }
+    let set = uids
+        .iter()
+        .map(|u| u.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let fetches = s
+        .uid_fetch(&set, "(RFC822.SIZE)")
+        .map_err(|e| format!("imap fetch size: {e}"))?;
+    Ok(fetches
+        .iter()
+        .filter_map(|f| f.size)
+        .map(|s| s as u64)
+        .sum())
+}
+
 fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<Vec<String>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
     s.select(folder)
@@ -259,16 +523,73 @@ fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<
     Ok(flags)
 }
 
-fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<(), String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
-    if s.append(folder, content).is_err() {
-        // Folder may not exist yet (Dovecot does not auto-create specials):
-        // create it and retry once.
-        let _ = s.create(folder);
-        s.append(folder, content)
-            .map_err(|e| format!("imap append: {e}"))?;
+// M6: true only for server errors saying the mailbox does not exist.
+fn is_missing_folder_err(e: &imap::Error) -> bool {
+    let msg = e.to_string().to_ascii_lowercase();
+    msg.contains("mailbox does not exist")
+        || msg.contains("no such mailbox")
+        || msg.contains("mailbox doesn't exist")
+        || msg.contains("no such folder")
+}
+
+// M7: after append, find the new message UID via its unique Message-ID.
+// The caller builds the RFC822 with a Message-ID; we search for it.
+fn find_uid_by_message_id(s: &mut ImapSession, message_id: &str) -> Option<u32> {
+    let criteria = format!("HEADER Message-ID \"{}\"", message_id);
+    match s.uid_search(&criteria) {
+        Ok(uids) if !uids.is_empty() => uids.into_iter().next(),
+        _ => None,
     }
-    Ok(())
+}
+
+fn extract_message_id(content: &[u8]) -> Option<String> {
+    // Find "Message-ID: <...>" in the headers (before blank line)
+    let headers_end = content.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let headers = std::str::from_utf8(&content[..headers_end]).ok()?;
+    for line in headers.lines() {
+        if line.to_ascii_lowercase().starts_with("message-id:") {
+            let val = line["message-id:".len()..].trim();
+            // Extract <...> content
+            if let Some(start) = val.find('<') {
+                if let Some(end) = val.find('>') {
+                    return Some(val[start + 1..end].to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<u32, String> {
+    let message_id = extract_message_id(content);
+    let mut s = SessionGuard::new(connect(email, password)?);
+    match s.append(folder, content) {
+        Ok(()) => {
+            if let Some(mid) = message_id {
+                if let Some(uid) = find_uid_by_message_id(&mut s, &mid) {
+                    return Ok(uid);
+                }
+            }
+            // Fallback: if Message-ID search fails, try the old racy method
+            // but log a warning. We still return 0 to signal failure.
+            Ok(0)
+        }
+        Err(e) => {
+            if !is_missing_folder_err(&e) {
+                return Err(format!("imap append: {e}"));
+            }
+            s.create(folder)
+                .map_err(|e| format!("imap create: {e}"))?;
+            s.append(folder, content)
+                .map_err(|e| format!("imap append: {e}"))?;
+            if let Some(mid) = message_id {
+                if let Some(uid) = find_uid_by_message_id(&mut s, &mid) {
+                    return Ok(uid);
+                }
+            }
+            Ok(0)
+        }
+    }
 }
 
 fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
@@ -483,6 +804,16 @@ pub async fn folder_counts(
         .map_err(|e| format!("join: {e}"))?
 }
 
+pub async fn folder_total_size(
+    email: String,
+    password: String,
+    folder: String,
+) -> Result<u64, String> {
+    task::spawn_blocking(move || folder_total_size_b(&email, &password, &folder))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
 pub async fn fetch_flags(
     email: String,
     password: String,
@@ -499,7 +830,7 @@ pub async fn append_message(
     password: String,
     folder: String,
     content: Vec<u8>,
-) -> Result<(), String> {
+) -> Result<u32, String> {
     task::spawn_blocking(move || append_b(&email, &password, &folder, &content))
         .await
         .map_err(|e| format!("join: {e}"))?

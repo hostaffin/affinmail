@@ -425,13 +425,22 @@ fn keywords_from_flags(flags: &[String]) -> Value {
             "\\Seen" => {
                 keywords.insert("$seen".to_string(), json!(true));
             }
+            "\\Answered" => {
+                keywords.insert("$answered".to_string(), json!(true));
+            }
             "\\Flagged" => {
                 keywords.insert("$flagged".to_string(), json!(true));
+            }
+            "\\Deleted" => {
+                keywords.insert("$deleted".to_string(), json!(true));
             }
             "\\Draft" => {
                 keywords.insert("$draft".to_string(), json!(true));
             }
-            _ => {}
+            _ => {
+                // custom keyword / other flag - record as-is under its name
+                keywords.insert(flag.to_string(), json!(true));
+            }
         }
     }
     Value::Object(keywords)
@@ -588,10 +597,9 @@ async fn email_set(email: &str, password: &str, args: &Value) -> Value {
             } else { "Drafts".to_string() };
             let bytes = build_rfc822_from_jmap(obj, email);
             match mail_imap::append_message(email.to_string(), password.to_string(), folder.clone(), bytes).await {
-                Ok(()) => {
-                    // the new message has the highest UID in the folder
-                    let uids = mail_imap::search_basic(email.to_string(), password.to_string(), folder.clone(), "".to_string()).await.unwrap_or_default();
-                    let new_uid = uids.iter().max().copied().unwrap_or(0);
+                Ok(new_uid) => {
+                    // M7: use the UID returned by append (Message-ID search),
+                    // not max(uid_search(ALL)) which is racy.
                     let id = format!("{}:{}", folder, new_uid);
                     created.insert(name.clone(), json!({ "id": id, "threadId": id }));
                 }
@@ -793,10 +801,8 @@ async fn quota_get(email: &str, password: &str, _args: &Value) -> Value {
     let mut used: u64 = 0;
     let folders = mail_imap::list_folders(email.to_string(), password.to_string()).await.unwrap_or_default();
     for f in folders {
-        let msgs = mail_imap::list_messages(email.to_string(), password.to_string(), f.name.clone(), 100000, 0).await.unwrap_or_default();
-        for m in msgs {
-            used = used.saturating_add(m.size as u64);
-        }
+        let size = mail_imap::folder_total_size(email.to_string(), password.to_string(), f.name.clone()).await.unwrap_or(0);
+        used = used.saturating_add(size);
     }
     let limit = if hard_limit > 0 { hard_limit as i64 } else { 0 };
     let free = if hard_limit > 0 { (hard_limit as u64).saturating_sub(used) as i64 } else { 0 };
