@@ -3,7 +3,6 @@ import {
   Search,
   Sun,
   Moon,
-  ShieldCheck,
   Menu,
   SlidersHorizontal,
   HelpCircle,
@@ -11,11 +10,8 @@ import {
   Grid,
   X,
   Server,
-  HardDrive,
   ExternalLink,
-  Layers,
   Key,
-  Database,
   CheckCircle,
   Mail,
   CalendarDays,
@@ -318,37 +314,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   </button>
                 )}
 
-                <button
-                  onClick={() => setShowAppsMenu(false)}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  <HardDrive className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Storage</span>
-                </button>
 
-                <button
-                  onClick={() => setShowAppsMenu(false)}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  <ShieldCheck className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">DKIM and SPF</span>
-                </button>
 
-                <button
-                  onClick={() => setShowAppsMenu(false)}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  <Layers className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">IP pools</span>
-                </button>
 
-                <button
-                  onClick={() => setShowAppsMenu(false)}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                >
-                  <Database className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Backups</span>
-                </button>
               </div>
             </div>
           )}
