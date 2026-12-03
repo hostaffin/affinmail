@@ -1,6 +1,15 @@
 use crate::stats::parse_bounce_kind;
 use std::collections::HashMap;
 
+/// Blacklist state for a domain's sending IP. `ip`/`reputation_score` are the
+/// real observed values when the data can attribute one; `None` when it cannot.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BlacklistInfo {
+    pub blacklisted: bool,
+    pub ip: Option<String>,
+    pub reputation_score: Option<f64>,
+}
+
 /// Per-domain statistics for a 24-hour window, used by the trigger evaluator.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DomainStats {
@@ -10,7 +19,7 @@ pub struct DomainStats {
     pub soft_bounces: i64,
     pub policy_bounces: i64,
     pub abuse_bounces: i64,
-    pub ip_blacklisted: bool,
+    pub blacklist: BlacklistInfo,
     pub bounce_rate_pct: f64,
     pub complaint_rate_pct: f64,
 }
@@ -35,10 +44,25 @@ pub enum Trigger {
         abuse_bounces: i64,
         sent: i64,
     },
+    /// Blacklist state. `ip`/`reputation_score` carry the real observed values
+    /// when known, or `None` when the platform cannot attribute a specific IP to
+    /// this domain (ip_pools are not yet mapped per-domain — see the route
+    /// handler note). Never fabricated.
     Blacklisted {
-        ip: String,
-        reputation_score: f64,
+        ip: Option<String>,
+        reputation_score: Option<f64>,
     },
+}
+
+impl Trigger {
+    /// Stable machine-readable trigger name used for persistence + UI.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Trigger::HardBounce { .. } => "hard_bounce",
+            Trigger::Complaint { .. } => "complaint",
+            Trigger::Blacklisted { .. } => "blacklist",
+        }
+    }
 }
 
 impl DomainStats {
@@ -62,10 +86,10 @@ impl DomainStats {
                 sent: self.sent,
             });
         }
-        if self.ip_blacklisted {
+        if self.blacklist.blacklisted {
             out.push(Trigger::Blacklisted {
-                ip: format!("blacklisted-ip-{}", self.domain),
-                reputation_score: 0.0,
+                ip: self.blacklist.ip.clone(),
+                reputation_score: self.blacklist.reputation_score,
             });
         }
         out
@@ -101,11 +125,11 @@ fn round1(x: f64) -> f64 {
 /// Uses the F-051 classifier (parse_bounce_kind) for bounce classification
 /// (hard/soft/policy/abuse) and counts sent events per domain.
 /// `domain_names` provides the set of domains to include (even with zero activity).
-/// `ip_blacklisted_domains` maps domain -> whether its IP is blacklisted.
+/// `blacklist_by_domain` maps domain -> its IP blacklist state.
 pub fn compute_domain_stats(
     mail_log: &str,
     domain_names: &[String],
-    ip_blacklisted_domains: &HashMap<String, bool>,
+    blacklist_by_domain: &HashMap<String, BlacklistInfo>,
 ) -> Vec<DomainStats> {
     let mut sent_per_domain: HashMap<String, i64> = HashMap::new();
     let mut bounce_counts: HashMap<(String, &'static str), i64> = HashMap::new();
@@ -193,7 +217,7 @@ pub fn compute_domain_stats(
             soft_bounces: soft,
             policy_bounces: policy,
             abuse_bounces: abuse,
-            ip_blacklisted: *ip_blacklisted_domains.get(&dom).unwrap_or(&false),
+            blacklist: blacklist_by_domain.get(&dom).cloned().unwrap_or_default(),
             bounce_rate_pct: round1(bounce_rate),
             complaint_rate_pct: round1(complaint_rate),
         });
@@ -206,7 +230,7 @@ pub fn compute_domain_stats(
 mod tests {
     use super::*;
 
-    fn domain_stats(domain: &str, sent: i64, hard: i64, abuse: i64, ip_blacklisted: bool) -> DomainStats {
+    fn domain_stats(domain: &str, sent: i64, hard: i64, abuse: i64, blacklist: BlacklistInfo) -> DomainStats {
         DomainStats {
             domain: domain.to_string(),
             sent,
@@ -214,49 +238,86 @@ mod tests {
             soft_bounces: 0,
             policy_bounces: 0,
             abuse_bounces: abuse,
-            ip_blacklisted,
+            blacklist,
             bounce_rate_pct: if sent > 0 { hard as f64 / sent as f64 * 100.0 } else { 0.0 },
             complaint_rate_pct: if sent > 0 { abuse as f64 / sent as f64 * 100.0 } else { 0.0 },
         }
     }
 
+    fn not_blacklisted() -> BlacklistInfo {
+        BlacklistInfo::default()
+    }
+
+    fn blacklisted(ip: &str, rep: f64) -> BlacklistInfo {
+        BlacklistInfo { blacklisted: true, ip: Some(ip.to_string()), reputation_score: Some(rep) }
+    }
+
     #[test]
     fn test_under_threshold_no_trigger() {
-        let s = domain_stats("example.com", 1000, 20, 1, false);
+        let s = domain_stats("example.com", 1000, 20, 1, not_blacklisted());
         assert!(s.triggered().is_empty());
     }
 
     #[test]
     fn test_hard_bounce_over_threshold() {
         // 70/1000 = 7% > 5%
-        let s = domain_stats("example.com", 1000, 70, 1, false);
+        let s = domain_stats("example.com", 1000, 70, 1, not_blacklisted());
         let t = s.triggered();
         assert_eq!(t.len(), 1);
         assert!(matches!(t[0], Trigger::HardBounce { .. }));
+        assert_eq!(t[0].kind(), "hard_bounce");
     }
 
     #[test]
     fn test_hard_bounce_at_threshold_not_triggered() {
         // 50/1000 = 5% — not > 5%
-        let s = domain_stats("example.com", 1000, 50, 1, false);
+        let s = domain_stats("example.com", 1000, 50, 1, not_blacklisted());
         assert!(s.triggered().is_empty());
     }
 
     #[test]
     fn test_complaint_over_threshold() {
         // 40/10000 = 0.4% > 0.3%
-        let s = domain_stats("example.com", 10000, 10, 40, false);
+        let s = domain_stats("example.com", 10000, 10, 40, not_blacklisted());
         let t = s.triggered();
         assert_eq!(t.len(), 1);
         assert!(matches!(t[0], Trigger::Complaint { .. }));
+        assert_eq!(t[0].kind(), "complaint");
     }
 
     #[test]
-    fn test_blacklisted_trigger() {
-        let s = domain_stats("example.com", 1000, 10, 1, true);
+    fn test_blacklisted_trigger_carries_real_data() {
+        let s = domain_stats("example.com", 1000, 10, 1, blacklisted("198.51.100.7", 2.5));
         let t = s.triggered();
         assert_eq!(t.len(), 1);
-        assert!(matches!(t[0], Trigger::Blacklisted { .. }));
+        assert_eq!(t[0].kind(), "blacklist");
+        // The trigger reports the observed values verbatim; it never fabricates.
+        match &t[0] {
+            Trigger::Blacklisted { ip, reputation_score } => {
+                assert_eq!(ip.as_deref(), Some("198.51.100.7"));
+                assert_eq!(*reputation_score, Some(2.5));
+            }
+            _ => panic!("expected blacklist trigger"),
+        }
+    }
+
+    #[test]
+    fn test_blacklisted_without_attribution_omits_fields() {
+        // No IP can be attributed: the fields are omitted, not fabricated.
+        let s = domain_stats(
+            "example.com",
+            1000,
+            10,
+            1,
+            BlacklistInfo { blacklisted: true, ip: None, reputation_score: None },
+        );
+        match &s.triggered()[0] {
+            Trigger::Blacklisted { ip, reputation_score } => {
+                assert!(ip.is_none());
+                assert!(reputation_score.is_none());
+            }
+            _ => panic!("expected blacklist trigger"),
+        }
     }
 
     #[test]
@@ -269,7 +330,7 @@ mod tests {
             soft_bounces: 0,
             policy_bounces: 0,
             abuse_bounces: 5, // 0.5%
-            ip_blacklisted: true,
+            blacklist: blacklisted("203.0.113.9", 1.0),
             bounce_rate_pct: 7.0,
             complaint_rate_pct: 0.5,
         };
@@ -280,9 +341,9 @@ mod tests {
     #[test]
     fn test_evaluate_all_triggers_maps_domains() {
         let domains = vec![
-            domain_stats("a.com", 1000, 70, 1, false),
-            domain_stats("b.com", 1000, 20, 1, false),
-            domain_stats("c.com", 1000, 10, 1, true),
+            domain_stats("a.com", 1000, 70, 1, not_blacklisted()),
+            domain_stats("b.com", 1000, 20, 1, not_blacklisted()),
+            domain_stats("c.com", 1000, 10, 1, blacklisted("203.0.113.9", 1.0)),
         ];
         let results = evaluate_all_triggers(&domains);
         assert_eq!(results.len(), 3);
@@ -290,6 +351,35 @@ mod tests {
         assert!(results[0].triggers.len() >= 1);
         assert!(results[1].triggers.is_empty());
         assert!(results[2].triggers.len() >= 1);
+    }
+
+    #[test]
+    fn test_compute_domain_stats_wires_blacklist_info() {
+        let mut bl = HashMap::new();
+        bl.insert("example.com".to_string(), blacklisted("198.51.100.7", 2.5));
+        let stats = compute_domain_stats(
+            "2026-12-03T00:00:00+00:00 status=sent to = [\"u@example.com\"]",
+            &["example.com".to_string()],
+            &bl,
+        );
+        assert_eq!(stats.len(), 1);
+        assert!(stats[0].blacklist.blacklisted);
+        assert_eq!(stats[0].blacklist.ip.as_deref(), Some("198.51.100.7"));
+    }
+
+    #[test]
+    fn test_compute_domain_stats_hard_bounce_over_threshold() {
+        // 6 hard bounces out of 100 sent = 6% > 5%.
+        let mut log = String::new();
+        for _ in 0..100 {
+            log.push_str("2026-12-03T00:00:00+00:00 status=sent to = [\"u@example.com\"]\n");
+        }
+        for _ in 0..6 {
+            log.push_str("2026-12-03T00:00:00+00:00 to=<u@example.com> status=bounced 550 user unknown\n");
+        }
+        let stats = compute_domain_stats(&log, &["example.com".to_string()], &HashMap::new());
+        let t = stats[0].triggered();
+        assert!(t.iter().any(|x| matches!(x, Trigger::HardBounce { .. })));
     }
 
     #[test]

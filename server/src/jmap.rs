@@ -794,8 +794,10 @@ async fn email_submission_set(email: &str, password: &str, args: &Value) -> Valu
 
             let to = if rcpts.is_empty() { vec![email.to_string()] } else { rcpts.clone() };
             let send_res = mail_imap::send_message(email.to_string(), password.to_string(), from.to_string(), to, rfc822.clone()).await;
-            if send_res.is_err() {
-                not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": "send failed" }));
+            if let Err(e) = send_res {
+                // The draft is left in place (not appended to Sent, not deleted):
+                // a suspended domain's mail is held with an explicit reason.
+                not_created.insert(client_id.clone(), json!({ "type": "serverFail", "description": format!("send failed: {e}") }));
                 continue;
             }
 

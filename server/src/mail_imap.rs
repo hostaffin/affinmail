@@ -945,6 +945,27 @@ pub async fn send_message(
     to: Vec<String>,
     rfc822: Vec<u8>,
 ) -> Result<(), String> {
+    // F-052: hold outbound mail for a suspended domain. This is the single
+    // choke point every outbound send routes through (the JMAP
+    // EmailSubmission/set path), so the gate lives here. The DB is the source
+    // of truth. On a check failure we fail closed — the message is not sent;
+    // the caller keeps the draft, giving a clear retry path.
+    if crate::provision_db::database_configured() {
+        let sender = if from.trim().is_empty() { &email } else { &from };
+        if let Some(domain) = crate::stats::addr_domain(sender) {
+            let client = crate::provision_db::connect_db()
+                .await
+                .map_err(|e| format!("suspension check: db connect failed: {e}"))?;
+            if let Some(reason) = crate::provision_db::is_domain_suspended(&client, &domain)
+                .await
+                .map_err(|e| format!("suspension check failed: {e}"))?
+            {
+                return Err(format!(
+                    "domain suspended: outbound mail for {domain} is held ({reason})"
+                ));
+            }
+        }
+    }
     task::spawn_blocking(move || send_b(&email, &password, &from, &to, &rfc822))
         .await
         .map_err(|e| format!("join: {e}"))?

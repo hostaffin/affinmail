@@ -440,6 +440,254 @@ pub async fn delete_alias(client: &Client, alias_id: i32) -> DbResult<()> {
     Ok(())
 }
 
+/* ------------------------------------------------------------------ */
+/* F-052: outbound auto-suspension persistence                        */
+/* mail_domains is the single source of truth; these functions are the */
+/* only writers. Mirrors sql/006_auto_suspend.sql.                     */
+/* ------------------------------------------------------------------ */
+
+/// F-052: outbound suspension state for one mail domain.
+#[derive(Debug, Clone, Default)]
+pub struct SuspensionState {
+    pub outbound_suspended: bool,
+    pub suspend_reason: Option<String>,
+    pub suspend_trigger: Option<String>,
+    pub suspend_at: Option<DateTime<Utc>>,
+    pub auto_unsuspend_at: Option<DateTime<Utc>>,
+    pub suspension_count: i32,
+}
+
+const SUSPENSION_SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS mail_domains (
+    id SERIAL PRIMARY KEY,
+    domain TEXT UNIQUE NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE mail_domains
+    ADD COLUMN IF NOT EXISTS outbound_suspended BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS suspend_reason TEXT,
+    ADD COLUMN IF NOT EXISTS suspend_trigger TEXT,
+    ADD COLUMN IF NOT EXISTS suspend_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS auto_unsuspend_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS suspension_count INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS domain_suspensions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    domain_id INTEGER NOT NULL REFERENCES mail_domains(id) ON DELETE CASCADE,
+    suspended_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    auto_unsuspend_at TIMESTAMPTZ,
+    trigger TEXT NOT NULL,
+    stats_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+    prior_suspension_count INTEGER NOT NULL DEFAULT 0,
+    unsuspended_at TIMESTAMPTZ,
+    unsuspend_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_mail_domains_outbound_suspended ON mail_domains(outbound_suspended);
+CREATE INDEX IF NOT EXISTS idx_domain_suspensions_domain ON domain_suspensions(domain_id);
+"#;
+
+/// F-052: create the suspension columns + history table if absent. Idempotent;
+/// lets integration tests prepare a scratch database without hand-applying 006.
+pub async fn ensure_suspension_schema(client: &Client) -> DbResult<()> {
+    // Serialise concurrent CREATE TABLE IF NOT EXISTS (pg_type race).
+    client.batch_execute("BEGIN").await?;
+    client
+        .batch_execute("SELECT pg_advisory_xact_lock(7146202302)")
+        .await?;
+    match client.batch_execute(SUSPENSION_SCHEMA_SQL).await {
+        Ok(_) => {
+            client.batch_execute("COMMIT").await?;
+            Ok(())
+        }
+        Err(e) => {
+            let _ = client.batch_execute("ROLLBACK").await;
+            Err(e.into())
+        }
+    }
+}
+
+/// Read the current suspension state for a domain (DB = source of truth).
+pub async fn get_suspension_by_domain(
+    client: &Client,
+    domain: &str,
+) -> DbResult<Option<SuspensionState>> {
+    let row = client
+        .query_opt(
+            "SELECT outbound_suspended, suspend_reason, suspend_trigger, suspend_at,
+                    auto_unsuspend_at, suspension_count
+             FROM mail_domains WHERE domain = $1",
+            &[&domain],
+        )
+        .await?;
+    Ok(row.map(|r| SuspensionState {
+        outbound_suspended: r.get(0),
+        suspend_reason: r.get(1),
+        suspend_trigger: r.get(2),
+        suspend_at: r.get(3),
+        auto_unsuspend_at: r.get(4),
+        suspension_count: r.get(5),
+    }))
+}
+
+/// Load the suspension state for every domain, keyed by domain name.
+pub async fn list_suspension_states(
+    client: &Client,
+) -> DbResult<std::collections::HashMap<String, SuspensionState>> {
+    let rows = client
+        .query(
+            "SELECT domain, outbound_suspended, suspend_reason, suspend_trigger, suspend_at,
+                    auto_unsuspend_at, suspension_count
+             FROM mail_domains",
+            &[],
+        )
+        .await?;
+    let mut out = std::collections::HashMap::new();
+    for r in &rows {
+        out.insert(
+            r.get::<_, String>(0),
+            SuspensionState {
+                outbound_suspended: r.get(1),
+                suspend_reason: r.get(2),
+                suspend_trigger: r.get(3),
+                suspend_at: r.get(4),
+                auto_unsuspend_at: r.get(5),
+                suspension_count: r.get(6),
+            },
+        );
+    }
+    Ok(out)
+}
+
+/// Returns the suspension reason when the domain's outbound is currently
+/// suspended — the check the outbound path gates on. `None` means not suspended.
+pub async fn is_domain_suspended(client: &Client, domain: &str) -> DbResult<Option<String>> {
+    let row = client
+        .query_opt(
+            "SELECT suspend_reason FROM mail_domains
+             WHERE domain = $1 AND outbound_suspended = TRUE",
+            &[&domain],
+        )
+        .await?;
+    Ok(row.map(|r| {
+        r.get::<_, Option<String>>(0)
+            .unwrap_or_else(|| "outbound suspended by auto-suspend".to_string())
+    }))
+}
+
+/// Apply an auto-suspension: flip the mail_domains flag + bookkeeping and append
+/// a history row carrying the stats snapshot and prior count.
+pub async fn apply_suspension(
+    client: &Client,
+    domain: &str,
+    trigger: &str,
+    reason: &str,
+    auto_unsuspend_at: Option<DateTime<Utc>>,
+    stats_snapshot: &serde_json::Value,
+    prior_count: i32,
+) -> DbResult<()> {
+    client
+        .execute(
+            "UPDATE mail_domains
+             SET outbound_suspended = TRUE, suspend_reason = $2, suspend_trigger = $3,
+                 suspend_at = NOW(), auto_unsuspend_at = $4,
+                 suspension_count = suspension_count + 1
+             WHERE domain = $1",
+            &[&domain, &reason, &trigger, &auto_unsuspend_at],
+        )
+        .await?;
+    client
+        .execute(
+            "INSERT INTO domain_suspensions
+                 (domain_id, trigger, stats_snapshot, prior_suspension_count, auto_unsuspend_at)
+             SELECT id, $2, $3, $4, $5 FROM mail_domains WHERE domain = $1",
+            &[&domain, &trigger, &stats_snapshot, &prior_count, &auto_unsuspend_at],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Clear the suspension flag and close the open history rows.
+pub async fn clear_suspension(client: &Client, domain: &str, reason: &str) -> DbResult<()> {
+    client
+        .execute(
+            "UPDATE mail_domains
+             SET outbound_suspended = FALSE, suspend_reason = NULL, suspend_trigger = NULL,
+                 auto_unsuspend_at = NULL
+             WHERE domain = $1",
+            &[&domain],
+        )
+        .await?;
+    client
+        .execute(
+            "UPDATE domain_suspensions SET unsuspended_at = NOW(), unsuspend_reason = $2
+             WHERE unsuspended_at IS NULL
+               AND domain_id = (SELECT id FROM mail_domains WHERE domain = $1)",
+            &[&domain, &reason],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Suspension history for a domain, newest first, as SuspensionRecord-shaped JSON
+/// (the shape the admin panel reads).
+pub async fn list_suspension_history(
+    client: &Client,
+    domain: &str,
+) -> DbResult<Vec<serde_json::Value>> {
+    let rows = client
+        .query(
+            "SELECT s.id::text, s.trigger, s.stats_snapshot, s.prior_suspension_count,
+                    s.suspended_at, s.auto_unsuspend_at, s.unsuspended_at, s.unsuspend_reason
+             FROM domain_suspensions s
+             JOIN mail_domains d ON d.id = s.domain_id
+             WHERE d.domain = $1
+             ORDER BY s.suspended_at DESC",
+            &[&domain],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let suspended_at: DateTime<Utc> = r.get(4);
+            let auto: Option<DateTime<Utc>> = r.get(5);
+            let uns: Option<DateTime<Utc>> = r.get(6);
+            let snap: serde_json::Value = r.get(2);
+            serde_json::json!({
+                "id": r.get::<_, String>(0),
+                "domain": domain,
+                "trigger": r.get::<_, String>(1),
+                "stats_snapshot": snap,
+                "prior_suspension_count": r.get::<_, i32>(3),
+                "suspended_at": suspended_at.to_rfc3339(),
+                "auto_unsuspend_at": auto.map(|t| t.to_rfc3339()),
+                "unsuspended_at": uns.map(|t| t.to_rfc3339()),
+                "unsuspend_reason": r.get::<_, Option<String>>(7),
+            })
+        })
+        .collect())
+}
+
+/// Hydrate the in-memory suspension mirror from the DB (call on startup). Keeps
+/// the mirror from disagreeing with the source of truth after a restart.
+pub async fn refresh_suspension_mirror(
+    client: &Client,
+    state: &crate::state::AppState,
+) -> DbResult<()> {
+    let states = list_suspension_states(client).await?;
+    let mut domains = state.domains.write().unwrap();
+    for d in domains.values_mut() {
+        if let Some(s) = states.get(&d.domain_name) {
+            d.outbound_suspended = s.outbound_suspended;
+            d.suspend_reason = s.suspend_reason.clone();
+            d.suspend_trigger = s.suspend_trigger.clone();
+            d.auto_unsuspend_at = s.auto_unsuspend_at.map(|t| t.to_rfc3339());
+            d.suspension_count = s.suspension_count;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

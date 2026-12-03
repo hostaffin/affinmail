@@ -9,6 +9,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or(2087);
 
     let state = AppState::new();
+    // F-052: hydrate the in-memory suspension mirror from the DB source of
+    // truth on startup, so a restart never leaves stale suspension flags.
+    if affinmail_server::provision_db::database_configured() {
+        let mirror_state = state.clone();
+        tokio::spawn(async move {
+            if let Ok(client) = affinmail_server::provision_db::connect_db().await {
+                let _ = affinmail_server::provision_db::refresh_suspension_mirror(
+                    &client,
+                    &mirror_state,
+                )
+                .await;
+            }
+        });
+    }
     tokio::spawn(affinmail_server::stats::run_collector());
     let app = create_app(state);
 

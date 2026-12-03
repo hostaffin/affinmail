@@ -1,7 +1,7 @@
 use crate::auto_suspend;
 use crate::provision_db;
 use crate::security_keys;
-use crate::state::AppState;
+use crate::state::{AppState, Notification};
 use crate::stats::parse_bounce_kind;
 use crate::types::{Domain, ErrorResponse, IpPool, Mailbox, QueueMessage, SuspensionRecord};
 use std::collections::HashMap;
@@ -1633,224 +1633,286 @@ pub async fn restore_check(Path(id): Path<String>) -> impl IntoResponse {
 pub async fn auto_suspend_evaluate(
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    // Gather domain names from state.domains
-    let domain_names: Vec<String> = {
-        let domains = state.domains.read().unwrap();
-        domains.values().map(|d| d.domain_name.clone()).collect()
+    // The DB is the source of truth when configured; the in-memory mirror is
+    // only a fallback for environments without DATABASE_URL.
+    let db = if provision_db::database_configured() {
+        Some(provision_db::connect_db().await.map_err(db_err)?)
+    } else {
+        None
     };
 
-    // Read mail.log
-    let mail_log = std::fs::read_to_string("/var/log/mail.log").unwrap_or_default();
-
-    // Build ip_pools blacklist map for per-domain checking.
-    // Keyed by domain name so compute_domain_stats can look it up directly.
-    // Uses existing DNSBL data: if any IP pool is blacklisted, flag domains
-    // that use a blacklisted pool. (In-memory mode: any blacklisted pool
-    // flags all domains until per-domain IP assignment is tracked.)
-    let ip_blacklisted_domains: HashMap<String, bool> = {
-        let pools = state.ip_pools.read().unwrap();
-        let any_blacklisted = pools.values().any(|p| p.is_blacklisted);
-        domain_names
-            .iter()
-            .map(|d| (d.clone(), any_blacklisted))
-            .collect()
-    };
-
-    // Compute domain stats
-    let stats_list = auto_suspend::compute_domain_stats(
-        &mail_log,
-        &domain_names,
-        &ip_blacklisted_domains,
-    );
-
-    // Evaluate triggers per domain
-    let trigger_results = auto_suspend::evaluate_all_triggers(&stats_list);
-
-    // For each domain, determine whether to suspend/unsuspend
-    let existing_suspensions: Vec<SuspensionRecord> = {
-        let records_guard = state.domain_suspensions.read().unwrap();
-        records_guard.values().flatten().cloned().collect()
-    };
-    let mut suspended_domains = Vec::new();
-    let mut already_suspended: Vec<String> = Vec::new();
-    let mut manual_review_domains = Vec::new();
-
-    for result in &trigger_results {
-        let domain_name = &result.domain;
-        let triggers = &result.triggers;
-
-        // Check if already outbound-suspended
-        let dom = state
+    // Domain list + current suspension state (read from the DB when configured).
+    let domain_names: Vec<String> = match &db {
+        Some(client) => provision_db::list_domains(client)
+            .await
+            .map_err(db_err)?
+            .into_iter()
+            .map(|d| d.domain)
+            .collect(),
+        None => state
             .domains
             .read()
             .unwrap()
             .values()
-            .find(|d| d.domain_name == *domain_name)
-            .cloned();
-        if dom.as_ref().map(|d| d.outbound_suspended).unwrap_or(false) {
+            .map(|d| d.domain_name.clone())
+            .collect(),
+    };
+    let current: HashMap<String, provision_db::SuspensionState> = match &db {
+        Some(client) => provision_db::list_suspension_states(client).await.map_err(db_err)?,
+        None => state
+            .domains
+            .read()
+            .unwrap()
+            .values()
+            .map(|d| (d.domain_name.clone(), mirror_state(d)))
+            .collect(),
+    };
+
+    // Blacklist data. ip_pools are NOT mapped to domains yet, so a blacklisted
+    // pool flags EVERY domain (documented F-052 gap 3). We report the real pool
+    // IP/reputation; the trigger never fabricates values.
+    let (bl_ip, bl_rep, any_blacklisted) = {
+        let pools = state.ip_pools.read().unwrap();
+        let mut ip = None;
+        let mut rep = None;
+        let mut any = false;
+        for p in pools.values() {
+            if p.is_blacklisted {
+                any = true;
+                if ip.is_none() {
+                    ip = p.ip_addresses.first().cloned();
+                    rep = Some(p.reputation_score);
+                }
+            }
+        }
+        (ip, rep, any)
+    };
+    let blacklist_map: HashMap<String, auto_suspend::BlacklistInfo> = domain_names
+        .iter()
+        .map(|d| {
+            (
+                d.clone(),
+                auto_suspend::BlacklistInfo {
+                    blacklisted: any_blacklisted,
+                    ip: bl_ip.clone(),
+                    reputation_score: bl_rep,
+                },
+            )
+        })
+        .collect();
+
+    let mail_log = std::fs::read_to_string("/var/log/mail.log").unwrap_or_default();
+    let stats_list = auto_suspend::compute_domain_stats(&mail_log, &domain_names, &blacklist_map);
+    let trigger_results = auto_suspend::evaluate_all_triggers(&stats_list);
+
+    let mut suspended_domains = Vec::new();
+    let mut already_suspended: Vec<String> = Vec::new();
+    let mut auto_unsuspended: Vec<String> = Vec::new();
+    let mut manual_review_domains = Vec::new();
+
+    for result in &trigger_results {
+        let domain_name = &result.domain;
+        let cur = current.get(domain_name).cloned().unwrap_or_default();
+
+        // Auto-unsuspend sweep: 1st/2nd suspensions carry an auto_unsuspend_at;
+        // once elapsed they are released. Manual-review suspensions have none
+        // and stay held until an admin acts.
+        if cur.outbound_suspended {
+            if let Some(at) = cur.auto_unsuspend_at {
+                if at <= Utc::now() {
+                    if let Some(client) = &db {
+                        provision_db::clear_suspension(client, domain_name, "auto-unsuspend after 24h")
+                            .await
+                            .map_err(db_err)?;
+                    }
+                    clear_mirror(&state, domain_name);
+                    auto_unsuspended.push(domain_name.clone());
+                    continue;
+                }
+            }
             already_suspended.push(domain_name.clone());
             continue;
         }
 
-        // If no trigger fired, skip
-        if triggers.is_empty() {
+        if result.triggers.is_empty() {
             continue;
         }
 
-        // Determine prior suspension count (from history)
-        let prior_count = existing_suspensions
-            .iter()
-            .filter(|r| r.domain == *domain_name && r.unsuspended_at.is_none())
-            .count() as i32;
-
-        // Check if this would be the 3rd auto-suspension
-        let is_third_or_later = auto_suspend::is_manual_review_only(prior_count);
-
-        if is_third_or_later {
-            // 3rd+ auto-suspension: manual review only, no auto-unsuspend
-            manual_review_domains.push(domain_name.clone());
-
-            // Record suspension with manual-review flag
-            let mut records = state.domain_suspensions.write().unwrap();
-            let existing_count = records
-                .entry(domain_name.clone())
-                .or_insert_with(Vec::new)
-                .len();
-
-            let unsuspend_label = if existing_count == 0 {
-                "3rd auto-suspension — manual review required".to_string()
-            } else {
-                format!("{}th auto-suspension — manual review required", existing_count + 1)
-            };
-
-            let entry = records
-                .entry(domain_name.clone())
-                .or_insert_with(Vec::new);
-            entry.push(SuspensionRecord {
-                id: uuid::Uuid::new_v4().simple().to_string(),
-                domain: domain_name.clone(),
-                trigger: format!("{:?}", triggers[0]).to_lowercase(),
-                stats_snapshot: serde_json::json!({
-                    "sent": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.sent)
-                        .unwrap_or(0),
-                    "hard_bounces": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.hard_bounces)
-                        .unwrap_or(0),
-                    "hard_bounce_rate_pct": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.bounce_rate_pct)
-                        .unwrap_or(0.0),
-                    "complaint_rate_pct": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.complaint_rate_pct)
-                        .unwrap_or(0.0),
-                }),
-                prior_suspension_count: prior_count,
-                suspended_at: chrono::Utc::now().to_rfc3339(),
-                auto_unsuspend_at: None,
-                unsuspended_at: None,
-                unsuspend_reason: Some(unsuspend_label),
-            });
-
-            // Set domain outbound suspended with manual review
-            {
-                let mut domains = state.domains.write().unwrap();
-                if let Some(d) = domains.values_mut().find(|d| d.domain_name == *domain_name) {
-                    d.outbound_suspended = true;
-                    d.suspend_trigger = Some(format!("{:?}", triggers[0]).to_lowercase());
-                    d.auto_unsuspend_at = None;
-                    d.suspension_count += 1;
-                }
-            }
-            suspended_domains.push(domain_name.clone());
+        let trigger = result.triggers[0].kind().to_string();
+        let prior_count = cur.suspension_count;
+        let manual_review_only = auto_suspend::is_manual_review_only(prior_count);
+        let stats = stats_list.iter().find(|s| s.domain == *domain_name);
+        let stats_snapshot = json!({
+            "sent": stats.map(|s| s.sent).unwrap_or(0),
+            "hard_bounces": stats.map(|s| s.hard_bounces).unwrap_or(0),
+            "hard_bounce_rate_pct": stats.map(|s| s.bounce_rate_pct).unwrap_or(0.0),
+            "complaint_rate_pct": stats.map(|s| s.complaint_rate_pct).unwrap_or(0.0),
+        });
+        let auto_unsuspend_at = if manual_review_only {
+            None
         } else {
-            // 1st or 2nd auto-suspension: apply with auto-unsuspend after 24h
-            let auto_unsuspend_at = chrono::Utc::now() + chrono::Duration::hours(24);
+            Some(Utc::now() + chrono::Duration::hours(24))
+        };
+        let reason = format!(
+            "Auto-suspended: {} (hard bounce rate: {}%, complaint rate: {}%, {} prior suspensions)",
+            trigger,
+            stats.map(|s| s.bounce_rate_pct).unwrap_or(0.0),
+            stats.map(|s| s.complaint_rate_pct).unwrap_or(0.0),
+            prior_count
+        );
 
-            // Record suspension
-            let trigger_str = format!("{:?}", triggers[0]).to_lowercase();
-            let mut records = state.domain_suspensions.write().unwrap();
-            let entry = records
-                .entry(domain_name.clone())
-                .or_insert_with(Vec::new);
-            entry.push(SuspensionRecord {
-                id: uuid::Uuid::new_v4().simple().to_string(),
-                domain: domain_name.clone(),
-                trigger: trigger_str.clone(),
-                stats_snapshot: serde_json::json!({
-                    "sent": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.sent)
-                        .unwrap_or(0),
-                    "hard_bounces": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.hard_bounces)
-                        .unwrap_or(0),
-                    "hard_bounce_rate_pct": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.bounce_rate_pct)
-                        .unwrap_or(0.0),
-                    "complaint_rate_pct": stats_list
-                        .iter()
-                        .find(|s| s.domain == *domain_name)
-                        .map(|s| s.complaint_rate_pct)
-                        .unwrap_or(0.0),
-                }),
-                prior_suspension_count: prior_count,
-                suspended_at: chrono::Utc::now().to_rfc3339(),
-                auto_unsuspend_at: Some(auto_unsuspend_at.to_rfc3339()),
-                unsuspended_at: None,
-                unsuspend_reason: None,
-            });
+        // Persist: flag + bookkeeping on mail_domains, plus a history row.
+        if let Some(client) = &db {
+            provision_db::apply_suspension(
+                client,
+                domain_name,
+                &trigger,
+                &reason,
+                auto_unsuspend_at,
+                &stats_snapshot,
+                prior_count,
+            )
+            .await
+            .map_err(db_err)?;
+        }
+        // Keep the in-memory mirror in sync.
+        apply_mirror(&state, domain_name, &trigger, &reason, auto_unsuspend_at);
+        push_mirror_history(
+            &state,
+            domain_name,
+            &trigger,
+            &stats_snapshot,
+            prior_count,
+            auto_unsuspend_at,
+        );
 
-            // Apply suspension to domain
-            {
-                let mut domains = state.domains.write().unwrap();
-                if let Some(d) = domains.values_mut().find(|d| d.domain_name == *domain_name) {
-                    d.outbound_suspended = true;
-                    d.suspend_trigger = Some(trigger_str.clone());
-                    d.auto_unsuspend_at = Some(auto_unsuspend_at.to_rfc3339());
-                    d.suspend_reason = Some(format!(
-                        "Auto-suspended: {} (hard bounce rate: {}%, complaint rate: {}%, {} prior suspensions)",
-                        trigger_str,
-                        stats_list
-                            .iter()
-                            .find(|s| s.domain == *domain_name)
-                            .map(|s| s.bounce_rate_pct)
-                            .unwrap_or(0.0),
-                        stats_list
-                            .iter()
-                            .find(|s| s.domain == *domain_name)
-                            .map(|s| s.complaint_rate_pct)
-                            .unwrap_or(0.0),
-                        prior_count
-                    ));
-                    d.suspension_count += 1;
-                }
-            }
+        // Notify the admin (existing notifications module). Domain-owner
+        // delivery is not reachable through that module — see the summary.
+        notify_auto_suspend(&state, domain_name, &trigger, &reason, manual_review_only);
 
-            suspended_domains.push(domain_name.clone());
+        suspended_domains.push(domain_name.clone());
+        if manual_review_only {
+            manual_review_domains.push(domain_name.clone());
         }
     }
 
     let response = json!({
         "suspended_domains": suspended_domains,
         "already_suspended": already_suspended,
+        "auto_unsuspended": auto_unsuspended,
         "manual_review_domains": manual_review_domains,
         "trigger_results": trigger_results,
     });
 
     Ok(Json(response))
+}
+
+/// Map any DB error into the admin JSON error shape.
+fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, Json<ErrorResponse>) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(ErrorResponse::new(500, format!("database error: {e}"))),
+    )
+}
+
+/// Snapshot a domain's in-memory suspension fields as a SuspensionState.
+fn mirror_state(d: &Domain) -> provision_db::SuspensionState {
+    provision_db::SuspensionState {
+        outbound_suspended: d.outbound_suspended,
+        suspend_reason: d.suspend_reason.clone(),
+        suspend_trigger: d.suspend_trigger.clone(),
+        suspend_at: None,
+        auto_unsuspend_at: d
+            .auto_unsuspend_at
+            .as_deref()
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|t| t.with_timezone(&Utc)),
+        suspension_count: d.suspension_count,
+    }
+}
+
+fn apply_mirror(
+    state: &AppState,
+    name: &str,
+    trigger: &str,
+    reason: &str,
+    auto_unsuspend_at: Option<chrono::DateTime<Utc>>,
+) {
+    let mut domains = state.domains.write().unwrap();
+    if let Some(d) = domains.values_mut().find(|d| d.domain_name == name) {
+        d.outbound_suspended = true;
+        d.suspend_trigger = Some(trigger.to_string());
+        d.suspend_reason = Some(reason.to_string());
+        d.auto_unsuspend_at = auto_unsuspend_at.map(|t| t.to_rfc3339());
+        d.suspension_count += 1;
+    }
+}
+
+fn clear_mirror(state: &AppState, name: &str) {
+    let mut domains = state.domains.write().unwrap();
+    if let Some(d) = domains.values_mut().find(|d| d.domain_name == name) {
+        d.outbound_suspended = false;
+        d.suspend_trigger = None;
+        d.suspend_reason = None;
+        d.auto_unsuspend_at = None;
+    }
+}
+
+fn push_mirror_history(
+    state: &AppState,
+    name: &str,
+    trigger: &str,
+    stats_snapshot: &Value,
+    prior_count: i32,
+    auto_unsuspend_at: Option<chrono::DateTime<Utc>>,
+) {
+    let mut records = state.domain_suspensions.write().unwrap();
+    records.entry(name.to_string()).or_default().push(SuspensionRecord {
+        id: uuid::Uuid::new_v4().simple().to_string(),
+        domain: name.to_string(),
+        trigger: trigger.to_string(),
+        stats_snapshot: stats_snapshot.clone(),
+        prior_suspension_count: prior_count,
+        suspended_at: Utc::now().to_rfc3339(),
+        auto_unsuspend_at: auto_unsuspend_at.map(|t| t.to_rfc3339()),
+        unsuspended_at: None,
+        unsuspend_reason: None,
+    });
+}
+
+/// F-052: raise an in-panel notification for an auto-suspension. The existing
+/// notifications module is global (admin panel); it has no per-domain-owner
+/// inbox, so this reaches the admin only.
+fn notify_auto_suspend(
+    state: &AppState,
+    domain: &str,
+    trigger: &str,
+    reason: &str,
+    manual_review_only: bool,
+) {
+    let id = format!("ntf_{}", uuid::Uuid::new_v4().simple());
+    let severity = if manual_review_only { "critical" } else { "warning" };
+    let title = format!("Domain {domain} auto-suspended ({trigger})");
+    let detail = format!(
+        "{reason}{}",
+        if manual_review_only {
+            " Manual review required; auto-unsuspend is disabled."
+        } else {
+            " Auto-unsuspend scheduled after 24h."
+        }
+    );
+    state.notifications.write().unwrap().insert(
+        id.clone(),
+        Notification {
+            id,
+            kind: "domain-auto-suspend".to_string(),
+            severity: severity.to_string(),
+            title,
+            detail,
+            created_at: Utc::now().to_rfc3339(),
+            read_at: None,
+        },
+    );
 }
 
 /// POST /api/v1/admin/domains/{domain}/unsuspend
@@ -1861,39 +1923,43 @@ pub async fn admin_unsuspend_domain(
     State(state): State<AppState>,
     Path(domain_name): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    // Find the domain in state.domains
-    let domains = state.domains.read().unwrap();
-    let dom = domains.values().find(|d| d.domain_name == domain_name).cloned();
-    drop(domains);
-
-    let Some(_dom) = dom else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, format!("Domain {} not found", domain_name))),
-        ));
-    };
-
-    // Check auth: domain may be suspended or not; require auth if suspended
-    // (auth_guard already enforced at middleware level, but we check state)
-
-    // Clear outbound suspension
-    {
-        let mut domains = state.domains.write().unwrap();
-        if let Some(d) = domains.values_mut().find(|d| d.domain_name == domain_name) {
-            d.outbound_suspended = false;
-            d.suspend_trigger = None;
-            d.auto_unsuspend_at = None;
-            d.suspend_reason = None;
+    // DB is the source of truth when configured.
+    if provision_db::database_configured() {
+        let client = provision_db::connect_db().await.map_err(db_err)?;
+        if provision_db::get_suspension_by_domain(&client, &domain_name)
+            .await
+            .map_err(db_err)?
+            .is_none()
+        {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, format!("Domain {} not found", domain_name))),
+            ));
+        }
+        provision_db::clear_suspension(&client, &domain_name, "admin review action")
+            .await
+            .map_err(db_err)?;
+    } else {
+        let exists = state
+            .domains
+            .read()
+            .unwrap()
+            .values()
+            .any(|d| d.domain_name == domain_name);
+        if !exists {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, format!("Domain {} not found", domain_name))),
+            ));
         }
     }
 
-    // Record unsuspend in history
+    clear_mirror(&state, &domain_name);
+
+    // Record unsuspend in the in-memory history mirror.
     {
         let mut records = state.domain_suspensions.write().unwrap();
-        let entry = records
-            .entry(domain_name.clone())
-            .or_insert_with(Vec::new);
-        entry.push(SuspensionRecord {
+        records.entry(domain_name.clone()).or_default().push(SuspensionRecord {
             id: uuid::Uuid::new_v4().simple().to_string(),
             domain: domain_name.clone(),
             trigger: "admin_unsuspend".to_string(),
@@ -1901,7 +1967,7 @@ pub async fn admin_unsuspend_domain(
             prior_suspension_count: 0,
             suspended_at: String::new(), // was already suspended (recorded in prior entries)
             auto_unsuspend_at: None,
-            unsuspended_at: Some(chrono::Utc::now().to_rfc3339()),
+            unsuspended_at: Some(Utc::now().to_rfc3339()),
             unsuspend_reason: Some("admin review action".to_string()),
         });
     }
@@ -1920,6 +1986,33 @@ pub async fn admin_domain_suspension(
     State(state): State<AppState>,
     Path(domain_name): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    // DB is the source of truth when configured.
+    if provision_db::database_configured() {
+        let client = provision_db::connect_db().await.map_err(db_err)?;
+        let Some(s) = provision_db::get_suspension_by_domain(&client, &domain_name)
+            .await
+            .map_err(db_err)?
+        else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, format!("Domain {} not found", domain_name))),
+            ));
+        };
+        let history = provision_db::list_suspension_history(&client, &domain_name)
+            .await
+            .map_err(db_err)?;
+        return Ok(Json(json!({
+            "domain": domain_name,
+            "outbound_suspended": s.outbound_suspended,
+            "suspend_trigger": s.suspend_trigger,
+            "suspend_reason": s.suspend_reason,
+            "suspension_count": s.suspension_count,
+            "auto_unsuspend_at": s.auto_unsuspend_at.map(|t| t.to_rfc3339()),
+            "history": history,
+        })));
+    }
+
+    // In-memory fallback.
     let domains = state.domains.read().unwrap();
     let dom = domains.values().find(|d| d.domain_name == domain_name).cloned();
     drop(domains);
@@ -1931,26 +2024,20 @@ pub async fn admin_domain_suspension(
         ));
     };
 
-    let records = state.domain_suspensions.read().unwrap();
-    let domain_records: Vec<SuspensionRecord> = records
+    let domain_records: Vec<SuspensionRecord> = state
+        .domain_suspensions
+        .read()
+        .unwrap()
         .get(&domain_name)
         .cloned()
         .unwrap_or_default();
 
-    let current_suspended = dom.outbound_suspended;
-
-    // Compute total auto-suspension count (completed + current)
-    let auto_suspension_count = domain_records
-        .iter()
-        .filter(|r| r.unsuspended_at.is_none())
-        .count() as i32;
-
     Ok(Json(json!({
         "domain": domain_name,
-        "outbound_suspended": current_suspended,
+        "outbound_suspended": dom.outbound_suspended,
         "suspend_trigger": dom.suspend_trigger,
         "suspend_reason": dom.suspend_reason,
-        "suspension_count": auto_suspension_count,
+        "suspension_count": dom.suspension_count,
         "auto_unsuspend_at": dom.auto_unsuspend_at,
         "history": domain_records,
     })))
