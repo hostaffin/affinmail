@@ -1,6 +1,7 @@
 /**
  * Minimal JMAP client for Stalwart (RFC 8620/8621).
- * Credentials live only in sessionStorage; nothing is persisted beyond the tab.
+ * Credentials live in sessionStorage by default; with "Remember me" they are
+ * kept in localStorage so the sign-in survives a browser restart.
  */
 
 const AUTH_KEY = 'affinmail.auth';
@@ -88,7 +89,7 @@ function encodeBasic(email: string, password: string): string {
 }
 
 export function getAuth(): Credentials | null {
-  const raw = sessionStorage.getItem(AUTH_KEY);
+  const raw = localStorage.getItem(AUTH_KEY) ?? sessionStorage.getItem(AUTH_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Credentials;
@@ -115,6 +116,7 @@ export function resolveEndpoint(url: string | undefined, fallback: string): stri
 }
 
 export function logout(): void {
+  localStorage.removeItem(AUTH_KEY);
   sessionStorage.removeItem(AUTH_KEY);
   cachedSession = null;
   cachedIdentityId = null;
@@ -152,9 +154,16 @@ export async function getSession(): Promise<JmapSession> {
   return cachedSession;
 }
 
-export async function login(email: string, password: string): Promise<JmapSession> {
+export async function login(email: string, password: string, remember = false): Promise<JmapSession> {
   const basic = encodeBasic(email.trim(), password);
-  sessionStorage.setItem(AUTH_KEY, JSON.stringify({ email: email.trim(), basic }));
+  const stored = JSON.stringify({ email: email.trim(), basic });
+  if (remember) {
+    localStorage.setItem(AUTH_KEY, stored);
+    sessionStorage.removeItem(AUTH_KEY);
+  } else {
+    sessionStorage.setItem(AUTH_KEY, stored);
+    localStorage.removeItem(AUTH_KEY);
+  }
   try {
     cachedSession = null;
     cachedIdentityId = null;
