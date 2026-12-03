@@ -62,7 +62,7 @@ async fn main() {
     }
 
     // 5. append a copy to Sent
-    let copy: Vec<u8> = b"From: gate@batch2.local\r\nTo: test1@affinmail.local\r\nSubject: appended copy\r\n\r\nappend test\r\n".to_vec();
+    let copy: Vec<u8> = b"From: gate@batch2.local\r\nTo: test1@affinmail.local\r\nMessage-ID: <affinmail-imap-check@affinmail.local>\r\nSubject: appended copy\r\n\r\nappend test\r\n".to_vec();
     match mail_imap::append_message(email.clone(), pass.clone(), "Sent".into(), copy).await {
         Ok(uid) => println!("PASS append_message (Sent) uid={uid}"),
         Err(e) => println!("FAIL append_message (Sent): {e}"),

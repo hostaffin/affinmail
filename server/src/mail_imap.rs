@@ -4,7 +4,7 @@
 // Blocking imap/native-tls calls are wrapped in spawn_blocking.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use tokio::task;
 
 #[derive(Debug, Clone)]
@@ -70,7 +70,11 @@ fn connect(email: &str, password: &str) -> Result<ImapSession, String> {
         .danger_accept_invalid_hostnames(true)
         .build()
         .map_err(|e| format!("tls builder: {e}"))?;
-    let tcp = TcpStream::connect(("127.0.0.1", 993))
+    let mut addrs = ("127.0.0.1", 993)
+        .to_socket_addrs()
+        .map_err(|e| format!("imap resolve: {e}"))?;
+    let sock_addr = addrs.next().ok_or_else(|| "imap resolve: no address".to_string())?;
+    let tcp = TcpStream::connect_timeout(&sock_addr, IMAP_CONNECT_TIMEOUT)
         .map_err(|e| format!("imap connect: {e}"))?;
     tcp.set_read_timeout(Some(IMAP_IO_TIMEOUT))
         .and_then(|_| tcp.set_write_timeout(Some(IMAP_IO_TIMEOUT)))
@@ -102,9 +106,10 @@ fn role_for(name: &str) -> &'static str {
 
 // M1: IMAP mailbox names are modified UTF-7 (RFC 3501 s5.1.3). Decode so
 // JMAP sees real names. Printable ASCII passes through; `&-` is a literal
-// `&`; `&<base64>-` is UTF-16BE base64.
+// `&`; `&<base64>-` is UTF-16BE base64. RFC 3501 modified base64 uses `,`
+// as the 63rd character (not `/`); `/` is unmapped and skipped.
 fn decode_modified_utf7(s: &str) -> String {
-    const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
     let bytes = s.as_bytes();
     let mut out = String::new();
     let mut i = 0;
@@ -523,15 +528,6 @@ fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<
     Ok(flags)
 }
 
-// M6: true only for server errors saying the mailbox does not exist.
-fn is_missing_folder_err(e: &imap::Error) -> bool {
-    let msg = e.to_string().to_ascii_lowercase();
-    msg.contains("mailbox does not exist")
-        || msg.contains("no such mailbox")
-        || msg.contains("mailbox doesn't exist")
-        || msg.contains("no such folder")
-}
-
 // M7: after append, find the new message UID via its unique Message-ID.
 // The caller builds the RFC822 with a Message-ID; we search for it.
 fn find_uid_by_message_id(s: &mut ImapSession, message_id: &str) -> Option<u32> {
@@ -563,33 +559,46 @@ fn extract_message_id(content: &[u8]) -> Option<String> {
 fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<u32, String> {
     let message_id = extract_message_id(content);
     let mut s = SessionGuard::new(connect(email, password)?);
-    match s.append(folder, content) {
-        Ok(()) => {
-            if let Some(mid) = message_id {
-                if let Some(uid) = find_uid_by_message_id(&mut s, &mid) {
-                    return Ok(uid);
-                }
-            }
-            // Fallback: if Message-ID search fails, try the old racy method
-            // but log a warning. We still return 0 to signal failure.
-            Ok(0)
-        }
+    match append_and_find_uid(&mut s, folder, content, message_id.as_deref()) {
+        Ok(uid) => Ok(uid),
         Err(e) => {
-            if !is_missing_folder_err(&e) {
-                return Err(format!("imap append: {e}"));
+            // Dovecot answers APPEND to a missing mailbox with
+            // `NO [TRYCREATE] Mailbox doesn't exist` INSTEAD of the `+`
+            // continuation, so the IMAP crate returns a generic `Append`
+            // error before the server text is read. Decide by probing
+            // with CREATE: retry the append only if CREATE succeeded
+            // (folder genuinely missing). If CREATE fails (folder
+            // already existed), return the ORIGINAL append error
+            // unchanged so quota/size-limit failures still surface
+            // immediately.
+            if s.create(folder).is_err() {
+                return Err(e);
             }
-            s.create(folder)
-                .map_err(|e| format!("imap create: {e}"))?;
-            s.append(folder, content)
-                .map_err(|e| format!("imap append: {e}"))?;
-            if let Some(mid) = message_id {
-                if let Some(uid) = find_uid_by_message_id(&mut s, &mid) {
-                    return Ok(uid);
-                }
-            }
-            Ok(0)
+            append_and_find_uid(&mut s, folder, content, message_id.as_deref())
         }
     }
+}
+
+// M6+M7: append `content` to `folder`, then find the new message UID via its
+// unique Message-ID. Returns 0 when the Message-ID search misses.
+fn append_and_find_uid(
+    s: &mut ImapSession,
+    folder: &str,
+    content: &[u8],
+    message_id: Option<&str>,
+) -> Result<u32, String> {
+    s.append(folder, content)
+        .map_err(|e| format!("imap append: {e}"))?;
+    if let Some(mid) = message_id {
+        // Best-effort UID lookup; never treat a select/search failure as an
+        // append failure (that would trigger a create+retry and double-append).
+        if s.select(folder).is_ok() {
+            if let Some(uid) = find_uid_by_message_id(s, mid) {
+                return Ok(uid);
+            }
+        }
+    }
+    Ok(0)
 }
 
 fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
