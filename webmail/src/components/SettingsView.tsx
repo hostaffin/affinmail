@@ -42,9 +42,13 @@ interface SettingsViewProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
   userEmail: string;
   onOpenImport?: () => void;
+  /** Section from the URL (/settings/<section>). */
+  activeSection?: string;
+  /** Called when a section is picked, so the URL can follow. */
+  onSelectSection?: (section: Section) => void;
 }
 
-type Section =
+export type Section =
   | 'profile'
   | 'password'
   | 'filters'
@@ -55,10 +59,38 @@ type Section =
   | 'client_setup'
   | 'ai_mcp';
 
+const VALID_SECTIONS = new Set<Section>([
+  'profile',
+  'password',
+  'filters',
+  'vacation',
+  'forwarding',
+  'spam',
+  'app_passwords',
+  'client_setup',
+  'ai_mcp',
+]);
+
 const NEW_SCRIPT = `require ["fileinto"];\n\n# Example: file invoices into a folder\n# if header :contains "subject" "invoice" {\n#     fileinto "Invoices";\n# }\n`;
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail, onOpenImport }) => {
-  const [section, setSection] = useState<Section>('profile');
+export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail, onOpenImport, activeSection, onSelectSection }) => {
+  const [section, setSection] = useState<Section>(() =>
+    activeSection && VALID_SECTIONS.has(activeSection as Section) ? (activeSection as Section) : 'profile'
+  );
+
+  // Follow the URL when Back/Forward or a deep-link changes the section.
+  useEffect(() => {
+    if (activeSection && VALID_SECTIONS.has(activeSection as Section)) {
+      setSection(activeSection as Section);
+    } else if (activeSection === undefined) {
+      setSection('profile');
+    }
+  }, [activeSection]);
+
+  const selectSection = (next: Section) => {
+    if (onSelectSection) onSelectSection(next);
+    else setSection(next);
+  };
 
   // Profile
   const [displayName, setDisplayName] = useState('');
@@ -254,7 +286,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
           return (
             <button
               key={s.id}
-              onClick={() => setSection(s.id)}
+              onClick={() => selectSection(s.id)}
               className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-full md:rounded-r-full text-xs font-medium transition-colors whitespace-nowrap ${
                 section === s.id
                   ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'

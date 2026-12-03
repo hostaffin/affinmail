@@ -16,6 +16,7 @@ import { SettingsView } from './components/SettingsView';
 import { ImportView } from './components/ImportView';
 import { ScheduledView } from './components/ScheduledView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { navigate, parsePath, useRoute } from './lib/router';
 import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } from './types';
 import { subscribeStateChanges } from './lib/collab';
 import {
@@ -53,6 +54,24 @@ import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
+
+/** Map server mailbox ids to their role folder (for labels on a thread). */
+function folderIdMap(list: JmapMailbox[]): Record<string, MailboxFolderId> {
+  const roleToFolder: Record<string, MailboxFolderId> = {
+    inbox: 'inbox',
+    sent: 'sent',
+    drafts: 'drafts',
+    trash: 'trash',
+    junk: 'spam',
+    archive: 'archive',
+  };
+  const byId: Record<string, MailboxFolderId> = {};
+  for (const mb of list) {
+    const folder = mb.role ? roleToFolder[mb.role] : undefined;
+    if (folder) byId[mb.id] = folder;
+  }
+  return byId;
+}
 
 type AppView = 'mail' | 'calendar' | 'contacts' | 'settings' | 'import';
 
@@ -146,6 +165,9 @@ export const App: React.FC = () => {
     return false;
   });
 
+  // Real URL routing: the address bar is the source of truth for the view.
+  const route = useRoute();
+
   // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('affinmail_theme') as 'light' | 'dark') || 'light';
@@ -218,9 +240,22 @@ export const App: React.FC = () => {
   const [isAppLoading, setIsAppLoading] = useState(true);
 
   // Navigation & Filtering
-  const [currentFolder, setCurrentFolder] = useState<MailboxFolderId>('inbox');
-  const [currentCustomFolder, setCurrentCustomFolder] = useState<string | null>(null);
-  const [view, setView] = useState<AppView>('mail');
+  const [currentFolder, setCurrentFolder] = useState<MailboxFolderId>(() => {
+    const r = parsePath(window.location.pathname);
+    return r.kind === 'mail' ? r.folder : 'inbox';
+  });
+  const [currentCustomFolder, setCurrentCustomFolder] = useState<string | null>(() => {
+    const r = parsePath(window.location.pathname);
+    return r.kind === 'mail' ? r.customFolder ?? null : null;
+  });
+  const [view, setView] = useState<AppView>(() => {
+    const r = parsePath(window.location.pathname);
+    if (r.kind === 'calendar') return 'calendar';
+    if (r.kind === 'contacts') return 'contacts';
+    if (r.kind === 'settings') return 'settings';
+    if (r.kind === 'import') return 'import';
+    return 'mail';
+  });
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [activeCategoryTab, setActiveCategoryTab] = useState<'primary' | 'promotions' | 'social'>('primary');
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,6 +283,42 @@ export const App: React.FC = () => {
   const [compareThreads, setCompareThreads] = useState<EmailThread[]>([]);
   const [comparePicking, setComparePicking] = useState(false);
   const [cursorIndex, setCursorIndex] = useState(0);
+
+  // Apply the URL route to the visible view (initial load, deep-link,
+  // Back/Forward and in-app navigation all funnel through here).
+  useEffect(() => {
+    if (isAdminMode || ssoPhase !== 'idle') return;
+    if (route.kind === 'notfound') {
+      navigate({ kind: 'mail', folder: 'inbox' }, { replace: true });
+      return;
+    }
+    if (route.kind === 'mail') {
+      setView('mail');
+      setSelectedLabel(null);
+      setCurrentFolder(route.folder);
+      setCurrentCustomFolder(route.customFolder ?? null);
+    } else if (route.kind === 'calendar') {
+      setView('calendar');
+    } else if (route.kind === 'contacts') {
+      setView('contacts');
+    } else if (route.kind === 'settings') {
+      setView('settings');
+    } else if (route.kind === 'import') {
+      setView('import');
+    }
+  }, [route, isAdminMode, ssoPhase]);
+
+  const routeMessageId = route.kind === 'mail' ? route.messageId : undefined;
+
+  // Leaving a message route returns to the folder list.
+  useEffect(() => {
+    if (!routeMessageId) setActiveThread(null);
+  }, [routeMessageId]);
+
+  // Return to the current folder URL (used when a conversation is closed or removed).
+  const goToFolder = useCallback(() => {
+    navigate({ kind: 'mail', folder: currentFolder, customFolder: currentCustomFolder ?? undefined });
+  }, [currentFolder, currentCustomFolder]);
 
   // Compose Modal State
   const [isComposeOpen, setIsComposeOpen] = useState(false);
@@ -349,19 +420,7 @@ export const App: React.FC = () => {
     if (!authEmail) return;
     try {
       const list = await loadMailboxes();
-      const byId: Record<string, MailboxFolderId> = {};
-      const roleToFolder: Record<string, MailboxFolderId> = {
-        inbox: 'inbox',
-        sent: 'sent',
-        drafts: 'drafts',
-        trash: 'trash',
-        junk: 'spam',
-        archive: 'archive',
-      };
-      for (const mb of list) {
-        const folder = mb.role ? roleToFolder[mb.role] : undefined;
-        if (folder) byId[mb.id] = folder;
-      }
+      const byId = folderIdMap(list);
 
       const page = await queryEmailsPage({
         text: debouncedSearch || undefined,
@@ -536,6 +595,7 @@ export const App: React.FC = () => {
     setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
     setSelectedThreadIds(new Set());
     setActiveThread(null);
+    goToFolder();
     const target = roleId('archive');
     if (!target) {
       addToast('No Archive mailbox available', 'error');
@@ -555,6 +615,7 @@ export const App: React.FC = () => {
     setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
     setSelectedThreadIds(new Set());
     setActiveThread(null);
+    goToFolder();
     // In Trash, Delete means "delete forever"; elsewhere it moves to Trash.
     if (currentFolder === 'trash') {
       Promise.all(ids.map((id) => destroyEmail(id)))
@@ -591,6 +652,7 @@ export const App: React.FC = () => {
     patchServer(ids, keywords({ $seen: false }), (t) => ({ ...t, isUnread: true }), 'Marked as unread');
     setSelectedThreadIds(new Set());
     setActiveThread(null);
+    goToFolder();
   };
 
   /** Move the target conversations into a mailbox role (Spam, Inbox, ...). */
@@ -605,6 +667,7 @@ export const App: React.FC = () => {
     setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
     setSelectedThreadIds(new Set());
     setActiveThread(null);
+    goToFolder();
     Promise.all(ids.map((id) => moveThread(id, target)))
       .then(() => addToast(doneMessage, 'info'))
       .catch((err) => {
@@ -721,6 +784,54 @@ export const App: React.FC = () => {
     return thread;
   }, []);
 
+  // Opening a message route (click, deep-link or Back/Forward) loads and shows
+  // the thread. The URL is the source: no direct setActiveThread on click.
+  useEffect(() => {
+    if (!routeMessageId) return;
+    if (activeThread?.id === routeMessageId || activeThread?.emailId === routeMessageId) return;
+    let cancelled = false;
+    (async () => {
+      let thread = threads.find((t) => t.id === routeMessageId || t.emailId === routeMessageId);
+      if (!thread) {
+        // Deep-link into a message that is not on the loaded page.
+        try {
+          const [email] = await getEmails([routeMessageId]);
+          if (email) thread = toThread(email, folderIdMap(mailboxes));
+        } catch {
+          // Not found / offline: fall back to the folder list.
+        }
+      }
+      if (cancelled || !thread) return;
+      if (thread.isDraft) {
+        void openDraft(thread);
+        return;
+      }
+      setActiveThread(thread);
+      if (thread.isUnread) {
+        applyLocal([thread.id], (t) => ({ ...t, isUnread: false }));
+        setEmail(thread.id, keywords({ $seen: true })).catch(() => undefined);
+      }
+      const full = await loadFullThread(thread);
+      if (cancelled) return;
+      setActiveThread((prev) =>
+        prev && prev.id === thread!.id
+          ? {
+              ...prev,
+              messages: full.messages,
+              messageCount: full.messageCount,
+              snippet: full.snippet,
+              hasAttachments: full.hasAttachments,
+              senderName: full.senderName,
+              senderEmail: full.senderEmail,
+            }
+          : prev
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [routeMessageId, threads]);
+
   // ---- Side-by-side compare (2-3 emails) ----
   const exitCompare = useCallback(() => {
     setCompareThreads([]);
@@ -774,30 +885,14 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSelectThread = async (thread: EmailThread) => {
-    if (thread.isDraft) {
-      await openDraft(thread);
-      return;
-    }
-    setActiveThread(thread);
-    if (thread.isUnread) {
-      applyLocal([thread.id], (t) => ({ ...t, isUnread: false }));
-      setEmail(thread.id, keywords({ $seen: true })).catch(() => undefined);
-    }
-    const full = await loadFullThread(thread);
-    setActiveThread((prev) =>
-      prev && prev.id === thread.id
-        ? {
-            ...prev,
-            messages: full.messages,
-            messageCount: full.messageCount,
-            snippet: full.snippet,
-            hasAttachments: full.hasAttachments,
-            senderName: full.senderName,
-            senderEmail: full.senderEmail,
-          }
-        : prev
-    );
+  const handleSelectThread = (thread: EmailThread) => {
+    // Put the message id in the URL; the route effect opens it.
+    navigate({
+      kind: 'mail',
+      folder: currentFolder,
+      customFolder: currentCustomFolder ?? undefined,
+      messageId: thread.emailId ?? thread.id,
+    });
   };
 
   const handleSendCompose = async (msg: ComposePayload) => {
@@ -969,12 +1064,12 @@ export const App: React.FC = () => {
       },
       onBackToList: () => {
         if (compareThreads.length >= 2 || comparePicking) exitCompare();
-        else if (activeThread) setActiveThread(null);
+        else if (activeThread) goToFolder();
       },
       onSearchFocus: () => searchInputRef.current?.focus(),
       onEscape: () => {
         if (compareThreads.length >= 2 || comparePicking) exitCompare();
-        else if (activeThread) setActiveThread(null);
+        else if (activeThread) goToFolder();
         else if (isComposeOpen) setIsComposeOpen(false);
       },
     },
@@ -1000,7 +1095,7 @@ export const App: React.FC = () => {
     try {
       await renameMailbox(id, trimmed);
       await loadMailboxes();
-      if (currentFolder === id) setCurrentFolder('inbox');
+      if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
       addToast(`Folder renamed to "${trimmed}"`, 'success');
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not rename folder', 'error');
@@ -1016,7 +1111,7 @@ export const App: React.FC = () => {
     try {
       await deleteMailbox(id);
       await loadMailboxes();
-      if (currentFolder === id) setCurrentFolder('inbox');
+      if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
       addToast(`Folder "${id}" deleted`, 'info');
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not delete folder', 'error');
@@ -1147,7 +1242,7 @@ export const App: React.FC = () => {
         onSearchAfterChange={setSearchAfter}
         onSearchBeforeChange={setSearchBefore}
         onRunAdvancedSearch={() => {
-          setView('mail');
+          navigate({ kind: 'mail', folder: currentFolder, customFolder: currentCustomFolder ?? undefined });
           setPagePosition(0);
           refreshThreads();
         }}
@@ -1155,9 +1250,9 @@ export const App: React.FC = () => {
         user={currentUser}
         quota={quota}
         onLogout={handleLogout}
-        onOpenSettings={() => setView('settings')}
-        onOpenCalendar={() => setView('calendar')}
-        onOpenContacts={() => setView('contacts')}
+        onOpenSettings={() => navigate({ kind: 'settings' })}
+        onOpenCalendar={() => navigate({ kind: 'calendar' })}
+        onOpenContacts={() => navigate({ kind: 'contacts' })}
         onToggleSidebar={() => {
           if (window.innerWidth < 768) {
             setIsMobileNavOpen((prev) => !prev);
@@ -1173,11 +1268,7 @@ export const App: React.FC = () => {
         <NavigationSidebar
           currentFolder={currentFolder}
           onSelectFolder={(folder) => {
-            setCurrentFolder(folder);
-            setCurrentCustomFolder(null);
-            setSelectedLabel(null);
-            setActiveThread(null);
-            setView('mail');
+            navigate({ kind: 'mail', folder });
           }}
           selectedLabel={selectedLabel}
           onSelectLabel={(lbl) => {
@@ -1193,17 +1284,13 @@ export const App: React.FC = () => {
           isCollapsed={isSidebarCollapsed}
           isOpenMobile={isMobileNavOpen}
           onCloseMobile={() => setIsMobileNavOpen(false)}
-          onOpenCalendar={() => setView('calendar')}
-          onOpenContacts={() => setView('contacts')}
-          onOpenImport={() => setView('import')}
+          onOpenCalendar={() => navigate({ kind: 'calendar' })}
+          onOpenContacts={() => navigate({ kind: 'contacts' })}
+          onOpenImport={() => navigate({ kind: 'import' })}
           customFolders={mailboxes.filter((m) => !m.role)}
           currentCustomFolder={currentCustomFolder}
           onSelectCustomFolder={(name) => {
-            setCurrentCustomFolder(name);
-            setCurrentFolder('inbox');
-            setSelectedLabel(null);
-            setActiveThread(null);
-            setView('mail');
+            navigate({ kind: 'mail', folder: 'inbox', customFolder: name });
           }}
           onCreateFolder={handleCreateFolder}
           onRenameFolder={handleRenameFolder}
@@ -1217,7 +1304,13 @@ export const App: React.FC = () => {
           ) : view === 'contacts' ? (
             <ContactsView onNotify={addToast} />
           ) : view === 'settings' ? (
-            <SettingsView onNotify={addToast} userEmail={currentUser.email} onOpenImport={() => setView('import')} />
+            <SettingsView
+              onNotify={addToast}
+              userEmail={currentUser.email}
+              onOpenImport={() => navigate({ kind: 'import' })}
+              activeSection={route.kind === 'settings' ? route.section : undefined}
+              onSelectSection={(section) => navigate({ kind: 'settings', section })}
+            />
           ) : view === 'import' ? (
             <ImportView onNotify={addToast} userEmail={currentUser.email} />
           ) : (
@@ -1251,6 +1344,7 @@ export const App: React.FC = () => {
               setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
               setSelectedThreadIds(new Set());
               setActiveThread(null);
+              goToFolder();
               Promise.all(ids.map((id) => moveThread(id, folderId)))
                 .then(() => addToast('Conversation moved', 'info'))
                 .catch((err) => {
@@ -1273,7 +1367,7 @@ export const App: React.FC = () => {
             isDetailView={!!activeThread}
             onBackToList={() => {
               if (compareThreads.length >= 2 || comparePicking) exitCompare();
-              else setActiveThread(null);
+              else goToFolder();
             }}
             onCompare={() => void openCompareFromSelection()}
           />
