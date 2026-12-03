@@ -40,6 +40,18 @@ export interface JmapMailbox {
   unreadEmails: number;
 }
 
+export interface JmapAuthMethod {
+  result: string;
+  domain?: string | null;
+  keyBits?: number | null;
+}
+
+export interface JmapAuthResults {
+  spf?: JmapAuthMethod;
+  dkim?: JmapAuthMethod;
+  dmarc?: JmapAuthMethod;
+}
+
 export interface JmapEmail {
   id: string;
   threadId: string;
@@ -53,6 +65,7 @@ export interface JmapEmail {
   preview: string;
   hasAttachment: boolean;
   attachments?: Array<{ blobId: string; type: string; name: string; size: number }>;
+  authResults?: JmapAuthResults | null;
   bodyValues?: Record<string, { value: string; isTruncated?: boolean }>;
   textBody?: Array<{ partId: string; type: string }>;
   htmlBody?: Array<{ partId: string; type: string }>;
@@ -406,6 +419,13 @@ export async function fetchBlobText(blobId: string, name = 'blob'): Promise<stri
   const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });
   if (!res.ok) throw new JmapError(`Download failed (${res.status})`, res.status);
   return res.text();
+}
+
+/** Resolve an attachment blob to an object URL (image previews, inline use). */
+export async function fetchBlobUrl(blobId: string, name: string): Promise<string> {
+  const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });
+  if (!res.ok) throw new JmapError(`Download failed (${res.status})`, res.status);
+  return URL.createObjectURL(await res.blob());
 }
 
 /** Download an attachment blob; link hrefs can't carry Basic auth, so fetch then save. */

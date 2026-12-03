@@ -491,6 +491,10 @@ pub fn create_app(state: AppState) -> Router {
         // Batch 3 JMAP layer (Rust IMAP backend answering webmail JMAP calls)
         .route("/jmap/session", get(jmap::session))
         .route("/jmap", post(jmap::jmap)).route("/jmap/", post(jmap::jmap))
+        .route(
+            "/jmap/download/{accountId}/{blobId}/{name}",
+            get(jmap::download),
+        )
         // Scheduled send (HTTP Basic mailbox auth, same model as /jmap)
         .route(
             "/jmap/scheduled",

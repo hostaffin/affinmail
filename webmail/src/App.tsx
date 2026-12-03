@@ -101,8 +101,6 @@ function toThread(email: JmapEmail, folderByMailboxId: Record<string, MailboxFol
   };
 }
 
-const SECURITY = { spfPass: true, dkimPass: true, dmarcPass: true, tlsVersion: 'TLS 1.3' };
-
 function toMessage(email: JmapEmail): EmailMessage {
   const htmlPart = email.htmlBody?.[0];
   const textPart = email.textBody?.[0];
@@ -129,7 +127,7 @@ function toMessage(email: JmapEmail): EmailMessage {
       type: att.type,
     })),
     labels: Object.keys(email.mailboxIds ?? {}),
-    securityStatus: SECURITY,
+    authResults: email.authResults ?? undefined,
   };
 }
 

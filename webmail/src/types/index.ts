@@ -7,6 +7,22 @@ export interface Attachment {
   blobId?: string;
 }
 
+/** One method's observed result from the message's Authentication-Results. */
+export interface AuthMethodStatus {
+  /** pass | fail | softfail | neutral | none | temperror | permerror | ... */
+  result: string;
+  /** Signing/authorising domain when the header carried one. */
+  domain?: string | null;
+  /** DKIM key size, only when the header itself stated it. */
+  keyBits?: number | null;
+}
+
+export interface EmailAuthResults {
+  spf?: AuthMethodStatus;
+  dkim?: AuthMethodStatus;
+  dmarc?: AuthMethodStatus;
+}
+
 export interface EmailMessage {
   id: string;
   threadId: string;
@@ -23,12 +39,8 @@ export interface EmailMessage {
   isStarred: boolean;
   attachments?: Attachment[];
   labels: string[];
-  securityStatus: {
-    spfPass: boolean;
-    dkimPass: boolean;
-    dmarcPass: boolean;
-    tlsVersion: string;
-  };
+  /** Real SPF/DKIM/DMARC from this message's own Authentication-Results. */
+  authResults?: EmailAuthResults;
 }
 
 export interface EmailThread {
