@@ -676,6 +676,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [showAddDomainModal, setShowAddDomainModal] = useState(false);
   const [newDomainName, setNewDomainName] = useState('');
   const [newDomainIp, setNewDomainIp] = useState('');
+  // One-time owner credential from the last domain create. Shown once, kept in
+  // memory only, never re-fetched — cleared on dismiss.
+  const [ownerCredential, setOwnerCredential] = useState<{
+    domain: string;
+    email: string;
+    password: string;
+  } | null>(null);
 
   const [selectedDnsDomain, setSelectedDnsDomain] = useState<string | null>(null);
   const [deliv, setDeliv] = useState<Deliverability | null>(null);
@@ -904,14 +911,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     const name = newDomainName.toLowerCase().trim();
     try {
-      await createDomain({ domain: name });
+      const result = await createDomain({ domain: name });
       if (newDomainIp) {
         await assignIpPool(name, newDomainIp);
       }
       setNewDomainName('');
       setNewDomainIp('');
       setShowAddDomainModal(false);
-      onNotify(`Domain ${name} provisioned with 2048-bit DKIM keys`, 'success');
+      if (result.ownerLogin) {
+        setOwnerCredential({
+          domain: name,
+          email: result.ownerLogin.email,
+          password: result.ownerLogin.temporary_password,
+        });
+        onNotify(`Domain ${name} provisioned with a one-time owner login`, 'success');
+      } else {
+        setOwnerCredential(null);
+        onNotify(
+          result.ownerExists
+            ? `Domain ${name} provisioned — existing owner login kept`
+            : `Domain ${name} provisioned with 2048-bit DKIM keys`,
+          'success'
+        );
+      }
       await loadData();
     } catch (e) {
       fail(e);
@@ -2216,6 +2238,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
 
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+          {ownerCredential && (
+            <div className="border-b border-[#FEC84B] bg-[#FFFAEB] px-4 py-3 dark:border-[#B54708]/40 dark:bg-[#B54708]/15 sm:px-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#B54708] dark:text-[#FDB022]">
+                    Domain owner credential for {ownerCredential.domain} — shown once, copy now
+                  </p>
+                  <p className="mt-1 text-[12px] text-[#93370D] dark:text-[#FDB022]/80">
+                    Stored only as a bcrypt hash and never shown again. Use it to sign in to the domain panel (:2083).
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <code className="rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                      {ownerCredential.email}
+                    </code>
+                    <code className="rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                      {ownerCredential.password}
+                    </code>
+                  </div>
+                </div>
+                <div className="flex flex-none items-center gap-2">
+                  <button
+                    type="button"
+                    className={btn('outline')}
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(`email: ${ownerCredential.email}\npassword: ${ownerCredential.password}`)
+                        .then(() => onNotify('Owner credential copied', 'info'))
+                        .catch(() => onNotify('Copy failed — select the text manually', 'error'));
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </button>
+                  <button type="button" className={btn('outline')} onClick={() => setOwnerCredential(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="w-full space-y-4 p-4 sm:p-6">
             {/* ===================== TAB 1: DASHBOARD ===================== */}
             {activeTab === 'dashboard' && (
