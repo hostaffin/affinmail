@@ -18,7 +18,14 @@ pub struct LoginPayload {
 #[derive(Deserialize)]
 pub struct SsoTokenPayload {
     pub account_id: Option<String>,
+    pub email: Option<String>,
     pub redirect_to: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct DomainSsoTokenPayload {
+    pub domain: Option<String>,
+    pub domain_id: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -123,43 +130,253 @@ pub async fn sso_token(
     State(state): State<AppState>,
     Json(payload): Json<SsoTokenPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let account_id = match payload.account_id {
-        Some(id) if !id.is_empty() => id,
+    // Resolve the mailbox by in-memory account id (legacy prototype) or by
+    // email (real DB mailboxes listed in the admin panel).
+    let (account_id, email) = match (payload.account_id, payload.email) {
+        (Some(id), _) if !id.is_empty() => {
+            let accounts = state.accounts.read().unwrap();
+            match accounts.get(&id) {
+                Some(a) => (a.id.clone(), a.admin_email.clone()),
+                None => {
+                    return Err((
+                        StatusCode::NOT_FOUND,
+                        Json(ErrorResponse::new(404, "Account not found")),
+                    ))
+                }
+            }
+        }
+        (_, Some(address)) if !address.is_empty() => {
+            let address = address.trim().to_lowercase();
+            let found = if crate::provision_db::database_configured() {
+                match crate::provision_db::connect_db().await {
+                    Ok(client) => crate::provision_db::get_mailbox_by_email(&client, &address)
+                        .await
+                        .ok()
+                        .flatten()
+                        .map(|m| format!("mb_{}", m.id)),
+                    Err(_) => None,
+                }
+            } else {
+                state
+                    .mailboxes
+                    .read()
+                    .unwrap()
+                    .values()
+                    .find(|m| m.email.eq_ignore_ascii_case(&address))
+                    .map(|m| m.id.clone())
+            };
+            match found {
+                Some(id) => (id, address),
+                None => {
+                    return Err((
+                        StatusCode::NOT_FOUND,
+                        Json(ErrorResponse::new(404, "Mailbox not found")),
+                    ))
+                }
+            }
+        }
         _ => {
             return Err((
                 StatusCode::BAD_REQUEST,
-                Json(ErrorResponse::new(400, "Missing account_id parameter")),
-            ))
-        }
-    };
-
-    let accounts = state.accounts.read().unwrap();
-    let account = match accounts.get(&account_id) {
-        Some(a) => a.clone(),
-        None => {
-            return Err((
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse::new(404, "Account not found")),
+                Json(ErrorResponse::new(
+                    400,
+                    "Missing account_id or email parameter",
+                )),
             ))
         }
     };
 
     let token = format!("sso_{}", uuid::Uuid::new_v4().simple());
     let now = chrono::Utc::now().timestamp();
-    let expires = now + 60; // 60s TTL
+    let expires = now + 300; // one-time, 5-minute TTL
 
-    let mut sso = state.sso_tokens.write().unwrap();
-    sso.insert(token.clone(), (account.id.clone(), account.admin_email.clone(), expires));
+    state
+        .sso_tokens
+        .write()
+        .unwrap()
+        .insert(token.clone(), (account_id, email, expires));
 
     let redirect = payload.redirect_to.unwrap_or_else(|| "webmail".to_string());
-    let signed_url = format!("/auth/sso?token={}&target={}", token, redirect);
+    let signed_url = format!("/sso?token={}&target={}", token, redirect);
 
     Ok(Json(json!({
         "status": "success",
         "token": token,
-        "expires_in": 60,
+        "expires_in": 300,
         "login_url": signed_url
     })))
+}
+
+/// POST /api/v1/auth/sso-domain-token — admin mints a one-time token that
+/// lands the browser on :2083 as the domain owner (downward only).
+pub async fn sso_domain_token(
+    State(state): State<AppState>,
+    Json(payload): Json<DomainSsoTokenPayload>,
+) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    let db_err = |e: String| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse::new(500, format!("database error: {e}"))),
+        )
+    };
+
+    let (domain_id, domain) = if crate::provision_db::database_configured() {
+        let client = crate::provision_db::connect_db()
+            .await
+            .map_err(|e| db_err(e.to_string()))?;
+        let resolved = match payload.domain_id {
+            Some(id) => crate::provision_db::get_domain_by_id(&client, id)
+                .await
+                .ok()
+                .flatten(),
+            None => match payload.domain.as_deref() {
+                Some(name) if !name.trim().is_empty() => {
+                    crate::provision_db::get_domain_by_name(&client, name.trim())
+                        .await
+                        .ok()
+                        .flatten()
+                }
+                _ => None,
+            },
+        };
+        match resolved {
+            Some(d) => (d.id, d.domain),
+            None => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(ErrorResponse::new(404, "Domain not found")),
+                ))
+            }
+        }
+    } else {
+        // In-memory fallback (no database configured).
+        let name = payload
+            .domain
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
+        if name.is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse::new(400, "Missing domain parameter")),
+            ));
+        }
+        let found = state
+            .domains
+            .read()
+            .unwrap()
+            .values()
+            .find(|d| d.domain_name.eq_ignore_ascii_case(&name))
+            .cloned();
+        match found {
+            Some(d) => (0i32, d.domain_name),
+            None => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(ErrorResponse::new(404, "Domain not found")),
+                ))
+            }
+        }
+    };
+
+    let owner_email = if crate::provision_db::database_configured() {
+        match crate::provision_db::connect_db().await {
+            Ok(client) => crate::domain_panel::owner_email(&client, domain_id).await,
+            Err(_) => None,
+        }
+    } else {
+        None
+    }
+    .unwrap_or_else(|| format!("owner@{domain}"));
+
+    let token = format!("dsso_{}", uuid::Uuid::new_v4().simple());
+    let expires = chrono::Utc::now().timestamp() + 300;
+    state.domain_sso_tokens.write().unwrap().insert(
+        token.clone(),
+        (domain_id, domain.clone(), owner_email.clone(), expires),
+    );
+    state
+        .impersonation_log
+        .write()
+        .unwrap()
+        .push(crate::types::ImpersonationLog {
+            id: format!("imp_{}", uuid::Uuid::new_v4().simple()),
+            admin_username: "admin".to_string(),
+            account_id: format!("dom_{domain_id}"),
+            account_email: owner_email.clone(),
+            started_at: chrono::Utc::now().to_rfc3339(),
+            ended_at: None,
+            reason: "domain_panel_sso".to_string(),
+        });
+
+    Ok(Json(json!({
+        "status": "success",
+        "token": token,
+        "domain": domain,
+        "expires_in": 300,
+        "login_url": format!("/?sso_token={}", token),
+    })))
+}
+
+/// POST /api/v1/auth/sso-domain-exchange — public: consume a one-time
+/// domain-owner SSO token and return a :2083 domain session.
+pub async fn sso_domain_exchange(
+    State(state): State<AppState>,
+    Json(payload): Json<SsoExchangePayload>,
+) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    let token = match payload.token {
+        Some(t) if !t.is_empty() => t,
+        _ => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse::new(400, "Missing token")),
+            ))
+        }
+    };
+
+    // Atomic single-use consume: remove under the lock before any await.
+    let looked_up = {
+        let mut tokens = state.domain_sso_tokens.write().unwrap();
+        tokens.remove(&token)
+    };
+    if let Some((domain_id, domain, email, expires)) = looked_up {
+        if chrono::Utc::now().timestamp() <= expires {
+            let session_token = format!("aff_dom_{}", uuid::Uuid::new_v4().simple());
+            state.domain_sessions.write().unwrap().insert(
+                session_token.clone(),
+                crate::types::DomainSession {
+                    token: session_token.clone(),
+                    domain_id,
+                    domain: domain.clone(),
+                    email: email.clone(),
+                    created_at: chrono::Utc::now().to_rfc3339(),
+                },
+            );
+            if let Some(entry) = state
+                .impersonation_log
+                .write()
+                .unwrap()
+                .iter_mut()
+                .rev()
+                .find(|i| i.account_id == format!("dom_{domain_id}") && i.ended_at.is_none())
+            {
+                entry.ended_at = Some(chrono::Utc::now().to_rfc3339());
+            }
+            return Ok(Json(json!({
+                "status": "success",
+                "token": session_token,
+                "domain": domain,
+                "email": email,
+                "impersonated": true,
+            })));
+        }
+    }
+
+    Err((
+        StatusCode::UNAUTHORIZED,
+        Json(ErrorResponse::new(401, "Invalid or expired SSO token")),
+    ))
 }
 
 pub async fn sso_exchange(

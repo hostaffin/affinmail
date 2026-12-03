@@ -16,6 +16,9 @@ pub struct AppState {
     pub ip_pools: Arc<RwLock<HashMap<String, IpPool>>>,
     pub queue: Arc<RwLock<HashMap<String, QueueMessage>>>,
     pub sso_tokens: Arc<RwLock<HashMap<String, (String, String, i64)>>>, // token -> (account_id, email, expires_at)
+    /// P1: admin -> :2083 domain-panel SSO, one-time tokens.
+    /// token -> (domain_id, domain, owner_email, expires_at)
+    pub domain_sso_tokens: Arc<RwLock<HashMap<String, (i32, String, String, i64)>>>,
     pub server_nodes: Arc<RwLock<HashMap<String, ServerNode>>>,
     pub login_log: Arc<RwLock<Vec<LoginEvent>>>,
     pub admin_sessions: Arc<RwLock<HashMap<String, AdminSession>>>,
@@ -296,6 +299,7 @@ impl AppState {
             ip_pools: Arc::new(RwLock::new(ip_pools)),
             queue: Arc::new(RwLock::new(queue)),
             sso_tokens: Arc::new(RwLock::new(HashMap::new())),
+            domain_sso_tokens: Arc::new(RwLock::new(HashMap::new())),
             server_nodes: Arc::new(RwLock::new(server_nodes)),
             login_log: Arc::new(RwLock::new(Vec::new())),
             admin_sessions: Arc::new(RwLock::new(HashMap::new())),

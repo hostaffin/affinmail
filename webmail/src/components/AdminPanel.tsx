@@ -59,6 +59,7 @@ import {
   adminLogout,
   changePassword,
   createSsoLink,
+  createDomainSsoLink,
   setMailboxQuota,
   setMailboxPassword,
   type Alias,
@@ -1720,6 +1721,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const handleOpenDomainPanel = async (domain: string) => {
+    try {
+      const r = await createDomainSsoLink(domain);
+      window.open(r.ssoUrl, '_blank', 'noopener');
+      onNotify(`Opening the domain panel for ${domain}`, 'info');
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const handleResetPassword = async () => {
     if (!passwordTarget) return;
     if (newPassword.length < 8) {
@@ -2787,6 +2798,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </td>
                             <td className={T.actions}>
                               <div className="flex items-center justify-end gap-1">
+                                <button
+                                  onClick={() => void handleOpenDomainPanel(dom.name)}
+                                  className={`${btn('primary', 'xs')} gap-1`}
+                                  title={`Open the ${dom.name} domain panel (SSO)`}
+                                >
+                                  <LogIn className="w-3 h-3" />
+                                  <span className="hidden sm:inline">Domain panel</span>
+                                </button>
                                 <button
                                   onClick={() => setSelectedDnsDomain(dom.name)}
                                   className={btn('outline', 'xs')}

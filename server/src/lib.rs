@@ -46,6 +46,14 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(routes::auth::admin_login))
         .route("/api/v1/auth/sso-token", post(routes::auth::sso_token))
         .route("/api/v1/auth/sso-exchange", post(routes::auth::sso_exchange))
+        .route(
+            "/api/v1/auth/sso-domain-token",
+            post(routes::auth::sso_domain_token),
+        )
+        .route(
+            "/api/v1/auth/sso-domain-exchange",
+            post(routes::auth::sso_domain_exchange),
+        )
         .route("/api/v1/auth/logout", post(routes::auth::admin_logout))
         .route("/api/v1/auth/change-password", post(routes::auth::change_password))
         // Provisioning API (/api/v1/provision/*)
@@ -494,6 +502,10 @@ pub fn create_app(state: AppState) -> Router {
         .route(
             "/api/v1/domain/mailboxes/{id}/password",
             put(routes::domain::set_mailbox_password),
+        )
+        .route(
+            "/api/v1/domain/mailboxes/{id}/sso",
+            post(routes::domain::mailbox_sso),
         )
         .route(
             "/api/v1/domain/aliases",

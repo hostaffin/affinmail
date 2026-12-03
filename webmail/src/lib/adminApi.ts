@@ -286,12 +286,34 @@ export async function adminLogout(): Promise<void> {
   clearToken();
 }
 
+/** The webmail lives on the default port of the same host (:443 / :80). */
+const webmailBase = () =>
+  `${window.location.protocol}//${window.location.hostname}`;
+
+function absoluteWebmail(loginUrl?: string, fallbackToken?: string): string {
+  if (loginUrl) return `${webmailBase()}${loginUrl}`;
+  if (fallbackToken) return `${webmailBase()}/sso?token=${fallbackToken}`;
+  return '';
+}
+
 /** Mint a one-time SSO link that opens the webmail as the given mailbox. */
-export const createSsoLink = (email: string) =>
-  apiFetch<{ ssoUrl: string; expiresAt: string }>('/auth/sso-token', {
-    method: 'POST',
-    body: { email },
-  });
+export const createSsoLink = async (email: string) => {
+  const r = await apiFetch<{ ssoUrl?: string; login_url?: string; token?: string }>(
+    '/auth/sso-token',
+    { method: 'POST', body: { email } }
+  );
+  return { ssoUrl: r.ssoUrl ?? absoluteWebmail(r.login_url, r.token), expiresAt: '' };
+};
+
+/** :2087 admin -> :2083 standalone domain panel (domain-owner SSO). */
+export const createDomainSsoLink = async (domain: string) => {
+  const r = await apiFetch<{ login_url?: string; token?: string }>(
+    '/auth/sso-domain-token',
+    { method: 'POST', body: { domain } }
+  );
+  const path = r.login_url ?? (r.token ? `/?sso_token=${r.token}` : '');
+  return { ssoUrl: `${window.location.protocol}//${window.location.hostname}:2083${path}` };
+};
 
 export const setMailboxQuota = (email: string, quotaLimitMb: number) =>
   apiFetch<Mailbox>(`/mailboxes/${encodeURIComponent(email)}/quota`, {

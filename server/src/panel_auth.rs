@@ -102,6 +102,7 @@ fn is_public(path: &str) -> bool {
     path == "/api/v1/health"
         || path == "/api/v1/auth/login"
         || path == "/api/v1/auth/sso-exchange"
+        || path == "/api/v1/auth/sso-domain-exchange"
         || path == "/api/v1/domain/login"
         || path.starts_with("/jmap")
         // Quarantine endpoints authenticate with HTTP Basic (mailbox email:password)

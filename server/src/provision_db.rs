@@ -328,6 +328,17 @@ pub async fn get_mailbox(client: &Client, mailbox_id: i32) -> DbResult<Option<Ma
     Ok(row.map(|r| row_to_mailbox(&r)))
 }
 
+pub async fn get_mailbox_by_email(client: &Client, email: &str) -> DbResult<Option<Mailbox>> {
+    let row = client
+        .query_opt(
+            "SELECT id, domain_id, email, password, quota_mb, active, created_at
+             FROM mail_users WHERE email = $1",
+            &[&email],
+        )
+        .await?;
+    Ok(row.map(|r| row_to_mailbox(&r)))
+}
+
 pub async fn list_mailboxes(
     client: &Client,
     domain_id: Option<i32>,

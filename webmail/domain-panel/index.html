@@ -72,6 +72,13 @@ input:focus{outline:none;border-color:var(--accent);box-shadow:inset 0 0 0 1px v
 .msg.ok{display:block;background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
 .msg.bad{display:block;background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
 
+/* ---------- impersonation banner (admin SSO) ---------- */
+.sso-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 26px;background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--warn);font-size:12.5px}
+.sso-banner .sso-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sso-banner button{flex:none}
+.cell-actions .btn+.btn{margin-left:6px}
+
 /* ---------- app shell ---------- */
 .app{display:flex;min-height:100vh}
 .sidebar{position:fixed;z-index:40;top:0;left:0;bottom:0;width:250px;display:flex;flex-direction:column;
@@ -272,6 +279,10 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
   </aside>
 
   <div class="content">
+    <div id="ssoBanner" class="sso-banner hidden">
+      <span class="sso-text" id="ssoBannerText">Admin SSO — you are viewing this domain as its owner.</span>
+      <button class="btn btn-sm btn-ghost" id="ssoExit" type="button">Exit panel</button>
+    </div>
     <header class="topbar">
       <button class="menu-btn" id="menuBtn" aria-label="Open navigation">
         <svg class="icon lg" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -490,7 +501,9 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
       return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
         + '<td class="cell-mono">' + esc(m.quota_mb) + ' MB</td>'
         + '<td>' + status + '</td>'
-        + '<td class="cell-actions"><button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
+        + '<td class="cell-actions"><button class="btn btn-sm btn-primary" data-action="open-webmail" data-id="' + esc(m.id) + '">'
+        + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'
+        + '<button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button></td></tr>';
     }).join('');
   }
@@ -558,7 +571,18 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     busy(this, false);
   });
 
-  $('mbBody').addEventListener('click', function (e) {
+  $('mbBody').addEventListener('click', async function (e) {
+    var open = e.target.closest('[data-action="open-webmail"]');
+    if (open) {
+      busy(open, true);
+      try {
+        var sso = await api('/domain/mailboxes/' + encodeURIComponent(open.dataset.id) + '/sso', { method: 'POST' });
+        var url = window.location.protocol + '//' + window.location.hostname + sso.login_url;
+        window.open(url, '_blank', 'noopener');
+      } catch (err) { setMsg('mbMsg', err.message, false); }
+      busy(open, false);
+      return;
+    }
     var b = e.target.closest('[data-action="reset"]');
     if (b) openReset(b.dataset.id, b.dataset.email);
   });
@@ -594,7 +618,15 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
   $('logoutBtn').addEventListener('click', async function () {
     try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
     sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_sso_admin');
     location.reload();
+  });
+
+  $('ssoExit').addEventListener('click', async function () {
+    try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
+    sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_sso_admin');
+    location.replace('/');
   });
 
   $('mbForm').addEventListener('submit', async function (e) {
@@ -644,15 +676,50 @@ code.key{flex:1;min-width:200px;background:#fff;border:1px solid var(--line);pad
     busy($('keyCreate'), false);
   });
 
-  /* ---------- session restore ---------- */
-  if (token()) {
+  /* ---------- admin SSO landing + session restore ---------- */
+  function setSsoBanner(email) {
+    var banner = $('ssoBanner');
+    if (!banner) return;
+    if (email) {
+      $('ssoBannerText').textContent = 'Admin SSO — you are viewing ' + email + "'s domain as the server administrator.";
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  async function exchangeDomainSso() {
+    var st = new URLSearchParams(location.search).get('sso_token');
+    if (!st) return;
+    var r = await fetch('/api/v1/auth/sso-domain-exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: st })
+    });
+    var body = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error((body && body.error && body.error.message) || ('HTTP ' + r.status));
+    sessionStorage.setItem('aff_dom_token', body.token);
+    sessionStorage.setItem('aff_dom_sso_admin', body.email || body.domain || 'admin');
+    // Strip the one-time token so a refresh cannot replay it.
+    history.replaceState(null, '', location.pathname);
+  }
+
+  async function boot() {
+    try { await exchangeDomainSso(); }
+    catch (e) { setMsg('loginMsg', e.message || 'SSO sign-in failed', false); }
+    if (!token()) return;
     $('loginView').classList.add('hidden');
     document.getElementById('panelView').classList.remove('hidden');
+    var ssoEmail = sessionStorage.getItem('aff_dom_sso_admin');
+    if (ssoEmail) setSsoBanner(ssoEmail);
     loadAll().catch(function () {
       sessionStorage.removeItem('aff_dom_token');
+      sessionStorage.removeItem('aff_dom_sso_admin');
       location.reload();
     });
   }
+
+  boot();
 })();
 </script>
 </body>

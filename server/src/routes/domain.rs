@@ -357,6 +357,65 @@ pub async fn delete_api_key(
     Ok(Json(json!({ "status": "success" })))
 }
 
+/// POST /api/v1/domain/mailboxes/{id}/sso — mint a one-time webmail SSO
+/// token for a mailbox inside the caller's own domain. Domain sessions
+/// only (no API keys, no mailbox sessions), so movement stays downward.
+pub async fn mailbox_sso(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let db_id = id
+        .strip_prefix("mb_")
+        .and_then(|s| s.parse::<i32>().ok())
+        .ok_or_else(|| err(404, "Mailbox not found"))?;
+
+    let email = if crate::provision_db::database_configured() {
+        let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+        crate::provision_db::get_mailbox(&client, db_id)
+            .await
+            .map_err(db_err)?
+            .filter(|m| m.domain_id == Some(c.domain_id))
+            .map(|m| m.email)
+            .ok_or_else(|| err(404, "Mailbox not found"))?
+    } else {
+        let key = format!("mb_{db_id}");
+        let mailbox = state.mailboxes.read().unwrap().get(&key).cloned();
+        mailbox
+            .filter(|m| m.domain_name.eq_ignore_ascii_case(&c.domain))
+            .map(|m| m.email)
+            .ok_or_else(|| err(404, "Mailbox not found"))?
+    };
+
+    let token = format!("sso_{}", uuid::Uuid::new_v4().simple());
+    let expires = chrono::Utc::now().timestamp() + 300;
+    state.sso_tokens.write().unwrap().insert(
+        token.clone(),
+        (format!("mb_{db_id}"), email.clone(), expires),
+    );
+    state
+        .impersonation_log
+        .write()
+        .unwrap()
+        .push(crate::types::ImpersonationLog {
+            id: format!("imp_{}", uuid::Uuid::new_v4().simple()),
+            admin_username: format!("domain-owner:{}", c.email),
+            account_id: format!("mb_{db_id}"),
+            account_email: email.clone(),
+            started_at: chrono::Utc::now().to_rfc3339(),
+            ended_at: None,
+            reason: "mailbox_sso".to_string(),
+        });
+
+    Ok(Json(json!({
+        "status": "success",
+        "token": token,
+        "expires_in": 300,
+        "login_url": format!("/sso?token={}", token),
+    })))
+}
+
 #[derive(Deserialize)]
 pub struct SetOwnerPayload {
     pub email: String,

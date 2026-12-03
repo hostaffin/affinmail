@@ -52,6 +52,19 @@ pub async fn set_owner(
     Ok(())
 }
 
+/// Provisioning email of a domain owner, if one has been set.
+pub async fn owner_email(client: &Client, domain_id: i32) -> Option<String> {
+    ensure_tables(client).await.ok()?;
+    let row = client
+        .query_opt(
+            "SELECT email FROM domain_owners WHERE domain_id = $1",
+            &[&domain_id],
+        )
+        .await
+        .ok()??;
+    Some(row.get(0))
+}
+
 /// Verify owner credentials; returns (domain_id, domain name).
 pub async fn verify_owner(
     client: &Client,
