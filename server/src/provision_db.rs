@@ -151,6 +151,10 @@ impl Domain {
             send_limit_action: "defer".to_string(),
             suspend_reason: None,
             terminated_at: None,
+            outbound_suspended: false,
+            suspend_trigger: None,
+            auto_unsuspend_at: None,
+            suspension_count: 0,
             created_at: self.created_at.to_rfc3339(),
         }
     }

@@ -30,6 +30,7 @@
   "navIpPools": "IP pools",
   "navDeliverability": "IP deliverability",
   "navBounces": "Bounce dashboard",
+  "navSuspensions": "Auto-suspensions",
   "navServers": "Server nodes",
   "navRateLimits": "Rate limits",
   "navMta": "MTA & migration",

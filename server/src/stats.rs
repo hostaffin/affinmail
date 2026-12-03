@@ -430,19 +430,50 @@ fn extract_quoted(line: &str, key: &str) -> Option<String> {
     Some(line[start..end].to_string())
 }
 
-fn extract_first_recipient(line: &str) -> Option<String> {
+pub(crate) fn extract_first_recipient(line: &str) -> Option<String> {
     let start = line.find("to = [\"")? + 7;
     let end = line[start..].find('"')? + start;
     Some(line[start..end].to_string())
 }
 
-fn addr_domain(addr: &str) -> Option<String> {
+pub(crate) fn addr_domain(addr: &str) -> Option<String> {
     let d = addr.rsplit('@').next()?.trim().to_lowercase();
     // Bare hostnames without a dot are noise, not mail domains.
     if d.is_empty() || !d.contains('.') {
         return None;
     }
     Some(d)
+}
+
+/// Extract a domain from a bounce/log line (Postfix to=<...> or Stalwart to=["..."]).
+pub(crate) fn extract_domain_from_line(line: &str) -> Option<String> {
+    // Postfix style: to=<user@domain.com>
+    if let Some(start) = line.find("to=<") {
+        let rest = &line[start + 4..];
+        if let Some(end) = rest.find('>') {
+            let addr = &rest[..end];
+            if let Some(dom) = addr_domain(addr) {
+                return Some(dom);
+            }
+        }
+    }
+    // Stalwart style: to = ["user@domain.com"]
+    if let Some(start) = line.find("to = [\"") {
+        let rest = &line[start + 7..];
+        if let Some(end) = rest.find('"') {
+            let addr = &rest[..end];
+            if let Some(dom) = addr_domain(addr) {
+                return Some(dom);
+            }
+        }
+    }
+    // Fallback: any whitespace-delimited word containing @domain
+    for word in line.split_whitespace() {
+        if let Some(dom) = addr_domain(word) {
+            return Some(dom);
+        }
+    }
+    None
 }
 
 /// Detect postfix delivery status from a mail.log line.
@@ -481,9 +512,10 @@ fn classify(event: &str) -> Option<&'static str> {
     }
 }
 
-/// Classify a bounce line (status=bounced) into hard / soft / policy / none.
-/// Returns one of: "hard" (permanent, never retry), "soft" (retry per schedule),
-/// "policy" (rejection / blacklisting), or None (e.g. auto-reply / out-of-office).
+/// Classify a bounce line (status=bounced) into hard / soft / policy / abuse / none.
+// Returns one of: "hard" (permanent, never retry), "soft" (retry per schedule),
+/// "policy" (rejection / blacklisting), "abuse" (spam complaint / junk report),
+/// or None (e.g. auto-reply / out-of-office).
 pub(crate) fn parse_bounce_kind(line: &str) -> Option<&'static str> {
     // Hard bounces: permanent failures (550 user unknown, 550 domain not found)
     if line.contains("550 user unknown") || line.contains("550 domain not found") {
@@ -518,6 +550,14 @@ pub(crate) fn parse_bounce_kind(line: &str) -> Option<&'static str> {
         || line.contains("out of office")
     {
         return None;
+    }
+    // Spam complaints / abuse reports (recipient marked as junk)
+    if line.contains("spam report")
+        || line.contains("abuse complaint")
+        || line.contains("reported as spam")
+        || line.contains("feedback-id")
+    {
+        return Some("abuse");
     }
     // Fallback: if it's a bounce but we can't classify, treat as soft
     if line.contains("status=bounced") {

@@ -65,6 +65,11 @@ pub struct Domain {
     /// F-030: suspension bookkeeping.
     pub suspend_reason: Option<String>,
     pub terminated_at: Option<String>,
+    /// F-052: outbound auto-suspension on bounce/spam.
+    pub outbound_suspended: bool,
+    pub suspend_trigger: Option<String>,
+    pub auto_unsuspend_at: Option<String>,
+    pub suspension_count: i32,
     pub created_at: String,
 }
 
@@ -407,6 +412,20 @@ pub struct BrandingConfig {
     pub webmail_theme: String, // "default" | "custom"
     pub email_templates: serde_json::Value, // { welcome, password_reset, quota_warning, quarantine_digest }
     pub custom_css: Option<String>,
+}
+
+/// F-052: Auto-suspension on bounce/spam — one record per auto-suspension event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SuspensionRecord {
+    pub id: String,
+    pub domain: String,
+    pub trigger: String,
+    pub stats_snapshot: Value,
+    pub prior_suspension_count: i32,
+    pub suspended_at: String,
+    pub auto_unsuspend_at: Option<String>,
+    pub unsuspended_at: Option<String>,
+    pub unsuspend_reason: Option<String>,
 }
 
 /// F-064: API usage per key

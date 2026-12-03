@@ -52,6 +52,8 @@ pub struct AppState {
     pub distribution_lists: Arc<RwLock<HashMap<String, DistributionList>>>,
     /// F-084: per-domain password policy overrides (absent = defaults).
     pub password_policies: Arc<RwLock<HashMap<String, PasswordPolicy>>>,
+    /// F-052: per-domain suspension records (domain name -> records).
+    pub domain_suspensions: Arc<RwLock<HashMap<String, Vec<SuspensionRecord>>>>,
 }
 
 impl AppState {
@@ -163,6 +165,10 @@ impl AppState {
                 send_limit_action: "defer".to_string(),
                 suspend_reason: None,
                 terminated_at: None,
+                outbound_suspended: false,
+                suspend_trigger: None,
+                auto_unsuspend_at: None,
+                suspension_count: 0,
                 created_at: now.clone(),
             },
         );
@@ -313,7 +319,8 @@ impl AppState {
             audit_log: Arc::new(RwLock::new(Vec::new())),
             export_jobs: Arc::new(RwLock::new(HashMap::new())),
             distribution_lists: Arc::new(RwLock::new(distribution_lists)),
-            password_policies: Arc::new(RwLock::new(HashMap::new())),
+             password_policies: Arc::new(RwLock::new(HashMap::new())),
+             domain_suspensions: Arc::new(RwLock::new(HashMap::new())),
             branding: Arc::new(RwLock::new(BrandingConfig {
                 company_name: "AffinMail".to_string(),
                 logo_svg: None,

@@ -1039,3 +1039,143 @@ async fn test_admin_aliases_list_ok() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 }
+
+/* ================================================================== */
+/* Module I — F-052 auto-suspend on bounce/spam                       */
+/* ================================================================== */
+
+#[tokio::test]
+async fn test_auto_suspend_endpoints_require_auth() {
+    let app = create_app(AppState::new());
+
+    // POST evaluate without auth → 401
+    let (status, _) = json_response(
+        app.clone(),
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/admin/auto-suspend/evaluate")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // POST unsuspend without auth → 401
+    let (status, _) = json_response(
+        app.clone(),
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/admin/domains/affinmail.local/unsuspend")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // GET suspension without auth → 401
+    let (status, _) = json_response(
+        app,
+        Request::builder()
+            .uri("/api/v1/admin/domains/affinmail.local/suspension")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_auto_suspend_evaluate_shape() {
+    let app = create_app(AppState::new());
+
+    let (status, body) = json_response(
+        app,
+        Request::builder()
+            .header("Authorization", "Bearer aff_adm_secret_token_2026")
+            .method("POST")
+            .uri("/api/v1/admin/auto-suspend/evaluate")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body["suspended_domains"].is_array());
+    assert!(body["already_suspended"].is_array());
+    assert!(body["manual_review_domains"].is_array());
+    assert!(body["trigger_results"].is_array());
+}
+
+#[tokio::test]
+async fn test_unsuspend_clears_outbound_flag() {
+    let state = AppState::new();
+    // Simulate a prior auto-suspension on the scratch/seed domain.
+    {
+        let mut domains = state.domains.write().unwrap();
+        let d = domains
+            .values_mut()
+            .find(|d| d.domain_name == "affinmail.local")
+            .unwrap();
+        d.outbound_suspended = true;
+        d.suspend_trigger = Some("hardbounce".to_string());
+        d.suspend_reason = Some("test".to_string());
+        d.suspension_count = 1;
+    }
+    let app = create_app(state);
+
+    // GET reflects suspended state + history shape.
+    let (status, body) = json_response(
+        app.clone(),
+        Request::builder()
+            .header("Authorization", "Bearer aff_adm_secret_token_2026")
+            .uri("/api/v1/admin/domains/affinmail.local/suspension")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["outbound_suspended"], true);
+    assert!(body["history"].is_array());
+
+    // POST unsuspend clears the flag.
+    let (status, body) = json_response(
+        app.clone(),
+        Request::builder()
+            .header("Authorization", "Bearer aff_adm_secret_token_2026")
+            .method("POST")
+            .uri("/api/v1/admin/domains/affinmail.local/unsuspend")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["outbound_suspended"], false);
+
+    // GET confirms cleared.
+    let (status, body) = json_response(
+        app,
+        Request::builder()
+            .header("Authorization", "Bearer aff_adm_secret_token_2026")
+            .uri("/api/v1/admin/domains/affinmail.local/suspension")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["outbound_suspended"], false);
+    assert_eq!(body["suspend_trigger"], Value::Null);
+}
+
+#[tokio::test]
+async fn test_suspension_endpoint_unknown_domain_404() {
+    let app = create_app(AppState::new());
+    let (status, _) = json_response(
+        app,
+        Request::builder()
+            .header("Authorization", "Bearer aff_adm_secret_token_2026")
+            .uri("/api/v1/admin/domains/does-not-exist.test/suspension")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

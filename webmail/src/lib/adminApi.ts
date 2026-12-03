@@ -381,9 +381,11 @@ export interface BounceDomain {
   hard_bounces: number;
   soft_bounces: number;
   policy_bounces: number;
+  abuse_bounces: number;
   bounce_rate_pct: number;
   soft_rate_pct: number;
   policy_rate_pct: number;
+  complaint_rate_pct: number;
 }
 
 export interface BouncesReport {
@@ -398,6 +400,54 @@ export const getDeliverability = (domain: string) =>
 
 export const getAdminBounces = (days: number = 30) =>
   apiFetch<BouncesReport>(`/admin/bounces?days=${days}`);
+
+/* ------------------------------------------------------- F-052 auto-suspend */
+
+export interface DomainTriggerResult {
+  domain: string;
+  triggers: Array<Record<string, unknown>>;
+}
+
+export interface AutoSuspendEvaluateResponse {
+  suspended_domains: string[];
+  already_suspended: string[];
+  manual_review_domains: string[];
+  trigger_results: DomainTriggerResult[];
+}
+
+export const evaluateAutoSuspend = () =>
+  apiFetch<AutoSuspendEvaluateResponse>('/admin/auto-suspend/evaluate', { method: 'POST' });
+
+export interface DomainSuspension {
+  domain: string;
+  outbound_suspended: boolean;
+  suspend_trigger: string | null;
+  suspend_reason: string | null;
+  suspension_count: number;
+  auto_unsuspend_at: string | null;
+  history: SuspensionRecord[];
+}
+
+export interface SuspensionRecord {
+  id: string;
+  domain: string;
+  trigger: string;
+  stats_snapshot: Record<string, unknown>;
+  prior_suspension_count: number;
+  suspended_at: string;
+  auto_unsuspend_at: string | null;
+  unsuspended_at: string | null;
+  unsuspend_reason: string | null;
+}
+
+export const getDomainSuspension = (domain: string) =>
+  apiFetch<DomainSuspension>(`/admin/domains/${encodeURIComponent(domain)}/suspension`);
+
+export const unsuspendDomain = (domain: string) =>
+  apiFetch<{ domain: string; outbound_suspended: boolean }>(
+    `/admin/domains/${encodeURIComponent(domain)}/unsuspend`,
+    { method: 'POST' }
+  );
 
 export const setCatchAll = (domain: string, email: string | null) =>
   apiFetch<{ domain: string; catchAllAddress: string | null }>(

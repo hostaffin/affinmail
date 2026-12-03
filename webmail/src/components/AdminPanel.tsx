@@ -77,6 +77,13 @@ import {
   type BounceDomain,
   type BouncesReport,
   getAdminBounces,
+  type DomainTriggerResult,
+  type DomainSuspension,
+  type SuspensionRecord,
+  type AutoSuspendEvaluateResponse,
+  evaluateAutoSuspend,
+  getDomainSuspension,
+  unsuspendDomain,
   setCatchAll,
   rotateDkim,
   trackMail,
@@ -180,6 +187,7 @@ type AdminTab =
   | 'servers'
   | 'deliverability'
   | 'bounces'
+  | 'suspensions'
   | 'activity'
   | 'notifications'
   | 'ratelimits'
@@ -673,6 +681,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [delivLoading, setDelivLoading] = useState(false);
   const [bounces, setBounces] = useState<BouncesReport | null>(null);
   const [bouncesLoading, setBouncesLoading] = useState(false);
+  const [suspensions, setSuspensions] = useState<DomainSuspension[]>([]);
+  const [suspensionsLoading, setSuspensionsLoading] = useState(false);
+  const [suspendEvalResult, setSuspendEvalResult] = useState<AutoSuspendEvaluateResponse | null>(null);
   const [catchAllInput, setCatchAllInput] = useState('');
 
   const [showAddMailboxModal, setShowAddMailboxModal] = useState(false);
@@ -813,9 +824,58 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [fail]);
 
+  const loadSuspensions = useCallback(async () => {
+    setSuspensionsLoading(true);
+    setSuspensions([]);
+    try {
+      const list = await listDomains();
+      const results = await Promise.all(
+        list.domains.map((d) => getDomainSuspension(d.domain))
+      );
+      setSuspensions(results.filter((r) => r.outbound_suspended));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setSuspensionsLoading(false);
+    }
+  }, [fail]);
+
+  const handleEvaluateAutoSuspend = useCallback(async () => {
+    setSuspensionsLoading(true);
+    try {
+      const r = await evaluateAutoSuspend();
+      setSuspendEvalResult(r);
+      onNotify(
+        `Evaluated: ${(r.suspended_domains ?? []).length} suspended, ` +
+        `${(r.manual_review_domains ?? []).length} manual review`,
+        'info'
+      );
+      await loadSuspensions();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setSuspensionsLoading(false);
+    }
+  }, [fail, onNotify, loadSuspensions]);
+
+  const handleUnsuspendDomain = useCallback(async (domain: string) => {
+    if (!confirm(`Unsuspend domain ${domain}? Outbound sending will resume immediately.`)) return;
+    try {
+      await unsuspendDomain(domain);
+      onNotify(`Domain ${domain} unsuspended`, 'success');
+      await loadSuspensions();
+    } catch (e) {
+      fail(e);
+    }
+  }, [fail, onNotify, loadSuspensions]);
+
   useEffect(() => {
     if (authed && activeTab === 'bounces') void loadBounces();
   }, [authed, activeTab, loadBounces]);
+
+  useEffect(() => {
+    if (authed && activeTab === 'suspensions') void loadSuspensions();
+  }, [authed, activeTab, loadSuspensions]);
 
   const handleLogin = async () => {
     const username = usernameInput.trim();
@@ -1908,6 +1968,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         { id: 'ippools', label: t('navIpPools'), icon: <Layers className="w-4 h-4" /> },
         { id: 'deliverability', label: t('navDeliverability'), icon: <Network className="w-4 h-4" /> },
         { id: 'bounces', label: t('navBounces'), icon: <AlertTriangle className="w-4 h-4" /> },
+        {
+          id: 'suspensions',
+          label: t('navSuspensions'),
+          icon: <Ban className="w-4 h-4" />,
+          trailing:
+            suspensions.length > 0 ? (
+              <span className={NAVCOUNT_WARN}>{suspensions.length}</span>
+            ) : (
+              <span className={NAVCOUNT}>0</span>
+            ),
+        },
         { id: 'servers', label: t('navServers'), icon: <Server className="w-4 h-4" /> },
         { id: 'ratelimits', label: t('navRateLimits'), icon: <Thermometer className="w-4 h-4" /> },
         { id: 'mta', label: t('navMta'), icon: <FileCode2 className="w-4 h-4" /> },
@@ -3843,6 +3914,116 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <p className={`text-[13px] ${MUTED}`}>No bounce data loaded.</p>
                   </div>
                 )}
+              </>
+            )}
+
+            {/* ===================== TAB: SUSPENSIONS (F-052) ===================== */}
+            {activeTab === 'suspensions' && (
+              <>
+                <PageHeader
+                  title="Auto-suspensions"
+                  description="Domains suspended due to bounce/spam thresholds. Admin review and unsuspend actions."
+                />
+
+                {suspensionsLoading ? (
+                  <div className={`${PANEL} p-5`}>
+                    <p className={`text-[13px] ${MUTED}`}>Loading suspension data…</p>
+                    <SkeletonRows cols={6} />
+                  </div>
+                ) : suspensions.length === 0 ? (
+                  <div className={`${PANEL} p-5`}>
+                    <p className={`text-[13px] ${MUTED}`}>No domains currently suspended.</p>
+                  </div>
+                ) : (
+                  <div className={`${PANEL} overflow-hidden`}>
+                    <SectionTitle
+                      actions={
+                        <span className={`${BADGE_NEUTRAL} tabular-nums`}>
+                          {suspensions.length} suspended
+                        </span>
+                      }
+                    >
+                      Suspension breakdown
+                    </SectionTitle>
+                    <div className="overflow-x-auto">
+                      <table className={TABLE}>
+                        <thead>
+                          <tr>
+                            <th className={TH}>Domain</th>
+                            <th className={`${TH} text-right`}>Trigger</th>
+                            <th className={`${TH} text-right`}>Auto-unsuspend</th>
+                            <th className={`${TH} text-right`}>Suspensions</th>
+                            <th className={`${TH} text-right`}>Status</th>
+                            <th className={`${TH} text-right`}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {suspensions.map((s) => {
+                            const isManualReview = s.auto_unsuspend_at === null;
+                            return (
+                              <tr key={s.domain} className={T.row}>
+                                <td className={`${TD} font-medium`}>{s.domain}</td>
+                                <td className={`${TD} ${CODE} text-right`}>
+                                  {s.suspend_trigger ?? '—'}
+                                </td>
+                                <td className={`${TD} ${CODE} text-right`}>
+                                  {s.auto_unsuspend_at ? fmtWhen(s.auto_unsuspend_at) : '—'}
+                                </td>
+                                <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  {s.suspension_count}
+                                </td>
+                                <td className={`${TD} text-right`}>
+                                  <span className={isManualReview ? BADGE_BAD : BADGE_WARN}>
+                                    {isManualReview ? 'Manual review' : 'Auto-suspend'}
+                                  </span>
+                                </td>
+                                <td className={`${TD} text-right`}>
+                                  <button
+                                    onClick={() => handleUnsuspendDomain(s.domain)}
+                                    className={btnIcon('danger')}
+                                    title={`Unsuspend ${s.domain}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Evaluation section */}
+                <div className={`${PANEL} p-5`}>
+                  <SectionTitle>Evaluate triggers</SectionTitle>
+                  <p className={`mt-1 text-[12px] ${MUTED}`}>
+                    Runs trigger evaluation over all domains (&gt;5% hard bounce rate,
+                    &gt;0.3% complaint rate, IP blacklisted). Admin initiates manually.
+                  </p>
+                  <button
+                    onClick={handleEvaluateAutoSuspend}
+                    className={btn('primary')}
+                    disabled={suspensionsLoading}
+                  >
+                    <RotateCw className={`w-3.5 h-3.5 ${suspensionsLoading ? 'animate-spin' : ''}`} />
+                    {suspensionsLoading ? ' Evaluating…' : 'Evaluate Triggers'}
+                  </button>
+                  {suspendEvalResult && (
+                    <div className={`${PANEL} mt-3 p-3 bg-[#F0F4FF] dark:bg-[#0D1526]/20`}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] font-medium">{suspendEvalResult.suspended_domains.length} suspended</span>
+                        <span className="text-[12px] font-medium ml-2">{suspendEvalResult.manual_review_domains.length} manual review</span>
+                      </div>
+                      {suspendEvalResult.already_suspended.length > 0 && (
+                        <div className="mt-1 text-[11px] text-[#667085] dark:text-[#8A94A6]">
+                          Already suspended: {suspendEvalResult.already_suspended.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </>
             )}
 

@@ -10,6 +10,7 @@ pub mod stats;
 pub mod state;
 pub mod totp;
 pub mod types;
+pub mod auto_suspend;
 
 use axum::{
     routing::{delete, get, patch, post, put},
@@ -388,6 +389,18 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/v1/mail/track", get(routes::admin::mail_track))
         .route("/api/v1/admin/track-delivery", get(routes::admin::track_delivery))
 .route("/api/v1/admin/bounces", get(routes::admin::get_admin_bounces))
+        .route(
+            "/api/v1/admin/auto-suspend/evaluate",
+            post(routes::admin::auto_suspend_evaluate),
+        )
+        .route(
+            "/api/v1/admin/domains/{domain}/unsuspend",
+            post(routes::admin::admin_unsuspend_domain),
+        )
+        .route(
+            "/api/v1/admin/domains/{domain}/suspension",
+            get(routes::admin::admin_domain_suspension),
+        )
         .route("/api/v1/system/logs", get(routes::admin::system_logs))
         .route(
             "/api/v1/ip-pools",
