@@ -25,6 +25,12 @@ import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import { validateAttachment, formatFileSize } from '../utils/attachmentValidator';
 import { Contact, searchContacts } from '../lib/collab';
+import {
+  formatScheduleLabel,
+  isFuture,
+  minDateTimeLocalValue,
+  schedulePresets,
+} from '../lib/scheduleTime';
 
 export interface ComposePayload {
   to: string;
@@ -39,6 +45,8 @@ interface DockedComposeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSend: (message: ComposePayload) => Promise<void> | void;
+  /** Schedule the current message for a real future time (server-side). */
+  onScheduleSend?: (message: ComposePayload, sendAt: Date) => Promise<void> | void;
   /** Persist the current contents server-side (Drafts). Returns the draft email id. */
   onSaveDraft?: (message: ComposePayload, draftId?: string) => Promise<string | undefined>;
   onDiscardDraft?: (draftId: string) => void;
@@ -187,6 +195,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   isOpen,
   onClose,
   onSend,
+  onScheduleSend,
   onSaveDraft,
   onDiscardDraft,
   planLimitMb,
@@ -213,6 +222,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const [attachments, setAttachments] = useState<File[]>([]);
   const [showFormatting, setShowFormatting] = useState(false);
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
+  const [customSchedule, setCustomSchedule] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
 
@@ -338,6 +348,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     setBody('');
     setAttachments([]);
     setDraftId(undefined);
+    setCustomSchedule('');
     editor?.commands.setContent('');
   };
 
@@ -374,10 +385,45 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     onClose();
   };
 
-  const handleScheduleSend = async (scheduledTime: string) => {
+  const handleScheduleSend = async (sendAt: Date) => {
+    if (!onScheduleSend) {
+      onErrorToast('Scheduling is unavailable.');
+      return;
+    }
+    const payload = currentPayload();
+    if (!payload.to.trim()) {
+      onErrorToast('Please specify at least one recipient.');
+      return;
+    }
+    if (payload.attachments.length > 0) {
+      onErrorToast('Attachments cannot be scheduled yet; remove them or send now.');
+      return;
+    }
+    if (!isFuture(sendAt)) {
+      onErrorToast('Choose a time in the future.');
+      return;
+    }
     setShowScheduleMenu(false);
-    onErrorToast(`Scheduled send unavailable (${scheduledTime}); sending now.`);
-    await handleSend();
+    setIsSending(true);
+    try {
+      await onScheduleSend(payload, sendAt);
+      resetFields();
+      onClose();
+    } catch (err) {
+      onErrorToast(err instanceof Error ? err.message : 'Could not schedule message');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleCustomSchedule = async () => {
+    if (!customSchedule) return;
+    const when = new Date(customSchedule);
+    if (!isFuture(when)) {
+      onErrorToast('Choose a time in the future.');
+      return;
+    }
+    await handleScheduleSend(when);
   };
 
   return (
@@ -611,31 +657,41 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
                 {/* Schedule Send Popup Menu */}
                 {showScheduleMenu && (
-                  <div className="px-4 py-2 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
+                  <div className="absolute bottom-full right-0 mb-2 w-64 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
                     <div className="px-4 py-1.5 text-xs font-medium text-[#5E5E5E] dark:text-[#8E918F]">
                       Schedule send
                     </div>
-                    <button
-                      onClick={() => handleScheduleSend('Tomorrow morning (8:00 AM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Tomorrow morning</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">8:00 AM</span>
-                    </button>
-                    <button
-                      onClick={() => handleScheduleSend('Tomorrow afternoon (1:00 PM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Tomorrow afternoon</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">1:00 PM</span>
-                    </button>
-                    <button
-                      onClick={() => handleScheduleSend('Monday morning (8:00 AM)')}
-                      className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
-                    >
-                      <span>Monday morning</span>
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">8:00 AM</span>
-                    </button>
+                    {schedulePresets().map((preset) => (
+                      <button
+                        key={preset.key}
+                        onClick={() => handleScheduleSend(preset.at)}
+                        className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] flex items-center justify-between"
+                      >
+                        <span>{preset.label}</span>
+                        <span className="text-[#5E5E5E] dark:text-[#8E918F] font-mono text-xs">
+                          {preset.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                      </button>
+                    ))}
+                    <div className="border-t border-[#E0E2E7] dark:border-[#333538] mt-1 pt-2 px-4">
+                      <label className="block text-[#5E5E5E] dark:text-[#8E918F] pb-1">Pick a date &amp; time</label>
+                      <input
+                        type="datetime-local"
+                        value={customSchedule}
+                        min={minDateTimeLocalValue()}
+                        onChange={(e) => setCustomSchedule(e.target.value)}
+                        className="w-full mb-2 px-2 py-1 rounded border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#282A2C] text-xs text-[#1F1F1F] dark:text-[#E3E3E3]"
+                      />
+                      <button
+                        onClick={handleCustomSchedule}
+                        disabled={!customSchedule}
+                        className="w-full mb-1 px-3 py-1.5 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-50 text-white text-xs font-medium transition-colors"
+                      >
+                        {customSchedule
+                          ? `Schedule for ${formatScheduleLabel(new Date(customSchedule))}`
+                          : 'Schedule'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

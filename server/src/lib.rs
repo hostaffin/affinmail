@@ -11,6 +11,7 @@ pub mod state;
 pub mod totp;
 pub mod types;
 pub mod auto_suspend;
+pub mod schedule;
 
 use axum::{
     routing::{delete, get, patch, post, put},
@@ -490,6 +491,15 @@ pub fn create_app(state: AppState) -> Router {
         // Batch 3 JMAP layer (Rust IMAP backend answering webmail JMAP calls)
         .route("/jmap/session", get(jmap::session))
         .route("/jmap", post(jmap::jmap)).route("/jmap/", post(jmap::jmap))
+        // Scheduled send (HTTP Basic mailbox auth, same model as /jmap)
+        .route(
+            "/jmap/scheduled",
+            get(schedule::list_scheduled).post(schedule::create_scheduled),
+        )
+        .route(
+            "/jmap/scheduled/{id}",
+            put(schedule::update_scheduled).delete(schedule::cancel_scheduled),
+        )
         .route("/api/v1/admin/roles", get(routes::infra::roles))
         .route("/api/v1/admin/admins", post(routes::auth::create_admin))
         .route("/api/v1/domain/login", post(routes::domain::login))

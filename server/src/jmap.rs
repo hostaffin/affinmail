@@ -61,6 +61,20 @@ fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, "invalid email or password").into_response()
 }
 
+/// Verify HTTP Basic mailbox credentials (mailbox must exist and Dovecot must
+/// accept the password). Returns the account email on success. Shared by the
+/// scheduled-send API so it uses the same auth model as /jmap.
+pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
+    let (email, password) = parse_basic(headers)?;
+    if !mailbox_exists(&email).await {
+        return None;
+    }
+    if !verify_credentials(&email, &password).await {
+        return None;
+    }
+    Some(email)
+}
+
 /// GET /jmap/session
 pub async fn session(headers: HeaderMap) -> Response {
     let (email, password) = match parse_basic(&headers) {

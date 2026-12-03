@@ -14,6 +14,7 @@ import { CalendarView } from './components/CalendarView';
 import { ContactsView } from './components/ContactsView';
 import { SettingsView } from './components/SettingsView';
 import { ImportView } from './components/ImportView';
+import { ScheduledView } from './components/ScheduledView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } from './types';
 import { subscribeStateChanges } from './lib/collab';
@@ -37,6 +38,14 @@ import {
   saveDraft,
   setEmail,
 } from './lib/jmap';
+import {
+  cancelScheduled,
+  createScheduled,
+  listScheduled,
+  ScheduledMessage,
+  updateScheduled,
+} from './lib/scheduled';
+import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
@@ -234,6 +243,10 @@ export const App: React.FC = () => {
   const [composeInitialBody, setComposeInitialBody] = useState<string | undefined>(undefined);
   const [composeDraftId, setComposeDraftId] = useState<string | undefined>(undefined);
 
+  // Scheduled send view state
+  const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
+  const [scheduledLoading, setScheduledLoading] = useState(false);
+
   // Toast Alerts State
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -347,14 +360,30 @@ export const App: React.FC = () => {
     }
   }, [authEmail, currentFolder, debouncedSearch, loadMailboxes, addToast]);
 
+  const refreshScheduled = useCallback(async () => {
+    if (!authEmail) return;
+    setScheduledLoading(true);
+    try {
+      setScheduledMessages(await listScheduled());
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not load scheduled messages', 'error');
+    } finally {
+      setScheduledLoading(false);
+    }
+  }, [authEmail, addToast]);
+
   useEffect(() => {
     if (!authEmail) return;
     setActiveThread(null);
     setCompareThreads([]);
     setComparePicking(false);
     setCursorIndex(0);
+    if (currentFolder === 'scheduled') {
+      void refreshScheduled();
+      return;
+    }
     refreshThreads();
-  }, [authEmail, currentFolder, debouncedSearch, refreshThreads]);
+  }, [authEmail, currentFolder, debouncedSearch, refreshThreads, refreshScheduled]);
 
   // Live updates: JMAP SSE replaces polling. Mail changes refresh the list; calendar and
   // contact changes are pulled by their own views.
@@ -700,6 +729,55 @@ export const App: React.FC = () => {
     if (currentFolder === 'sent' || currentFolder === 'drafts') await refreshThreads();
   };
 
+  const handleScheduleCompose = async (msg: ComposePayload, sendAt: Date) => {
+    const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
+    const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const created = await createScheduled({
+      to,
+      cc,
+      subject: msg.subject,
+      body: msg.body,
+      htmlBody: msg.htmlBody,
+      sendAt: toRfc3339(sendAt),
+    });
+    addToast(`Scheduled for ${formatScheduleLabel(sendAt)}`, 'success');
+    setScheduledMessages((prev) => [...prev, created].sort((a, b) => a.sendAt.localeCompare(b.sendAt)));
+    // A scheduled message is no longer a draft.
+    if (composeDraftId) {
+      discardDraft(composeDraftId).catch(() => undefined);
+      setComposeDraftId(undefined);
+    }
+    if (currentFolder === 'scheduled') await refreshScheduled();
+  };
+
+  const handleCancelScheduled = async (id: string) => {
+    try {
+      await cancelScheduled(id);
+      setScheduledMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, status: 'cancelled' as const } : m))
+      );
+      addToast('Scheduled message cancelled', 'info');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not cancel', 'error');
+      throw err;
+    }
+  };
+
+  const handleRescheduleScheduled = async (id: string, sendAt: Date) => {
+    try {
+      const updated = await updateScheduled(id, { sendAt: toRfc3339(sendAt) });
+      setScheduledMessages((prev) =>
+        prev
+          .map((m) => (m.id === id ? updated : m))
+          .sort((a, b) => a.sendAt.localeCompare(b.sendAt))
+      );
+      addToast(`Rescheduled for ${formatScheduleLabel(sendAt)}`, 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Could not reschedule', 'error');
+      throw err;
+    }
+  };
+
   const handleSaveDraft = async (msg: ComposePayload, draftId?: string): Promise<string | undefined> => {
     try {
       const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
@@ -1030,7 +1108,16 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               )}
-              {activeThread ? (
+              {currentFolder === 'scheduled' ? (
+                <ScheduledView
+                  messages={scheduledMessages}
+                  loading={scheduledLoading}
+                  onCancel={handleCancelScheduled}
+                  onReschedule={handleRescheduleScheduled}
+                  onCompose={() => setIsComposeOpen(true)}
+                  onRefresh={() => void refreshScheduled()}
+                />
+              ) : activeThread ? (
                 <ConversationView
                   thread={activeThread}
                   currentUserEmail={currentUser.email}
@@ -1079,6 +1166,7 @@ export const App: React.FC = () => {
           setComposeDraftId(undefined);
         }}
         onSend={handleSendCompose}
+        onScheduleSend={handleScheduleCompose}
         onSaveDraft={handleSaveDraft}
         onDiscardDraft={(id) => {
           discardDraft(id)
