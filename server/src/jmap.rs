@@ -64,9 +64,11 @@ fn unauthorized() -> Response {
 }
 
 /// Verify HTTP Basic mailbox credentials (mailbox must exist and Dovecot must
-/// accept the password). Returns the account email on success. Shared by the
-/// scheduled-send API so it uses the same auth model as /jmap.
-pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
+/// accept the password). Returns the account email and the verified password on
+/// success. The password is the caller's live session credential — the same one
+/// a normal send uses — so the scheduled-send API can store it (encrypted) for
+/// the no-session dispatcher instead of depending on the vault.
+pub async fn authenticate_credentials(headers: &HeaderMap) -> Option<(String, String)> {
     let (email, password) = parse_basic(headers)?;
     if !mailbox_exists(&email).await {
         return None;
@@ -74,7 +76,13 @@ pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
     if !verify_credentials(&email, &password).await {
         return None;
     }
-    Some(email)
+    Some((email, password))
+}
+
+/// Verify HTTP Basic mailbox credentials. Returns the account email on success.
+/// Shared by the scheduled-send API so it uses the same auth model as /jmap.
+pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
+    authenticate_credentials(headers).await.map(|(email, _)| email)
 }
 
 /// GET /jmap/session

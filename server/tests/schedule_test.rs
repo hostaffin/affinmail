@@ -9,6 +9,7 @@
 // vault password, so it only runs when SCHEDULE_E2E=1 is set (Lily's live
 // environment); the store/dispatcher logic is covered against PG regardless.
 
+use affinmail_server::provision_db;
 use affinmail_server::schedule;
 use chrono::{Duration, Utc};
 use std::sync::OnceLock;
@@ -75,6 +76,43 @@ async fn status_of(client: &tokio_postgres::Client, id: uuid::Uuid) -> String {
         .await
         .unwrap()
         .get(0)
+}
+
+/// The dispatcher decrypts the captured schedule-time password and the
+/// mail-users vault password with the process VAULT_KEY. Tests set a known key
+/// when the environment does not already provide one, so crypto round-trips.
+const TEST_VAULT_KEY: &str =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+fn ensure_vault_key() {
+    if provision_db::vault_key_from_env().is_none() {
+        std::env::set_var("VAULT_KEY", TEST_VAULT_KEY);
+    }
+}
+
+fn encrypt(password: &str) -> String {
+    let key = provision_db::vault_key_from_env().expect("vault key configured");
+    affinmail_server::routes::import_mail::encrypt_with_key(&key, password).unwrap()
+}
+
+fn sample_row(account: &str, password_vault: Option<String>) -> schedule::ScheduledRow {
+    schedule::ScheduledRow {
+        id: uuid::Uuid::new_v4().to_string(),
+        account_email: account.to_string(),
+        sender: account.to_string(),
+        to_addrs: "peer@example.invalid".to_string(),
+        cc_addrs: String::new(),
+        bcc_addrs: String::new(),
+        subject: "m2fu".to_string(),
+        body: "body".to_string(),
+        html_body: None,
+        password_vault,
+        send_at: Utc::now(),
+        status: "pending".to_string(),
+        last_error: None,
+        sent_at: None,
+        created_at: Utc::now(),
+    }
 }
 
 #[tokio::test]
@@ -203,6 +241,103 @@ async fn stale_lease_is_reclaimed() {
         .unwrap();
     let _ = schedule::dispatch_once(&client).await.unwrap();
     assert_eq!(status_of(&client, fresh).await, "failed");
+
+    wipe(&client, account).await;
+}
+
+/// The captured schedule-time password must be used even when the mailbox has no
+/// vault row at all (the live case: a throwaway mailbox with no secret_vault).
+#[tokio::test]
+async fn schedule_time_password_used_when_vault_absent() {
+    ensure_vault_key();
+    let Some(client) = test_client().await else {
+        return;
+    };
+    let account = "m2fu-novault@example.invalid";
+    let _ = client
+        .execute("DELETE FROM mail_users WHERE email = $1", &[&account])
+        .await;
+
+    let row = sample_row(account, Some(encrypt("FreshPw-1")));
+    let got = schedule::resolve_password(&client, &row)
+        .await
+        .expect("schedule-time password must resolve without a vault row");
+    assert_eq!(got, "FreshPw-1");
+}
+
+/// A stale vault password must not win over the password captured at schedule
+/// time, and a legacy row with no captured password still falls back to the vault.
+#[tokio::test]
+async fn schedule_time_password_beats_stale_vault() {
+    ensure_vault_key();
+    let Some(client) = test_client().await else {
+        return;
+    };
+    let account = "m2fu-stale@example.invalid";
+    let stale = encrypt("StalePw-0");
+    client
+        .execute(
+            "INSERT INTO mail_users (email, password, secret_vault)
+             VALUES ($1,$2,$3)
+             ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, secret_vault = EXCLUDED.secret_vault",
+            &[&account, &"{BLF-CRYPT}placeholder", &stale],
+        )
+        .await
+        .unwrap();
+
+    let row = sample_row(account, Some(encrypt("FreshPw-1")));
+    let got = schedule::resolve_password(&client, &row).await.unwrap();
+    assert_eq!(got, "FreshPw-1", "schedule-time password must beat the stale vault");
+
+    // Legacy row (captured before this feature): vault is the only source.
+    let legacy = sample_row(account, None);
+    let got = schedule::resolve_password(&client, &legacy).await.unwrap();
+    assert_eq!(got, "StalePw-0");
+
+    let _ = client
+        .execute("DELETE FROM mail_users WHERE email = $1", &[&account])
+        .await;
+}
+
+/// The dispatcher must get past password recovery for a captured row even when
+/// the mailbox has no vault row: it is never marked failed with the old
+/// "no stored vault password" reason.
+#[tokio::test]
+async fn dispatch_does_not_need_vault_when_password_captured() {
+    ensure_vault_key();
+    let Some(client) = test_client().await else {
+        return;
+    };
+    let _guard = db_lock().lock().await;
+    schedule::ensure_scheduled_schema(&client).await.unwrap();
+    let account = "m2fu-dispatch@example.invalid";
+    wipe(&client, account).await;
+    let _ = client
+        .execute("DELETE FROM mail_users WHERE email = $1", &[&account])
+        .await;
+
+    let id: uuid::Uuid = client
+        .query_one(
+            "INSERT INTO scheduled_messages
+                 (account_email, sender, to_addrs, subject, body, password_vault, send_at)
+             VALUES ($1,$1,'peer@example.invalid','m2fu','body',$2, NOW() - interval '1 second')
+             RETURNING id",
+            &[&account, &encrypt("FreshPw-1")],
+        )
+        .await
+        .unwrap()
+        .get(0);
+
+    let _ = schedule::dispatch_once(&client).await.unwrap();
+    let err: Option<String> = client
+        .query_one("SELECT last_error FROM scheduled_messages WHERE id = $1", &[&id])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(
+        !err.as_deref().unwrap_or("").contains("no stored vault password"),
+        "dispatcher still depended on the vault: {err:?}"
+    );
 
     wipe(&client, account).await;
 }

@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
     subject        TEXT NOT NULL DEFAULT '',
     body           TEXT NOT NULL DEFAULT '',
     html_body      TEXT,
+    -- The mailbox password captured at schedule/create time, AES-256-GCM
+    -- encrypted with VAULT_KEY (same format as mail_users.secret_vault). The
+    -- dispatcher runs without a user session, so it uses this instead of
+    -- depending on the mail-users vault (which may be missing or stale).
+    password_vault TEXT,
     send_at        TIMESTAMPTZ NOT NULL,
     status         TEXT NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending', 'sent', 'failed', 'cancelled')),
@@ -51,6 +56,8 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Additive for databases that already applied 009 before this column existed.
+ALTER TABLE scheduled_messages ADD COLUMN IF NOT EXISTS password_vault TEXT;
 CREATE INDEX IF NOT EXISTS idx_scheduled_messages_account
     ON scheduled_messages(account_email, status);
 CREATE INDEX IF NOT EXISTS idx_scheduled_messages_due
@@ -88,6 +95,7 @@ pub struct ScheduledRow {
     pub subject: String,
     pub body: String,
     pub html_body: Option<String>,
+    pub password_vault: Option<String>,
     pub send_at: DateTime<Utc>,
     pub status: String,
     pub last_error: Option<String>,
@@ -127,6 +135,7 @@ fn row_from(r: &tokio_postgres::Row) -> ScheduledRow {
         subject: r.get("subject"),
         body: r.get("body"),
         html_body: r.get("html_body"),
+        password_vault: r.get("password_vault"),
         send_at: r.get("send_at"),
         status: r.get("status"),
         last_error: r.get("last_error"),
@@ -192,34 +201,73 @@ pub fn build_rfc822(sender: &str, to: &[String], cc: &[String], subject: &str, b
     }
 }
 
-/// Recover the mailbox's plaintext password from the vault so the dispatcher
-/// can authenticate the normal SMTP submission path. Returns None when the
-/// vault is unavailable — the caller records that as the failure reason.
-async fn account_password(client: &Client, email: &str) -> Result<String, String> {
+/// Why a scheduled row could not be sent. The distinction matters: a retryable
+/// failure (e.g. the vault key is not configured yet) keeps the row pending so a
+/// later tick can send it; a permanent failure marks it failed with the reason.
+#[derive(Debug)]
+pub enum SendError {
+    Retryable(String),
+    Permanent(String),
+}
+
+impl SendError {
+    pub fn message(&self) -> &str {
+        match self {
+            SendError::Retryable(m) | SendError::Permanent(m) => m,
+        }
+    }
+    pub fn is_retryable(&self) -> bool {
+        matches!(self, SendError::Retryable(_))
+    }
+}
+
+/// Recover the mailbox's plaintext password from the mail-users vault. Only
+/// used as a fallback for rows created before schedule-time password capture.
+async fn account_password(client: &Client, email: &str) -> Result<String, SendError> {
     let row = client
         .query_opt(
             "SELECT secret_vault FROM mail_users WHERE email = $1",
             &[&email],
         )
         .await
-        .map_err(|e| format!("mail_users lookup failed: {e}"))?;
+        .map_err(|e| SendError::Retryable(format!("mail_users lookup failed: {e}")))?;
     let blob = row
         .and_then(|r| r.try_get::<_, Option<String>>("secret_vault").ok().flatten())
-        .ok_or_else(|| "no stored vault password for mailbox".to_string())?;
+        .ok_or_else(|| {
+            SendError::Permanent("no stored vault password for mailbox".to_string())
+        })?;
     let key = provision_db::vault_key_from_env()
-        .ok_or_else(|| "VAULT_KEY not configured on this instance".to_string())?;
-    crate::routes::import_mail::decrypt_with_key(&key, &blob)
+        .ok_or_else(|| SendError::Retryable("VAULT_KEY not configured on this instance".to_string()))?;
+    crate::routes::import_mail::decrypt_with_key(&key, &blob).map_err(SendError::Permanent)
 }
 
-/// Send one claimed row through the existing submission path and record the
-/// outcome. Returns Ok when SMTP accepted the message.
-pub async fn send_row(client: &Client, row: &ScheduledRow) -> Result<(), String> {
-    let password = account_password(client, &row.account_email).await?;
+/// Choose the plaintext password the dispatcher authenticates with. Prefer the
+/// password captured when the message was scheduled (the caller's live session
+/// password, encrypted at rest) so a missing or stale mail-users vault cannot
+/// block dispatch; fall back to the vault for legacy rows that predate capture.
+/// Exposed so tests can assert the choice without a live mail stack.
+pub async fn resolve_password(client: &Client, row: &ScheduledRow) -> Result<String, SendError> {
+    match row.password_vault.as_deref().filter(|b| !b.trim().is_empty()) {
+        Some(blob) => {
+            let key = provision_db::vault_key_from_env().ok_or_else(|| {
+                SendError::Retryable("VAULT_KEY not configured on this instance".to_string())
+            })?;
+            crate::routes::import_mail::decrypt_with_key(&key, blob).map_err(SendError::Permanent)
+        }
+        None => account_password(client, &row.account_email).await,
+    }
+}
+
+/// Send one claimed row through the existing submission path (mail_imap, the
+/// single F-052 choke point) and record the outcome. Returns Ok when SMTP
+/// accepted the message.
+pub async fn send_row(client: &Client, row: &ScheduledRow) -> Result<(), SendError> {
+    let password = resolve_password(client, row).await?;
     let to = split_addrs(&row.to_addrs);
     let cc = split_addrs(&row.cc_addrs);
     let bcc = split_addrs(&row.bcc_addrs);
     if to.is_empty() && cc.is_empty() && bcc.is_empty() {
-        return Err("no recipients".to_string());
+        return Err(SendError::Permanent("no recipients".to_string()));
     }
     let mut rcpts = to.clone();
     rcpts.extend(cc.iter().cloned());
@@ -241,7 +289,8 @@ pub async fn send_row(client: &Client, row: &ScheduledRow) -> Result<(), String>
         rcpts,
         rfc822.clone(),
     )
-    .await?;
+    .await
+    .map_err(SendError::Permanent)?;
 
     // Same as webmail send: append the sent copy to Sent. A failure here must
     // not turn an already-accepted delivery into a "failed" row, so it is only
@@ -273,8 +322,8 @@ pub async fn dispatch_once(client: &Client) -> Result<(usize, usize), String> {
                      FOR UPDATE SKIP LOCKED
               )
               RETURNING id, account_email, sender, to_addrs, cc_addrs, bcc_addrs,
-                        subject, body, html_body, send_at, status, last_error,
-                        sent_at, created_at",
+                        subject, body, html_body, password_vault, send_at, status,
+                        last_error, sent_at, created_at",
             &[&lease, &DISPATCH_BATCH],
         )
         .await
@@ -298,6 +347,19 @@ pub async fn dispatch_once(client: &Client) -> Result<(usize, usize), String> {
                     .map_err(|e| format!("mark sent failed: {e}"))?;
                 sent += 1;
             }
+            Err(e) if e.is_retryable() => {
+                // Transient (e.g. vault key missing): keep the row pending, record
+                // the reason, and release the lease so a later tick retries it.
+                client
+                    .execute(
+                        "UPDATE scheduled_messages
+                            SET last_error = $2, locked_at = NULL, updated_at = NOW()
+                          WHERE id = $1",
+                        &[&uuid::Uuid::parse_str(&row.id).map_err(|e| e.to_string())?, &e.message()],
+                    )
+                    .await
+                    .map_err(|e| format!("mark retry failed: {e}"))?;
+            }
             Err(e) => {
                 client
                     .execute(
@@ -305,7 +367,7 @@ pub async fn dispatch_once(client: &Client) -> Result<(usize, usize), String> {
                             SET status = 'failed', last_error = $2, locked_at = NULL,
                                 updated_at = NOW()
                           WHERE id = $1",
-                        &[&uuid::Uuid::parse_str(&row.id).map_err(|e| e.to_string())?, &e],
+                        &[&uuid::Uuid::parse_str(&row.id).map_err(|e| e.to_string())?, &e.message()],
                     )
                     .await
                     .map_err(|e| format!("mark failed failed: {e}"))?;
@@ -362,6 +424,19 @@ fn unauthorized() -> Response {
 
 async fn auth_email(headers: &HeaderMap) -> Result<String, Response> {
     crate::jmap::authenticate(headers).await.ok_or_else(unauthorized)
+}
+
+/// The caller's verified email and live session password. create/update use the
+/// password to capture the send credential (encrypted) on the scheduled row.
+async fn auth_credentials(headers: &HeaderMap) -> Result<(String, String), Response> {
+    crate::jmap::authenticate_credentials(headers).await.ok_or_else(unauthorized)
+}
+
+/// Encrypt the caller's current password for storage on a scheduled row. Returns
+/// None when the vault key is unavailable; the dispatcher then falls back to the
+/// mail-users vault and keeps the row pending on a key error.
+fn encrypt_schedule_password(password: &str) -> Option<String> {
+    provision_db::vault_encrypt_password(password).ok()
 }
 
 #[derive(Debug, Deserialize)]
@@ -434,8 +509,8 @@ pub async fn create_scheduled(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let email = match auth_email(&headers).await {
-        Ok(e) => e,
+    let (email, password) = match auth_credentials(&headers).await {
+        Ok(c) => c,
         Err(r) => return r,
     };
     let req: CreateScheduled = match serde_json::from_slice(&body) {
@@ -453,13 +528,15 @@ pub async fn create_scheduled(
         Ok(c) => c,
         Err(r) => return r,
     };
+    let password_vault = encrypt_schedule_password(&password);
     let row = match client
         .query_one(
             "INSERT INTO scheduled_messages
-                 (account_email, sender, to_addrs, cc_addrs, bcc_addrs, subject, body, html_body, send_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                 (account_email, sender, to_addrs, cc_addrs, bcc_addrs, subject, body, html_body, password_vault, send_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
              RETURNING id, account_email, sender, to_addrs, cc_addrs, bcc_addrs,
-                       subject, body, html_body, send_at, status, last_error, sent_at, created_at",
+                       subject, body, html_body, password_vault, send_at, status,
+                       last_error, sent_at, created_at",
             &[
                 &email,
                 &email,
@@ -469,6 +546,7 @@ pub async fn create_scheduled(
                 &req.subject,
                 &req.body,
                 &req.html_body,
+                &password_vault,
                 &send_at,
             ],
         )
@@ -493,7 +571,8 @@ pub async fn list_scheduled(State(_state): State<AppState>, headers: HeaderMap) 
     let rows = match client
         .query(
             "SELECT id, account_email, sender, to_addrs, cc_addrs, bcc_addrs,
-                    subject, body, html_body, send_at, status, last_error, sent_at, created_at
+                    subject, body, html_body, password_vault, send_at, status,
+                    last_error, sent_at, created_at
                FROM scheduled_messages
               WHERE account_email = $1
               ORDER BY send_at ASC",
@@ -515,8 +594,8 @@ pub async fn update_scheduled(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let email = match auth_email(&headers).await {
-        Ok(e) => e,
+    let (email, password) = match auth_credentials(&headers).await {
+        Ok(c) => c,
         Err(r) => return r,
     };
     let req: UpdateScheduled = match serde_json::from_slice(&body) {
@@ -537,6 +616,10 @@ pub async fn update_scheduled(
         Ok(c) => c,
         Err(r) => return r,
     };
+    // Refresh the captured send credential on edit: the caller is authenticated
+    // now, so re-encrypt their current password and keep the stored one if the
+    // vault key is unavailable (COALESCE).
+    let password_vault = encrypt_schedule_password(&password);
     // Only the owner's pending rows are mutable.
     let row = match client
         .query_opt(
@@ -548,10 +631,12 @@ pub async fn update_scheduled(
                     subject = COALESCE($7, subject),
                     body = COALESCE($8, body),
                     html_body = COALESCE($9, html_body),
+                    password_vault = COALESCE($10, password_vault),
                     updated_at = NOW()
               WHERE id = $1 AND account_email = $2 AND status = 'pending'
               RETURNING id, account_email, sender, to_addrs, cc_addrs, bcc_addrs,
-                        subject, body, html_body, send_at, status, last_error, sent_at, created_at",
+                        subject, body, html_body, password_vault, send_at, status,
+                        last_error, sent_at, created_at",
             &[
                 &id,
                 &email,
@@ -562,6 +647,7 @@ pub async fn update_scheduled(
                 &req.subject,
                 &req.body,
                 &req.html_body,
+                &password_vault,
             ],
         )
         .await
