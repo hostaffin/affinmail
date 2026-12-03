@@ -24,6 +24,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     tokio::spawn(affinmail_server::stats::run_collector());
+    // Scheduled send dispatcher: due rows go through the normal send path.
+    tokio::spawn(affinmail_server::schedule::run_dispatcher());
     let app = create_app(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
