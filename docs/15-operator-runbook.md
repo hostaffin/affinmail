@@ -9,12 +9,12 @@
 | Process (systemd unit) | Ports | What it does | How to check (read-only) | How to restart |
 |---|---|---|---|---|
 | **affinmail-api.service** | 127.0.0.1:8090 (HTTP) | Rust backend API: `/api/v1/*`, JMAP via Caddy `/jmap*`. Admin REST, provisioning, mailbox CRUD. | `curl -s http://127.0.0.1:8090/api/v1/health` → `{"status":"ok"}`. Also: `ss -tlnp | grep :8090`. | `systemctl restart affinmail-api.service`. |
-| **postfix.service** | 25 (SMX), 465 (SMTPS), 587 (submission) | MTA: inbound mail receiving, outbound delivery, SASL auth via Dovecot, Rspamd milter. | `systemctl status postfix.service`. Also: `ss -tlnp | grep -E ':25|:465|:587'`. Also: `postconf mail_version`. | `systemctl restart postfix.service`. |
-| **dovecot.service** | 143 (IMAP STARTTLS), 993 (IMAPS) | IMAP/POP3 email server with SASL authentication. | `systemctl status dovecot.service`. Also: `ss -tlnp | grep -E ':143|:993'`. Also: `dovecot --version` → 2.4.2. | `systemctl restart dovecot.service`. |
+| **postfix.service** | 25 (SMTP), 465 (SMTPS), 587 (submission) | MTA: inbound mail receiving, outbound delivery, SASL auth via Dovecot, Rspamd milter. | `systemctl status postfix.service`. Also: `ss -tlnp | grep -E ':25|:465|:587'`. Also: `postconf mail_version`. | `systemctl restart postfix.service`. |
+| **dovecot.service** | 143 (IMAP STARTTLS), 993 (IMAPS) | IMAP email server with SASL authentication (POP3 listeners disabled in Dovecot config). | `systemctl status dovecot.service`. Also: `ss -tlnp | grep -E ':143|:993'`. Also: `dovecot --version` → 2.4.2. | `systemctl restart dovecot.service`. |
 | **rspamd.service** | 127.0.0.1:11332 (milter), 11333, 11334 (internal) | Spam filtering: Bayes, Spamhaus DNSBL, DKIM signing, ARC sealing, milter to Postfix. | `systemctl status rspamd.service`. Also: `ss -tlnp | grep -E ':1133[0-9]'`. Also: `rspamc -h 127.0.0.1 status`. | `systemctl restart rspamd.service`. |
 | **postgresql@18-main.service** | 5432 (loopback) | PostgreSQL 18.6 database: `affinmail` db, `mailboxes`, `domains`, `ip_pools`, `sieve_scripts`, `usage_records`. | `systemctl status postgresql@18-main.service`. Also: `psql --version` → 18.6. Also: `pg_dump affinmail | gzip > dump.sql.gz`. | `systemctl restart postgresql@18-main.service`. |
 | **redis-server.service** | 127.0.0.1:6379 (loopback) | Cache: Leaky-Bucket rate limit counters (`ratelimit:send:<mailbox_id>`), SSO token blacklists (`auth:sso:token:<token>`), session tracking, quota cache. | `redis-cli ping` → `PONG`. Also: `ss -tlnp | grep :6379`. Also: `redis-cli keys '*'`. | `systemctl restart redis-server.service`. |
-| **caddy.service** | 80 (HTTP), 443 (HTTPS), 2083 (User Panel), 2087 (Admin Panel) | Reverse proxy: `affinmail.hostaffin.com` → webmail SPA, `/api/*` and `/jmap*` → affinmail-api:8090, `/ws` → pbx-panel-rust:8089. TLS via internal certs (`tls internal`). | `systemctl status caddy.service`. Also: `ss -tlnp | grep -E ':80|:443|:2083|:2087'`. Also: `curl -I https://mail.hostaffin.com`. Also: `cat /etc/caddy/Caddyfile` (pattern grep only). | `systemctl restart caddy.service`. |
+| **caddy.service** | 80 (HTTP), 443 (HTTPS), 2083 (User Panel), 2087 (Admin Panel) | Reverse proxy: `affinmail.hostaffin.com` → webmail SPA, `/api/*` and `/jmap*` → affinmail-api:8090, `/ws` → 127.0.0.1:8089 (Asterisk websocket; not the PBX panel, which listens on 127.0.0.1:8091). TLS via internal certs (`tls internal`). | `systemctl status caddy.service`. Also: `ss -tlnp | grep -E ':80|:443|:2083|:2087'`. Also: `curl -I https://mail.hostaffin.com`. Also: `cat /etc/caddy/Caddyfile` (pattern grep only). | `systemctl restart caddy.service`. |
 
 > **Note:** There is **no** `stalwart.service` running on this host. The mail core is Postfix + Dovecot + Rspamd. JMAP functionality is served by the affinmail-api at 127.0.0.1:8090, reverse-proxied by Caddy.
 
@@ -43,7 +43,7 @@
 - **Status:** Check via `crontab -l` on the host or `systemctl list-timers --all | grep r2`. If not configured, note: "R2 sync not yet wired — Part A functional, Part B pending."
 
 ### 2.3 Full Backup Verification
-1. Run backup: `bash api/setup-env.sh && curl -s -X POST http://127.0.0.1:8090/api/v1/system/backup -H "Authorization: Bearer $(cat /var/www/affinmail/api/.env | grep AFFINMAIL_ADMIN_TOKEN | cut -d= -f2)"`
+1. Run backup: `bash api/setup-env.sh && curl -s -X POST http://127.0.0.1:8090/api/v1/system/backup -H "Authorization: Bearer <AFFINMAIL_ADMIN_TOKEN>"  # token from the operator vault; never cat it out of api/.env`
 2. Verify file exists: `ls -lh /var/www/affinmail/backups/`
 3. Verify restore: `gunzip < /var/www/affinmail/backups/affinmail-*.sql.gz | sudo -u postgres psql -d affinmail -c "SELECT 1"`
 
@@ -57,7 +57,7 @@
 2. **Outbound:** `ss -tlnp | grep -E ':25|:587|:465'`. Check Postfix `showq` for deferred messages: `postqueue -p`.
 3. **Rspamd status:** Check bounce dashboard: look for `450 4.5.0` (greylist tempfail), `550 5.7.1` (relay not allowed), `550 5.7.1` (blacklisted).
 4. **DNS:** Verify MX: `dig +short mail.hostaffin.com`. Verify SPF: `dig +short txt @8.8.8.8 hostaffin.com`.
-5. **Firewall:** `ufw status` — ensure 25/tcp and 587/tcp are not blocked (currently only 465/tcp listed; 25/587 may rely on kernel/iptables bypass).
+5. **Firewall:** `ufw status` — only 465/tcp is currently allowed; 25/587/993 are NOT open in UFW (opening them awaits Rabbi's decision, 2026-12-04).
 
 **Fixes:**
 - Tempfail / greylist: wait 5–15 minutes for legitimate server retry.

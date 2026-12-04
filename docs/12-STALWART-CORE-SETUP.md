@@ -1,7 +1,7 @@
 # 12 — Stalwart Core Setup (v1.2.0)
 
 Status: **historical** — evaluated and removed from the live AffinMail stack (2026-11-24).
-Current live stack: Postfix (MTA, SMTP 25/465/587) + Dovecot (IMAP/POP3 143/993) + Rspamd (spam filtering, milter, DKIM signing, Bayes) + Caddy (reverse proxy, ports 80/443/2083/2087) + affinmail-api (Rust JMAP/REST backend on 127.0.0.1:8090). Nothing in this document reflects the current production deployment.
+Current live stack: Postfix (MTA, SMTP 25/465/587) + Dovecot (IMAP 143/993) + Rspamd (spam filtering, milter, DKIM signing, Bayes) + Caddy (reverse proxy, ports 80/443/2083/2087) + affinmail-api (Rust JMAP/REST backend on 127.0.0.1:8090). Nothing in this document reflects the current production deployment.
 
 ## 1. Stalwart 1.2 configuration model
 

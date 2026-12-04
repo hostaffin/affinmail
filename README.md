@@ -4,7 +4,7 @@
 > High-Performance, Privacy-Centric Sovereign Business Email Platform Powered by **Postfix + Dovecot + Rspamd + AffinMail API**.
 
 A modern, high-performance, privacy-first business email hosting platform with **Zero Docker Dependency** running directly on bare-metal Linux:
-1. **Native Mail Core:** Postfix (SMTP 25/465/587) + Dovecot (IMAP/POP3 993/143) + Rspamd (spam filtering, DKIM/ARC signing, Bayes) — native systemd services, no monolithic binary.
+1. **Native Mail Core:** Postfix (SMTP 25/465/587) + Dovecot (IMAP 993/143) + Rspamd (spam filtering, DKIM/ARC signing, Bayes) — native systemd services, no monolithic binary.
 2. **Zero Docker Dependency (100% Native Systemd):** Direct native execution without container overhead, cgroup conflicts, or podman friction. Managed via native `systemd` units.
 3. **Dual-CPU Native Architecture:** 100% native execution on both **ARM64** (Ampere Altra, AWS Graviton, Apple Silicon, Oracle ARM) and **x86_64** (Intel Xeon / AMD EPYC).
 4. **Dual-Panel & Dual-Port Architecture:**
