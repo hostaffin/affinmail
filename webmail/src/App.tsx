@@ -224,7 +224,7 @@ export const App: React.FC = () => {
         }
         await login(data.email, data.password);
         try {
-          sessionStorage.setItem('affinmail_sso_admin', email);
+          sessionStorage.setItem('affinmail_sso_admin', data.email);
         } catch {
           // banner is cosmetic; the sign-in itself already succeeded
         }
