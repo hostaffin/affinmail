@@ -107,12 +107,22 @@ pub struct JmapClient {
     http_client: reqwest::Client,
 }
 
+/// Normalize a JMAP base URL so it always ends in "/jmap" (post_jmap posts
+/// to base_url verbatim).
+fn normalize_base_url(url: &str) -> String {
+    let base = url.trim_end_matches('/');
+    match base.strip_suffix("/jmap") {
+        Some(root) => format!("{}/jmap", root),
+        None => format!("{}/jmap", base),
+    }
+}
+
 impl JmapClient {
     pub fn new() -> Self {
         let base_url = env::var("AFFINMAIL_JMAP_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "http://127.0.0.1:8080/jmap".to_string());
+            .unwrap_or_else(|| "http://127.0.0.1:8090/jmap".to_string());
 
         let api_token = match env::var("AFFINMAIL_API_TOKEN") {
             Ok(t) if !t.trim().is_empty() => t,
@@ -132,7 +142,7 @@ impl JmapClient {
     /// Explicit constructor for tests / embedders.
     pub fn with_token(base_url: impl Into<String>, api_token: impl Into<String>) -> Self {
         Self {
-            base_url: base_url.into(),
+            base_url: normalize_base_url(&base_url.into()),
             api_token: api_token.into(),
             http_client: reqwest::Client::new(),
         }
@@ -1083,5 +1093,29 @@ mod tests {
         let summary = build_quota_summary(quota, Value::Null, mailboxes, Value::Null);
         assert_eq!(summary["limit"], json!(50));
         assert_eq!(summary["mailboxes"]["totalEmails"], json!(2));
+    }
+
+    #[test]
+    fn normalize_base_url_already_ending_jmap() {
+        let c = client("http://127.0.0.1:8090/jmap");
+        assert_eq!(c.base_url, "http://127.0.0.1:8090/jmap");
+    }
+
+    #[test]
+    fn normalize_base_url_no_jmap_suffix() {
+        let c = client("http://127.0.0.1:8090");
+        assert_eq!(c.base_url, "http://127.0.0.1:8090/jmap");
+    }
+
+    #[test]
+    fn normalize_base_url_with_trailing_slash() {
+        let c = client("http://127.0.0.1:8090/");
+        assert_eq!(c.base_url, "http://127.0.0.1:8090/jmap");
+    }
+
+    #[test]
+    fn normalize_base_url_with_trailing_slash_and_jmap() {
+        let c = client("http://127.0.0.1:8090/jmap/");
+        assert_eq!(c.base_url, "http://127.0.0.1:8090/jmap");
     }
 }

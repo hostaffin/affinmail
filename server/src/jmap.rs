@@ -1532,7 +1532,7 @@ async fn mailbox_quota_mb(email: &str) -> i64 {
         .ok()
         .flatten();
     match row {
-        Some(r) => r.get::<_, i64>(0).max(0),
+        Some(r) => r.try_get::<_, i32>(0).ok().unwrap_or(0).max(0) as i64,
         None => 0,
     }
 }
