@@ -19,13 +19,14 @@ AffinMail is engineered for **Zero Docker Dependency** with 100% native executio
 ### 1.2 Memory Allocation Budget (Native Bare-Metal vs Docker)
 | Component | Native Idle RAM | Peak Concurrency (5,000 users) |
 | :--- | :--- | :--- |
-| **Stalwart Mail Engine (Rust Binary)** | ~35 MB | ~280 MB |
-| **PostgreSQL 16 (Native)** | ~45 MB | ~350 MB |
-| **Redis 6.2 (Native In-Memory)** | ~15 MB | ~80 MB |
+| **Postfix / Dovecot / Rspamd (Mail Core)** | ~50 MB | ~350 MB |
+| **PostgreSQL 18 (Native)** | ~45 MB | ~350 MB |
+| **Redis 8 (Native In-Memory)** | ~15 MB | ~80 MB |
 | **Caddy 2 Reverse Proxy (Native Binary)** | ~20 MB | ~60 MB |
+| **AffinMail API (Rust, on loopback)** | ~30 MB | ~100 MB |
 | **React Webmail SPA** | 0 MB (Served statically by Caddy) | 0 MB |
 | **OS & Kernel Page Cache** | ~160 MB | Remaining RAM for disk cache |
-| **Total Stack Footprint** | **~280 MB (Runs comfortably on 1GB VPS!)** | **~ 1.2 GB** |
+| **Total Stack Footprint** | **~320 MB (Runs comfortably on 1GB VPS!)** | **~ 1.2 GB** |
 
 ---
 
@@ -35,46 +36,47 @@ AffinMail runs as isolated, native Linux services managed directly by `systemd`.
 
 ### 2.1 Systemd Services Blueprint
 
-#### 1. Stalwart Mail Engine Service: `/etc/systemd/system/stalwart.service`
+#### 1. AffinMail API Service: `/etc/systemd/system/affinmail-api.service`
 ```ini
 [Unit]
-Description=Stalwart
-Conflicts=postfix.service sendmail.service exim4.service
-After=network-online.target
+Description=AffinMail Rust backend (API)
+After=network.target postgresql.service
+Wants=postgresql.service
 
 [Service]
-Type=notify
-LimitNOFILE=65536
-KillMode=process
-KillSignal=SIGINT
+Type=simple
+User=muse
+WorkingDirectory=/var/www/affinmail
+EnvironmentFile=/etc/affinmail/backend.env
+ExecStart=/var/www/affinmail/target/release/affinmail-server
 Restart=on-failure
-RestartSec=5
-EnvironmentFile=-/etc/stalwart/stalwart.env
-ExecStart=/usr/local/bin/stalwart --config=/etc/stalwart/config.json
-SyslogIdentifier=stalwart
-User=stalwart
-Group=stalwart
-AmbientCapabilities=CAP_NET_BIND_SERVICE
+RestartSec=3
+ProtectSystem=full
+ReadWritePaths=/var/www/affinmail
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-> **Note:** The canonical Stalwart binary is `/usr/local/bin/stalwart` running against `/etc/stalwart/config.json`. The older `/usr/local/bin/stalwart-mail` binary and its `/opt/affinmail/deploy/stalwart.toml` config are stale duplicates and must not be used. The live `stalwart.service` unit is the authoritative reference; the repo copy in `deploy/systemd/stalwart.service` is kept byte-identical to it.
+> **Note:** The live `affinmail-api.service` unit at `/etc/systemd/system/affinmail-api.service` is the authoritative reference; the repo copy in `deploy/systemd/affinmail-api.service` is kept byte-identical to it. There is no running `stalwart.service` on this host; the mail core is Postfix + Dovecot + Rspamd (see `/usr/lib/systemd/system/postfix.service`, `/usr/lib/systemd/system/dovecot.service`, `rspamd.service`).
 
-#### 2. Web Server & Reverse Proxy: FrankenPHP/Caddy (NO affinmail-caddy.service)
-> **There is deliberately no `affinmail-caddy.service`.** The AffinMail vhosts (port 443, 2083, 2087) are served by the existing FrankenPHP/Caddy service (`/etc/frankenphp/Caddyfile`). A standalone Caddy service would fight it for the same ports. See `deploy/README.md`.
+#### 2. Web Server & Reverse Proxy: Caddy (NO affinmail-caddy.service)
+> **There is deliberately no `affinmail-caddy.service`.** The AffinMail vhosts (`affinmail.hostaffin.com` on ports 443, 2083, 2087) are served by the existing `caddy.service` (`/etc/caddy/Caddyfile`, live content verified via pattern grep). A standalone Caddy service would fight it for the same ports. See `deploy/README.md`.
 
-#### 3. Complete Stack Target: `/etc/systemd/system/affinmail.target`
-```ini
-[Unit]
-Description=AffinMail stack
-Wants=stalwart.service affinmail-api.service postgresql.service redis.service
-After=stalwart.service affinmail-api.service postgresql.service redis.service
+#### 3. Complete Stack — Service Map (no single target unit)
+The live host does not use an `affinmail.target` unit. Each service is independently enabled and started via its own systemd unit:
 
-[Install]
-WantedBy=multi-user.target
-```
+| Service | Unit name | Role |
+| :--- | :--- | :--- |
+| **Postfix** | `postfix.service` | MTA (SMTP 25/465/587) |
+| **Dovecot** | `dovecot.service` | IMAP/POP3 (993/143) |
+| **Rspamd** | `rspamd.service` | Spam filter / milter / DKIM signing |
+| **PostgreSQL** | `postgresql@18-main.service` | Primary database |
+| **Redis** | `redis-server.service` | Cache / rate limiting / session state |
+| **Caddy** | `caddy.service` | Reverse proxy (ports 80/443/2083/2087) |
+| **AffinMail API** | `affinmail-api.service` | Rust backend on 127.0.0.1:8090 |
+
+`deploy/systemd/affinmail.target` exists in the repo as a template but is not installed on this host.
 
 ---
 
@@ -96,10 +98,11 @@ AffinMail uses Caddy 2 as a native edge reverse proxy with dual-port segregation
 | **465/tcp** | SMTPS (Implicit TLS) | Secure Mail Client Submission | Authenticated Users |
 | **587/tcp** | Submission (STARTTLS) | Modern Mail Client Submission | Authenticated Users |
 | **993/tcp** | IMAPS (Implicit TLS) | IMAP4rev2 Mailbox Synchronization | Authenticated Users |
-| **4190/tcp**| ManageSieve | Sieve Script Remote Management | Authenticated Users |
+| **143/tcp** | IMAP (STARTTLS) | Mailbox Synchronization | Authenticated Users |
 | **5432/tcp**| PostgreSQL | Database Engine | **Loopback (127.0.0.1) Only** |
 | **6379/tcp**| Redis | Cache & Rate Limiting | **Loopback (127.0.0.1) Only** |
-| **8080/tcp**| HTTP | Stalwart Internal HTTP listener | **Loopback (127.0.0.1) Only** |
+| **8090/tcp**| HTTP | AffinMail API / JMAP internal listener | **Loopback (127.0.0.1) Only** |
+| **11332-11334/tcp**| Rspamd | Spam filter / milter / controller | **Loopback (127.0.0.1) Only** |
 
 ---
 
@@ -121,7 +124,6 @@ sudo -u postgres pg_dump affinmail | gzip > "${BACKUP_DIR}/affinmail-${TIMESTAMP
 # 2. Configuration Snapshot
 echo "[Backup] Archiving configurations..."
 tar -czf "${BACKUP_DIR}/affinmail-config-${TIMESTAMP}.tar.gz" \
-  -C /etc/stalwart config.json \
   -C /var/www/affinmail deploy
 
 # 3. Retention Cleanup (Keep last 14 days)
@@ -132,11 +134,11 @@ echo "[Backup] Snapshot complete: ${TIMESTAMP}"
 ### 4.2 Disaster Restoration Runbook
 ```bash
 # 1. Stop mail services
-affinmail stop
+systemctl stop postfix dovecot rspamd caddy affinmail-api
 
 # 2. Restore PostgreSQL dump
 gunzip < /var/www/affinmail/backups/affinmail-20261123-000000.sql.gz | sudo -u postgres psql -d affinmail
 
 # 3. Restart all services
-affinmail start
+systemctl start postfix dovecot rspamd caddy affinmail-api
 ```

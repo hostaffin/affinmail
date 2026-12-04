@@ -9,7 +9,7 @@ AffinMail/
 ├── docs/                               # Comprehensive Project Specifications
 │   ├── 01-PRD.md                       # Unified Product Requirements Document
 │   ├── 02-TECHNICAL-ARCHITECTURE.md    # 7-Layer Architecture Blueprint
-│   ├── 03-DATABASE-STORAGE-SCHEMA.md   # PostgreSQL 16 DDL & Redis schema
+│   ├── 03-DATABASE-STORAGE-SCHEMA.md   # PostgreSQL 18 DDL & Redis schema
 │   ├── 04-API-SPECIFICATIONS.md        # JMAP, REST & WebSocket protocols
 │   ├── 05-UI-UX-DESIGN-SYSTEM.md       # DaisyUI, Tailwind & Keyboard engine
 │   ├── 06-SECURITY-DELIVERABILITY.md   # 10/10 Deliverability & Anti-spam
@@ -18,20 +18,18 @@ AffinMail/
 │   ├── 09-TESTING-QA-STRATEGY.md       # Vitest, Playwright, PHPUnit specs
 │   └── 10-IMPLEMENTATION-ROADMAP.md    # This step-by-step roadmap
 ├── deploy/                             # Infrastructure as Code
-│   ├── systemd/                        # Native systemd services (stalwart, caddy, target)
+│   ├── systemd/                        # Native systemd services (affinmail-api, backup)
 │   ├── Caddyfile                       # Reverse proxy & Webmail static hosting
-│   └── stalwart.toml                   # Core mail server configuration
+│   └── stalwart.toml                   # Stale pre-1.2 config (kept for reference; not used by live stack)
 ├── sql/                                # Database Migration & Seed Scripts
 │   ├── 001_initial_schema.sql          # Tables, types, indexes & constraints
 │   └── 002_seed_demo_data.sql          # Test domains, mailboxes & threads
 ├── driver/                             # Hostaffin / WHMCS Server Module
 │   └── AffinMail/
-│       ├── AffinMail.php               # Core 20 lifecycle methods implementation
 │       ├── templates/
 │       │   ├── clientarea.tpl          # Interactive DNS copy widget & SSO button
 │       │   └── adminservicestab.tpl    # Admin diagnostics & quota controls
-│       └── tests/
-│           └── AffinMailTest.php       # PHPUnit lifecycle test suite
+│       └── tests/                      # PHPUnit lifecycle test suite (planned)
 ├── webmail/                            # React 19 + DaisyUI 5 SPA
 │   ├── src/
 │   │   ├── components/                 # Sidebar, Toolbar, ThreadList, Compose
@@ -54,7 +52,7 @@ AffinMail/
 ### Phase 1: Database & Core Infrastructure Configuration
 - [ ] Initialize repository structure and environment configuration.
 - [ ] Implement `sql/001_initial_schema.sql` (Domains, Mailboxes, Aliases, Sieve, Threads, Messages, Usage).
-- [ ] Set up `deploy/systemd/` services, `stalwart.toml`, and `Caddyfile`.
+- [ ] Set up `deploy/systemd/` services, `Caddyfile`, and the mail core (Postfix/Dovecot/Rspamd).
 - [ ] Verify local database initialization and PostgreSQL GIN full-text index setup.
 
 ### Phase 2: Hostaffin Server Driver Module Implementation

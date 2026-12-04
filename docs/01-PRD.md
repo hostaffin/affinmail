@@ -22,7 +22,7 @@ Traditional enterprise email hosting solutions suffer from severe drawbacks:
 
 ### 2.2 The AffinMail Solution
 AffinMail re-engineers modern business email from the ground up:
-* **Rust-Powered Engine (Stalwart):** High-throughput, memory-safe, unified JMAP/IMAP/SMTP/CalDAV/CardDAV server consuming under 150MB RAM.
+* **Native Mail Core:** Postfix (SMTP 25/465/587) + Dovecot (IMAP/POP3 993/143) + Rspamd (spam filtering, DKIM/ARC signing, Bayes) — native systemd services, no monolithic binary.
 * **Dual CPU Architecture Support:** First-class native binary and container support for both **x86_64** (Intel/AMD) and **ARM64 / aarch64** (AWS Graviton, Ampere Altra, Apple Silicon, Oracle ARM).
 * **Pluggable Dynamic Storage Tier:** Hot-swappable blob and attachment backend supporting **Local NVMe SSD**, **S3-Compatible Object Storage** (AWS, Cloudflare R2, MinIO, Wasabi), and **SFTP / Remote Storage Box** (Hetzner Storage Box).
 * **Modern Webmail (React 19, DaisyUI 5, Tailwind CSS v4):** Hyper-responsive SPA with strict dual-theme polish (Enterprise Light & Enterprise Dark), TipTap docked rich-text compose, and Gmail-standard hotkeys.
@@ -95,9 +95,9 @@ AffinMail re-engineers modern business email from the ground up:
 * **FR-BIL-03:** Interactive client area widget displaying MX, SPF, DKIM, and DMARC records with 1-click copy buttons.
 
 ### 4.9 Multi-Architecture CPU Compatibility (x86_64 & ARM64)
-* **FR-CPU-01:** All services (Stalwart, Caddy, PostgreSQL, Redis, and Webmail container) MUST support native execution on both `linux/amd64` (x86_64) and `linux/arm64` (ARMv8 / AArch64).
+* **FR-CPU-01:** All services (Postfix, Dovecot, Rspamd, Caddy, PostgreSQL, Redis, and the AffinMail API) MUST support native execution on both `linux/amd64` (x86_64) and `linux/arm64` (ARMv8 / AArch64).
 * **FR-CPU-02:** The deployment stack MUST run seamlessly on low-cost high-efficiency ARM instances (e.g. Hetzner CAX21 Ampere Altra, AWS Graviton3/4, Oracle Cloud Ampere A1) with parity to x86_64 (AMD EPYC / Intel Xeon).
-* **FR-CPU-03:** Zero Docker Dependency: Core binaries (Stalwart, Caddy) and stack daemons MUST execute natively across both ARM64 and x86_64 bare-metal environments via systemd without requiring Docker.
+* **FR-CPU-03:** Zero Docker Dependency: Core binaries and stack daemons MUST execute natively across both ARM64 and x86_64 bare-metal environments via systemd without requiring Docker.
 
 ### 4.10 Pluggable Dynamic Storage Backends (Local, S3 & SFTP)
 * **FR-STR-01:** The system MUST decouple raw email payloads (.eml) and attachments from the database into an abstract Blob Store.

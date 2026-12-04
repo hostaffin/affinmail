@@ -1,10 +1,10 @@
 # AffinMail
 
 > *"Optimized Workspace of Efficient Business."*
-> High-Performance, Privacy-Centric Sovereign Business Email Platform Powered by Rust Stalwart.
+> High-Performance, Privacy-Centric Sovereign Business Email Platform Powered by **Postfix + Dovecot + Rspamd + AffinMail API**.
 
 A modern, high-performance, privacy-first business email hosting platform with **Zero Docker Dependency** running directly on bare-metal Linux:
-1. **Rust Core Engine (Stalwart):** Native compiled binary, sub-100MB idle memory, memory-safe, ultra-fast JMAP/IMAP/SMTP/CalDAV/CardDAV server.
+1. **Native Mail Core:** Postfix (SMTP 25/465/587) + Dovecot (IMAP/POP3 993/143) + Rspamd (spam filtering, DKIM/ARC signing, Bayes) — native systemd services, no monolithic binary.
 2. **Zero Docker Dependency (100% Native Systemd):** Direct native execution without container overhead, cgroup conflicts, or podman friction. Managed via native `systemd` units.
 3. **Dual-CPU Native Architecture:** 100% native execution on both **ARM64** (Ampere Altra, AWS Graviton, Apple Silicon, Oracle ARM) and **x86_64** (Intel Xeon / AMD EPYC).
 4. **Dual-Panel & Dual-Port Architecture:**
@@ -12,7 +12,7 @@ A modern, high-performance, privacy-first business email hosting platform with *
    - **Port 2083 / 443 (User Panel):** Client webmail portal (JMAP, WebSockets, keyboard shortcuts) — **fully automatable via MCP (Model Context Protocol)**.
 5. **Universal Linux Support:** First-class support for **AlmaLinux 8 / 9**, **Rocky Linux 8 / 9**, **RHEL**, **Ubuntu 22.04 / 24.04 LTS**, and **Debian 12**.
 6. **Pluggable Dynamic Storage Engine:** Hot-swappable blob and attachment storage supporting **Local NVMe SSD**, **S3-Compatible Object Storage** (AWS, Cloudflare R2, MinIO, Wasabi), and **SFTP / Remote Storage Box** (Hetzner Storage Box).
-7. **PostgreSQL 16 & Redis 6.2:** ACID persistence, GIN full-text search, and Leaky-Bucket rate limiting running natively on localhost.
+7. **PostgreSQL 18 & Redis 8:** ACID persistence, GIN full-text search, and Leaky-Bucket rate limiting running natively on localhost.
 8. **Gmail-Class Webmail SPA:** Built with React 19, DaisyUI 5, and Tailwind CSS v4 featuring strict Light & Dark enterprise themes, TipTap docked compose, and global keyboard shortcuts.
 9. **Dual-Path SmartHost Deliverability:** Clean Port 25 outbound delivery for corporate communications and dynamic relay routing (Amazon SES, SendGrid, Mailgun) for bulk mail.
 10. **Multi-IP & Dedicated IP Pool Architecture:** Granular outbound IP routing per domain (rotational shared pools for entry plans, dedicated outbound IPv4 for VIP clients) with automated progressive IP warm-up schedules and 24/7 RBL monitoring.
@@ -32,7 +32,7 @@ The installer will:
 - Auto-detect your CPU architecture (`x86_64` or `ARM64`)
 - Auto-detect and safeguard your active SSH port in the firewall
 - Auto-create a 2GB swap space if RAM is low to prevent OOM
-- Install native PostgreSQL, Redis, Caddy 2, and Stalwart Mail binaries
+- Install native PostgreSQL, Redis, Caddy 2, and the mail core (Postfix, Dovecot, Rspamd)
 - Initialize database schemas and configure native systemd services
 - Output your Admin Panel (`:2087`) and User Panel (`:2083`) URLs
 
@@ -40,19 +40,18 @@ The installer will:
 
 ## 🛠️ Unified Terminal Management CLI
 
-AffinMail provides a master command-line utility linked at `/usr/local/bin/affinmail`:
+AffinMail provides service management via `systemctl` (no dedicated CLI binary at `/usr/local/bin/affinmail`):
 
 ```bash
-affinmail status          # Check systemd services and listening ports
-affinmail restart         # Restart Stalwart, Caddy, PostgreSQL, and Redis
-affinmail fix             # Emergency diagnostic and auto-repair tool
-affinmail logs stalwart   # Live stream mail server logs
-affinmail logs caddy      # Live stream web server / proxy logs
-affinmail logs install    # View real-time installation output log
-affinmail backup          # Instant gzipped PostgreSQL dump to /opt/affinmail/backups/
-affinmail update          # Zero-downtime rolling update & schema migrations
-affinmail info            # Display hostname, outbound IP, and storage configuration
-affinmail uninstall       # Cleanly remove services (--purge-all for complete wipe)
+systemctl status affinmail-api.service postfix dovecot caddy redis-server postgresql@18-main rspamd  # Check systemd services and listening ports
+systemctl restart affinmail-api.service postfix dovecot caddy redis-server postgresql@18-main rspamd  # Restart services
+logs affinmail-api              # Live stream AffinMail API logs
+logs caddy                      # Live stream web server / proxy logs
+logs postfix                    # Live stream mail transport logs
+logs redis-server               # Live stream Redis cache logs
+backup                          # gzipped PostgreSQL dump to /var/www/affinmail/backups/
+update                          # Rolling update & schema migrations (via API)
+info                            # Display hostname, outbound IP, and storage configuration
 ```
 
 ---
@@ -85,17 +84,16 @@ flowchart TD
     subgraph L1["Layer 1: Network Ingress & Edge Proxy"]
         DNS["External DNS (MX, SPF, DKIM, DMARC)"]
         Caddy["Native Caddy 2 Binary (Auto TLS / HTTP/3)"]
-        Firewall["Firewalld / UFW (Ports: 25, 465, 587, 993, 2083, 2087, 443)"]
+        Firewall["Firewalld / UFW (Ports: 25, 465, 587, 993, 143, 443)"]
     end
 
-    subgraph L2["Layer 2: Core Mail & Security Engine (Native Rust Stalwart)"]
+    subgraph L2["Layer 2: Core Mail & Security Engine (Postfix + Dovecot + Rspamd)"]
         SMTP_In["Inbound SMTP (Port 25 + STARTTLS)"]
         SMTP_Sub["Submission Daemon (Ports 465 / 587)"]
-        IMAP_Daemon["IMAP4rev2 / POP3 Daemons (Port 993)"]
-        CalCard["CalDAV & CardDAV Collaboration Daemons"]
-        SpamDefense["Spam Engine: Spamhaus DNSBL + Greylisting + Bayes AI"]
+        IMAP["IMAP4rev2 / POP3 Daemons (Ports 993 / 143)"]
+        Spam["Spam Engine: Rspamd (milter 127.0.0.1:11332 + Bayes)"]
         SecEngine["Security Engine: SPF + DKIM + DMARC + ARC"]
-        SieveEngine["Sieve Filter & Vacation Auto-Reply Engine"]
+        Sieve["Sieve Filter & Vacation (Dovecot ManageSieve)"]
     end
 
     subgraph L3["Layer 3: Outbound Delivery & SmartHost Relay Layer"]
@@ -106,8 +104,8 @@ flowchart TD
     end
 
     subgraph L4["Layer 4: Enterprise Persistence & Storage Tier"]
-        PG["Native PostgreSQL 16 (Accounts, Sieve, GIN Full-Text Index)"]
-        Redis["Native Redis 6.2 (Rate Limits, Transient Sessions, Connection Pools)"]
+        PG["Native PostgreSQL 18 (Accounts, Sieve, GIN Full-Text Index)"]
+        Redis["Native Redis 8 (Rate Limits, Transient Sessions, Connection Pools)"]
         BlobStore["NVMe SSD / S3 / Hetzner Storage Box (Raw .eml & Attachments)"]
     end
 
@@ -132,11 +130,11 @@ flowchart TD
 
     %% Wiring
     DNS --> Firewall --> Caddy
-    Firewall --> SMTP_In & SMTP_Sub & IMAP_Daemon
+    Firewall --> SMTP_In & SMTP_Sub & IMAP
     Caddy -->|/jmap, /api, /ws| L5
     Caddy -->|User Panel:2083 & Admin Panel:2087| L6
 
-    SMTP_In --> SpamDefense --> SecEngine --> SieveEngine --> L4
+    SMTP_In --> Spam --> SecEngine --> Sieve --> L4
     SMTP_Sub --> RateLimiter --> Router
     Router -->|Corporate Mail| DirectOut
     Router -->|Bulk / Newsletter| RelayOut
@@ -156,9 +154,9 @@ flowchart TD
 | **ARM64 VPS** | 2-4 vCPUs (Ampere Altra), 4-8 GB RAM | **~280 MB RAM total idle** | ~€4 - €6 / mo |
 | **x86_64 VPS** | 2-4 vCPUs (AMD EPYC / Intel), 2-4 GB RAM | **~290 MB RAM total idle** | ~€5 - €7 / mo |
 
-- **PostgreSQL 16 native:** ~45 MB RAM
-- **Redis 6.2 native:** ~15 MB RAM
-- **Stalwart Mail Engine native binary:** ~35 MB RAM
+- **PostgreSQL 18 native:** ~45 MB RAM
+- **Redis 8 native:** ~15 MB RAM
+- **Postfix + Dovecot + Rspamd mail core:** ~50 MB RAM
 - **Caddy 2 native binary:** ~20 MB RAM
 - **Total stack:** Runs comfortably on even a 1GB/2GB VPS with zero OOM issues!
 

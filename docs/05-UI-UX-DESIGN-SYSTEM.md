@@ -33,6 +33,8 @@ AffinMail's interface is built on the philosophy of **"Gmail-grade simplicity wi
 
 ## 3. Tailwind CSS & DaisyUI Configuration
 
+> **Source check:** `webmail/package.json` ships Tailwind CSS `^3.4.17` with the `@tailwindcss/vite` v4 plugin (`^4.0.0`) and DaisyUI `^4.12.23`. The project is mid-migration to Tailwind v4; the configuration below remains the v3-style `tailwind.config.js` used today.
+
 ```javascript
 // tailwind.config.js
 /** @type {import('tailwindcss').Config} */

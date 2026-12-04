@@ -19,10 +19,10 @@ Every outgoing and incoming email undergoes strict verification:
    * Canonicalization: `relaxed/relaxed` for headers and body.
    * Selector: `affinmail._domainkey.customerdomain.com`.
 3. **DMARC (Domain-based Message Authentication - RFC 7489):**
-   * Enforced policy: `v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@hostaffin.com`.
+   * Enforced policy recommended: `v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@hostaffin.com`.
    * Requires strict SPF and DKIM identifier alignment.
 4. **ARC (Authenticated Received Chain - RFC 8617):**
-   * Preserves authentication results across intermediate forwarders and mailing lists.
+   * Preserves authentication results across intermediate forwarders and mailing lists. ARC sealing is applied by Rspamd when enabled per domain.
 5. **Reverse DNS (PTR):**
    * Dedicated IPv4 and IPv6 PTR records match the primary HELO/EHLO hostname: `mail.hostaffin.com`.
 
@@ -58,21 +58,19 @@ Every outgoing and incoming email undergoes strict verification:
 To prevent cross-tenant deliverability contamination:
 1. **Shared IP Pool:** General hosting accounts route outbound email through a round-robin pool of clean shared IPs.
 2. **Dedicated Per-Domain IP:** Enterprise clients receive a private, dedicated public IPv4 address bound to their domain. No other domain can transmit packets from this IP address.
-3. **Automated PTR / HELO Binding:** Stalwart dynamically emits the exact EHLO matching the outbound interface IP (`bind = "<assigned_ip>"`), guaranteeing 100% rDNS consistency.
+3. **Automated PTR / HELO Binding:** rDNS (PTR) records must match the outbound interface IP and the domain HELO/EHLO hostname (e.g. `mail.hostaffin.com`); enforced via IP pool assignment (`ip_pools.rdns_hostname`) and domain `assigned_ip_id` in PostgreSQL.
 
 ### 2.4 Automated Dedicated IP Warm-Up Engine
-New dedicated IPs have no historical reputation with Gmail, Yahoo, or Microsoft, and sending large bursts immediately will trigger bulk spam throttling. AffinMail includes an automated progressive warm-up engine:
+New dedicated IPs have no historical reputation with Gmail, Yahoo, or Microsoft, and sending large bursts immediately will trigger bulk spam throttling. AffinMail includes a progressive warm-up engine tracked in PostgreSQL `ip_warmup_schedules` table with daily midnight cron resets. The engine monitors outbound volume via the affinmail-api backend and auto-routers excess traffic to the shared IP pool when the daily cap is reached.
 
 | Warm-up Day | Max Daily Limit | Spillover Action |
 | :--- | :--- | :--- |
-| **Days 1–3** | 50 emails/day | Excess mail seamlessly routed to pre-warmed Shared Pool |
+| **Days 1–3** | 50 emails/day | Excess mail routed to pre-warmed Shared Pool |
 | **Days 4–7** | 150 emails/day | Excess mail routed to Shared Pool |
 | **Days 8–14** | 500 emails/day | Excess mail routed to Shared Pool |
 | **Days 15–21** | 1,500 emails/day | Excess mail routed to Shared Pool |
 | **Days 22–30** | 5,000 emails/day | Excess mail routed to Shared Pool |
 | **Day 31+** | **Full Plan Quota (Unrestricted)** | Standard dedicated delivery |
-
-*Status is tracked in PostgreSQL `ip_warmup_schedules` table with daily midnight cron resets.*
 
 ### 2.5 Continuous RBL / Blacklist Guard & Standby Failover
 * An hourly background daemon tests every IP in the pool against 15+ major DNSBLs (Spamhaus Zen, Barracuda, SORBS, SpamCop, Invaluement).
@@ -122,13 +120,13 @@ flowchart LR
 ## 5. Single Sign-On (SSO) JWT Security Architecture
 
 To facilitate seamless 1-click login from Hostaffin without compromising password hashes:
-1. **Token Generation:** Hostaffin backend requests a signed JWT from Stalwart Management API with:
+1. **Token Generation:** Hostaffin backend requests a signed JWT from the affinmail-api Admin REST API endpoint `POST /api/v1/auth/sso-token` with:
    * `sub`: Mailbox UUID
    * `email`: `marcus@apexlogistics.com`
    * `exp`: $T_{now} + 120$ seconds (Strict 2-minute life)
    * `jti`: Unique random UUID (one-time use nonce)
 2. **One-Time Nonce Invalidation:**
-   * Upon Webmail redemption, Stalwart writes `jti` to Redis with 120s TTL.
+   * Upon Webmail redemption, the affinmail-api backend writes `jti` to Redis with 120s TTL.
    * If the token is re-submitted, Redis flags it as consumed and rejects the attempt.
 3. **Session Issuance:**
    * After verification, the Webmail client receives an `HttpOnly`, `Secure`, `SameSite=Strict` session cookie and JMAP Bearer token.

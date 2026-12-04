@@ -8,6 +8,19 @@ Build a **complete email hosting panel** for selling and managing email hosting 
 
 ---
 
+## 📋 Live System Status (Correction)
+
+> **Note:** This document describes the *target* architecture and feature specifications. The **live production stack** as of 2026-12-04 differs from the "100% Rust Stalwart Core" design:
+> - **Mail Core:** Postfix (MTA, SMTP 25/465/587) + Dovecot (IMAP/POP3 143/993) + Rspamd (spam filtering, milter, DKIM/ARC signing).
+> - **API Layer:** `affinmail-api` (Rust backend, 127.0.0.1:8090) served via Caddy reverse proxy on ports 443/2083/2087.
+> - **Database:** PostgreSQL 18.6, Redis 8.0.5.
+> - **Storage:** Local blobs at `/var/www/affinmail/data/blobs`.
+> - **No Stalwart binary/service** is running; the Stalwart references in feature descriptions below reflect the *intended* architecture, not the current live deployment.
+>
+> Feature status columns (Complete/Partial) describe implementation against the *target* spec; many "Complete (Rust)" items depend on Stalwart and are therefore not live today.
+
+---
+
 ## User Review Required
 
 > [!IMPORTANT]
@@ -59,13 +72,13 @@ flowchart TD
         ClientSecurity["Security & Reports"]
     end
 
-    subgraph Infra["Mail Infrastructure (100% Rust Stalwart Core)"]
-        MTA["MTA / SMTP Engine (Rust Stalwart)"]
-        IMAP["JMAP & IMAP/POP3 (Rust Stalwart)"]
-        IPPool["IP Pool & Outbound Routing"]
+    subgraph Infra["Mail Infrastructure (AffinMail Live Stack)"]
+        MTA["MTA / SMTP Engine (Postfix: 25 / 465 / 587)"]
+        IMAP["JMAP & IMAP/POP3 (affinmail-api 127.0.0.1:8090 + Dovecot 993/143)"]
+        IPPool["IP Pool & Outbound Routing (PostgreSQL ip_pools + affinmail-api)"]
         DNS["DNS Integration & Auto-Config"]
-        SpamAV["Stalwart Built-in Spamhaus DNSBL + Bayes Engine"]
-        Storage["Stalwart Dynamic Storage (Local NVMe / S3 / R2)"]
+        SpamAV["Spam Filter: Rspamd (milter 127.0.0.1:11332) + DKIM/ARC signing"]
+        Storage["Blob Storage (Local NVMe /var/www/affinmail/data/blobs)"]
     end
 
     Billing -->|"REST API calls"| ProvisionAPI

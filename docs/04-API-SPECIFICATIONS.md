@@ -4,9 +4,9 @@
 
 ## 1. Overview
 AffinMail integrates three primary API surfaces:
-1. **JMAP (RFC 8620 & RFC 8621):** Client-to-server email sync protocol for the React Webmail SPA.
-2. **Hostaffin Management REST API:** Server-to-server administrative endpoint for provisioning, quota adjustments, and SSO token issuance.
-3. **WebSocket Push Gateway:** Real-time push channel for instant UI updates.
+1. **JMAP (RFC 8620 & RFC 8621):** Client-to-server email sync protocol for the React Webmail SPA, served via Caddy reverse proxy to the affinmail-api Rust backend on `127.0.0.1:8090`.
+2. **Hostaffin Management REST API:** Server-to-server administrative endpoint for provisioning, quota adjustments, and SSO token issuance, served at `/api/v1` via Caddy to `127.0.0.1:8090`.
+3. **WebSocket Push Gateway:** Real-time push channel for instant UI updates, served via Caddy to `127.0.0.1:8090`.
 
 ---
 
@@ -49,10 +49,10 @@ AffinMail integrates three primary API surfaces:
   "primaryAccounts": {
     "urn:ietf:params:jmap:mail": "acc_user_102"
   },
-  "apiUrl": "https://mail.apexlogistics.com/jmap/api",
-  "downloadUrl": "https://mail.apexlogistics.com/jmap/download/{accountId}/{blobId}/{name}",
-  "uploadUrl": "https://mail.apexlogistics.com/jmap/upload/{accountId}",
-  "eventSourceUrl": "https://mail.apexlogistics.com/jmap/events"
+  "apiUrl": "https://affinmail.hostaffin.com/jmap/api",
+  "downloadUrl": "https://affinmail.hostaffin.com/jmap/download/{accountId}/{blobId}/{name}",
+  "uploadUrl": "https://affinmail.hostaffin.com/jmap/upload/{accountId}",
+  "eventSourceUrl": "https://affinmail.hostaffin.com/jmap/events"
 }
 ```
 
@@ -111,7 +111,7 @@ AffinMail integrates three primary API surfaces:
 
 ## 3. Hostaffin Admin Management REST API
 
-All administrative requests require the `X-Server-API-Key` secret header.
+All administrative requests require either `Authorization: Bearer <AFFINMAIL_ADMIN_TOKEN>` or the `X-Server-API-Key: <AFFINMAIL_ADMIN_TOKEN>` secret header (Hostaffin driver compatibility). Compared with `hash_equals`. Missing/wrong → `401`.
 
 ### 3.1 Domain Endpoints
 * **Create Domain:** `POST /api/v1/domains`
@@ -234,7 +234,7 @@ Add the AffinMail User Panel MCP server to your AI environment (Antigravity, Cla
     "affinmail-user": {
       "command": "/var/www/affinmail/mcp-server/target/release/affinmail-mcp-server",
       "env": {
-        "AFFINMAIL_JMAP_URL": "http://127.0.0.1:8080/jmap",
+        "AFFINMAIL_JMAP_URL": "http://127.0.0.1:8090/jmap",
         "AFFINMAIL_API_TOKEN": "user@example.com:password"
       }
     }
@@ -243,7 +243,7 @@ Add the AffinMail User Panel MCP server to your AI environment (Antigravity, Cla
 ```
 
 `AFFINMAIL_API_TOKEN` is required: a JMAP bearer token, or `email:password` for a
-local Stalwart account (sent as HTTP Basic). The session document is fetched from
+local mail account (sent as HTTP Basic). The session document is fetched from
 the sibling `/jmap/session` to resolve the mail accountId.
 
 ### 5.2 Registered MCP Tool Definitions
@@ -256,7 +256,7 @@ the sibling `/jmap/session` to resolve the mail accountId.
 | `affinmail_draft_email` | `to: string[], subject: string, body: string, draftId?: string` | Creates or updates an editable draft inside the user's Drafts folder. |
 | `affinmail_update_labels` | `threadId: string, addLabels?: string[], removeLabels?: string[]` | Archives, stars, marks as spam, or applies custom tags to a thread. |
 | `affinmail_get_quota` | *none* | Returns JMAP `Quota/get` usage/limit plus summed mailbox counters. |
-| `admin_get_system_health` | *none* | `GET /health` on the admin API; postgres/redis/stalwart daemon checks. |
+| `admin_get_system_health` | *none* | `GET /health` on the admin API; postgres/redis/daemon checks. |
 | `admin_create_domain` | `domain: string, storage_quota_mb: number, max_mailboxes?: number, max_attachment_mb?: number` | `POST /domains`; maps `storage_quota_mb` → `diskQuotaMb`. |
 | `admin_provision_mailbox` | `email: string, quota_mb: number, password: string, display_name?: string` | `POST /mailboxes`; maps `quota_mb` → `quotaLimitMb`. |
 | `admin_assign_egress_ip` | `domain: string, ip_address: string` | `POST /ippools/assign`. |

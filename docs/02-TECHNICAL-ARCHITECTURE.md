@@ -11,21 +11,20 @@ flowchart TD
     subgraph L1["Layer 1: Network Ingress & Edge Proxy"]
         DNS["External DNS (MX, SPF, DKIM, DMARC)"]
         Caddy["Caddy 2 Reverse Proxy (Auto TLS / HTTP/3)"]
-        Firewall["Firewall (Ports: 25, 465, 587, 993, 443)"]
+        Firewall["Firewall (Ports: 25, 465, 587, 993, 143, 443)"]
     end
 
-    subgraph L2["Layer 2: Core Mail & Security Engine (Rust Stalwart)"]
+    subgraph L2["Layer 2: Core Mail & Security Engine"]
         SMTP_In["Inbound SMTP (Port 25 + STARTTLS)"]
         SMTP_Sub["Submission Daemon (Ports 465 / 587)"]
-        IMAP_Daemon["IMAP4rev2 / POP3 Daemons (Port 993)"]
-        CalCard["CalDAV & CardDAV Collaboration Daemons"]
-        SpamDefense["Spam Engine: Spamhaus DNSBL + Greylisting + Bayes AI"]
-        SecEngine["Security Engine: SPF + DKIM + DMARC + ARC"]
-        SieveEngine["Sieve Filter & Vacation Auto-Reply Engine"]
+        IMAP["IMAP4rev2 / POP3 Daemons (Ports 993 / 143)"]
+        Spam["Spam Filter: Rspamd (milter 127.0.0.1:11332)"]
+        SecEngine["Security Engine: SPF + DKIM + DMARC via Rspamd"]
+        SieveEngine["Sieve Filter & Vacation (Dovecot ManageSieve)"]
     end
 
     subgraph L3["Layer 3: Outbound Delivery & SmartHost Relay Layer"]
-        Router["SmartHost Routing Matrix (Domain & Header Rules)"]
+        Router["Postfix Outbound Router + SmartHost Routing (affinmail-api)"]
         RateLimiter["Redis Leaky-Bucket Rate Limiter (Per-mailbox limit)"]
         DirectOut["Direct Outbound Delivery (Port 25 + TLS 1.3)"]
         RelayOut["SmartHost Relay (Amazon SES / SendGrid / Custom Relay)"]
@@ -78,57 +77,48 @@ flowchart TD
 ## 2. Deep Layer-by-Layer Breakdown
 
 ### Layer 1: Network Ingress & Edge Proxy
-* **Caddy 2 Reverse Proxy:**
-  * Handles TLS termination using Let's Encrypt / ZeroSSL with ACME automation.
-  * Terminates HTTP/2 and HTTP/3 (QUIC) for fast mobile performance.
-  * Directs `/jmap`, `/api/v1`, and `/ws` traffic to Stalwart JMAP/REST listeners.
-  * Serves the pre-compiled Webmail SPA static bundle (`dist/`) directly from NVMe, reducing Node.js runtime load to 0 MB.
-* **Linux Netfilter / UFW Firewall:**
-  * Exposes required mail ports:
-    * `25/tcp`: Inbound SMTP MX (Clean traffic, DNSBL filtered).
-    * `465/tcp`: Implicit TLS SMTP submission.
-    * `587/tcp`: STARTTLS SMTP submission.
-    * `993/tcp`: Implicit TLS IMAP4rev2.
-    * `80/tcp`, `443/tcp`: HTTP/HTTPS for Webmail & JMAP.
-  * Enforces fail2ban rate drops on repeated bad auth attempts.
+ * **Caddy 2 Reverse Proxy (live Caddyfile at /etc/caddy/Caddyfile):**
+   * Serves `affinmail.hostaffin.com` on `:443`, `:2087` (admin panel) and `:2083` (user panel/domain panel).
+   * Terminates HTTP/2 for webmail, panel and API traffic.
+   * Routes `/api/*` and `/jmap*` to the affinmail-api Rust backend on `127.0.0.1:8090`.
+   * Serves the pre-compiled Webmail SPA from `/var/www/affinmail/webmail/dist` and the domain panel from `/var/www/affinmail/webmail/domain-panel`.
+   * TLS is provisioned via Caddy internal certs (`tls internal`); no external ACME/LetsEncrypt provider is bound on this host.
+ * **Linux Netfilter / UFW Firewall:**
+   * Exposes required mail ports:
+     * `25/tcp`: Inbound SMTP MX (Postfix, DNSBL filtered via Rspamd milter).
+     * `465/tcp`: Implicit TLS SMTP submission (Postfix submissions service).
+     * `587/tcp`: STARTTLS SMTP submission (Postfix submission service).
+     * `993/tcp`: Implicit TLS IMAP4rev2 (Dovecot).
+     * `143/tcp`: STARTTLS IMAP (Dovecot).
+     * `80/tcp`, `443/tcp`, `2083/tcp`, `2087/tcp`: HTTP/HTTPS for Webmail, Admin & User panels (Caddy).
+   * Enforces fail2ban rate drops on repeated bad auth attempts.
 
-### Layer 2: Core Mail & Security Engine (Rust Stalwart)
-* Built on **Stalwart Mail Server** (written in Rust), ensuring zero buffer-overflow vulnerabilities, ultra-low concurrency memory overhead (under 150MB), and asynchronous I/O via Tokio.
-* **Dual CPU Architecture Native:** Compiled and packaged with multi-architecture OCI manifests (`linux/amd64` and `linux/arm64`), running natively with maximum efficiency on Intel/AMD x86_64 and ARM64 processors (such as Hetzner Ampere Altra CAX, AWS Graviton3/4, Apple Silicon, and Oracle ARM).
+### Layer 2: Core Mail & Security Engine (Postfix + Dovecot + Rspamd)
+* **Postfix 3.10.6** (MTA): Handles inbound SMTP (Port 25), submission (Ports 587/465), and outbound routing. Runs as native systemd service `postfix.service`.
+* **Dovecot 2.4.2** (IMAP/POP3): Provides IMAP4rev2 (Port 993), IMAP STARTTLS (Port 143), POP3/POP3S. Runs as `dovecot.service`. ManageSieve on Port 4190 is not currently enabled.
+* **Rspamd** (Spam Filter / Milter): Runs on loopback ports 11332 (milter), 11333, 11334. Connected to Postfix via `smtpd_milters = inet:127.0.0.1:11332`. Provides Spamhaus DNSBL, Bayesian filtering, DKIM signing, and ARC sealing.
 * **Protocol Engines:**
-  * Inbound SMTP daemon listening on Port 25.
-  * Authenticated submission engine with mandatory SASL (PLAIN, SCRAM-SHA-256).
-  * IMAP4rev2 and POP3 daemons with IDLE push notification support.
-  * CalDAV / CardDAV sync engines adhering to RFC 4791 and RFC 6352.
+  * Inbound SMTP daemon (Postfix) listening on Port 25 with optional STARTTLS.
+  * Authenticated submission (Postfix) on Ports 465 (implicit TLS) and 587 (STARTTLS) with Dovecot SASL.
+  * IMAP4rev2 (Dovecot) on Ports 993 (implicit TLS) and 143 (STARTTLS).
+  * CalDAV/CardDAV are not currently provided by the live stack.
 * **Security & Spam Evaluation Pipeline:**
-  * Multi-stage spam inspection: Spamhaus Zen / DBL DNSBL lookup -> Greylisting -> SPF/DKIM/DMARC/ARC verification -> Statistical Bayes engine -> Sieve filter execution.
+  * Inbound mail: Postfix -> Rspamd milter (Spamhaus DNSBL, Bayes) -> Dovecot LMTP delivery -> Sieve execution.
+  * Outbound mail: Postfix -> Rspamd milter (DKIM signing, ARC) -> SmartHost routing via affinmail-api.
 
-### Layer 3: Outbound Delivery & Multi-IP SmartHost Layer
-* **Multi-IP Egress Routing & Dedicated vs. Shared Pools:**
-  * **Shared IP Pool:** Multi-tenant domains share a rotational pool of vetted clean public IPs (IPv4 & IPv6). Traffic is distributed across the pool using round-robin with health checks.
-  * **Dedicated Per-Domain IP:** Premium/enterprise domains are assigned a dedicated public IP address bound to the server's network interface. All outbound Port 25 traffic for that domain is strictly bound to that dedicated IP (`bind = "<dedicated_ip>"` in Stalwart outbound listener rules).
-  * **rDNS / PTR Synchronicity:** Every outbound IP in the pool has a 1-to-1 matching PTR record pointing to its designated HELO/EHLO hostname (e.g., `ip-195-201-1-10.mail.hostaffin.com`).
-* **Automated IP Warm-Up Engine:**
-  * For newly allocated dedicated IPs, an automated throttle profile (Day 1: 50 msgs, Day 2: 100 msgs, Day 7: 500 msgs, etc.) prevents ISP spam trap triggers. Volume exceeding the daily warm-up threshold is seamlessly diverted to the warm shared IP pool or SmartHost relay.
-* **Dual-Path SmartHost Routing:**
-  * **Direct Route:** Corporate correspondence leaves via clean local IPs (Shared Pool or Dedicated IP).
-  * **SmartHost Relay:** Bulk newsletters or untrusted senders are routed through Amazon SES, SendGrid, or custom authenticated relays.
-* **Leaky-Bucket Rate Limiter:**
-  * Tracks hourly sending frequency per mailbox in Redis.
-  * If a mailbox exceeds its assigned threshold (e.g. 200/hr), subsequent submission requests are rejected with `451 4.7.1 Message rate limit exceeded. Try again in X minutes.`
+### Layer 3: Outbound Delivery & SmartHost Relay Layer
+* **Outbound Router:** Postfix handles all outbound mail submission via Ports 25/587/465. SmartHost routing rules (direct vs SES/SendGrid/custom relay) are maintained by the affinmail-api backend (`/api/v1/domains/{domain}`, `outboundRoute` field: `direct`, `relay_ses`, `relay_sendgrid`, `relay_custom`) and applied at queue time.
+* **Multi-IP & Dedicated IP:** Domain-to-IP assignment is tracked in PostgreSQL (`domains.assigned_ip_id`, `ip_pools` table) and exposed through `POST /api/v1/ippools/assign` (affinmail-api). Dedicated IP warm-up schedules (`ip_warmup_schedules` table) and RBL guard tables exist in schema but outbound egress IP rotation is not yet enforced in Postfix at runtime.
+* **SmartHost Relay:** External relay hosts (Amazon SES, SendGrid, custom) are configurable per domain via the Admin API; no external relay host is currently configured on this host.
+* **Leaky-Bucket Rate Limiter:** Tracks hourly sending frequency per mailbox in Redis (key `ratelimit:send:<mailbox_id>`); enforces per-mailbox caps via the affinmail-api rate-limit middleware (`429` on excess).
 
 ### Layer 4: Enterprise Persistence & Dynamic Storage Tier
-* **PostgreSQL 16:**
-  * Stores domains, mailboxes, aliases, routing configuration, Sieve scripts, and message metadata.
-  * Leverages GIN indexes for rapid full-text search across email headers, subjects, and text bodies.
-* **Redis 7:**
-  * In-memory cache for Leaky-Bucket counters, active JMAP/WebSocket session tracking, and temporary token blacklists.
-* **Dynamic Pluggable Blob Storage Engine (Local, S3, SFTP):**
-  * Content-addressable raw message payloads (`.eml`) and attachments are abstracted behind Stalwart's unified blob driver, allowing administrators to hot-switch backends via environment configuration:
-    1. **Local Filesystem:** High-performance direct NVMe SSD storage (`/var/lib/stalwart/blobs`).
-    2. **S3-Compatible Object Storage:** AWS S3, Cloudflare R2, MinIO, Wasabi, or Backblaze B2 via standard REST S3 endpoints with automated credential handling.
-    3. **SFTP / Remote Storage Box:** Secure remote storage over SFTP/SSHFS (e.g. Hetzner Storage Box) mounted via high-performance FUSE or remote SSH protocol, separating compute from large-scale email storage.
-  * **SHA-256 Deduplication:** Across all storage backends, identical attachments across multiple recipients are stored only once.
+ * **PostgreSQL 18 (18.6):**
+   * Stores domains, mailboxes, aliases, routing configuration, Sieve scripts, message metadata, and full-text search indexes (GIN on `tsv_content`).
+ * **Redis 8 (v8.0.5):**
+   * In-memory cache for Leaky-Bucket counters, active WebSocket session tracking, transient sessions, and rate limit states.
+ * **Blob Storage (Local):**
+   * Raw email payloads and attachments are stored under `/var/www/affinmail/data/blobs` (content-addressable SHA-256 with two-level prefix sharding). S3/SFTP backends are specified in schema but not currently active on this host.
 
 ### Layer 5: JMAP & Management API Tier
 * **JMAP (RFC 8620 Core & RFC 8621 Mail):**

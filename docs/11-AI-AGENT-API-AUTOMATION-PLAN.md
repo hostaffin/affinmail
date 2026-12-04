@@ -16,18 +16,18 @@ This document outlines the complete architectural plan, endpoint specifications,
 
 ### 2.1 Security Model
 * **Transport:** TLS 1.3 encrypted HTTPS on port `2087` (proxied by Caddy).
-* **Header:** `Authorization: Bearer <STALWART_ADMIN_SECRET>`
+* **Header:** `Authorization: Bearer <AFFINMAIL_ADMIN_TOKEN>` (Admin REST API) or `X-Server-API-Key` (Hostaffin compatibility).
 * **Audit Trail:** Every action executed by the AI Agent must pass an `X-Agent-ID: <agent_name>` header and is logged to `/opt/affinmail/logs/admin-agent-audit.log`.
 * **Rate Limiting:** Managed natively via Redis 7 Leaky-Bucket (120 req/minute per agent token).
 
 ```
 [ AI Agent Engine ] ──── (HTTPS :2087 + Bearer Token) ────> [ Caddy Reverse Proxy ]
-                                                                     │
-                                                        [ Stalwart Admin API :8080 ]
-                                                                     │
-                                                   ┌─────────────────┴─────────────────┐
-                                                   ▼                                   ▼
-                                            [ PostgreSQL 16 ]                   [ Redis 7 Cache ]
+                                                                      │
+                                                                          [ AffinMail Admin API (affinmail-api) :127.0.0.1:8090 ]
+                                                                                                      │
+                                                                                          ┌─────────────────┴─────────────────┐
+                                                                                          ▼                                   ▼
+                                                                                   [ PostgreSQL 18 ]                   [ Redis 8 Cache ]
 ```
 
 ---
@@ -167,7 +167,7 @@ When a new dedicated IPv4 is deployed, the AI Agent monitors outbound volume dai
 ### 5.3 Workflow C: Self-Healing & Anomaly Recovery
 * Agent polls `admin_get_system_health` every 60 seconds.
 * If PostgreSQL disk usage > 90%: Agent triggers `admin_switch_storage_tier("s3")` to offload blobs to Cloudflare R2 immediately.
-* If Port 25 listener stalls: Agent calls `admin_trigger_auto_repair()` to restart Stalwart unit and verifies socket binding.
+* If Port 25 listener stalls: Agent calls `admin_trigger_auto_repair()` to restart the affinmail-api service and verifies socket binding.
 
 ---
 

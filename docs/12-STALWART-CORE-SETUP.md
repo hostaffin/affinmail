@@ -1,8 +1,7 @@
 # 12 — Stalwart Core Setup (v1.2.0)
 
-Status: **deployed and verified** on the AffinMail VPS, 2026-11-24.
-Scope: mail core only (SMTP submission, IMAP/POP3, JMAP, local delivery, DKIM keys).
-Nothing in this document enables outbound internet mail.
+Status: **historical** — evaluated and removed from the live AffinMail stack (2026-11-24).
+Current live stack: Postfix (MTA, SMTP 25/465/587) + Dovecot (IMAP/POP3 143/993) + Rspamd (spam filtering, milter, DKIM signing, Bayes) + Caddy (reverse proxy, ports 80/443/2083/2087) + affinmail-api (Rust JMAP/REST backend on 127.0.0.1:8090). Nothing in this document reflects the current production deployment.
 
 ## 1. Stalwart 1.2 configuration model
 
@@ -182,24 +181,7 @@ Reproduce with `/tmp/am_mail_test.py` (reads `TEST_PASSWORD` from
 `/etc/stalwart/local-secrets.txt`; never prints it) and the `curl` commands above.
 
 ## 8. Operational notes
-
-- Service: `systemctl status stalwart`, unit `stalwart.service`, binary
-  `/usr/local/bin/stalwart --config=/etc/stalwart/config.json`, runs as `stalwart`.
-- Logs: `journalctl -u stalwart`, plus `/var/log/stalwart/stalwart.log.YYYY-MM-DD`.
-- Secrets file: `/etc/stalwart/local-secrets.txt` — `chmod 600`, `root:stalwart`.
-  Contains admin and test passwords plus the pinned bootstrap credential.
-- Backups taken before edits: `/etc/stalwart/stalwart.env.bak-20261124`.
-- `/var/www/affinmail/deploy/config.json` is the secret-free install template.
-- Setup automation: `/var/www/affinmail/scripts/stalwart_setup.py` (stdlib only;
-  reads the admin password from `/etc/stalwart/local-secrets.txt` or `$AM_ADMIN_PW`
-  and the DB password from `deploy/.env` or `$STALWART_DB_PASSWORD`).
-
-### Known issues / deviations
-
-1. `https` listener on :443 cannot bind (frankenphp). Not fixed by design.
-2. No `x:Certificate` assigned; implicit-TLS listeners use Stalwart's generated
-   self-signed certificate until a real one is uploaded.
-3. `deploy/stalwart.toml` is stale 0.x-era config, kept for reference only; the
-   running 1.2 server ignores it.
-4. Test accounts `alice`/`bob` are for local verification; delete with
-   `x:Account/set {"destroy":["c","d"]}` when no longer needed.
+- Stalwart is **not** part of the live AffinMail stack (no `stalwart.service` unit, no `/usr/local/bin/stalwart` binary). Mail core is Postfix + Dovecot + Rspamd. Logs for live services: `journalctl -u postfix`, `journalctl -u dovecot`, `journalctl -u rspamd`, `journalctl -u caddy`.
+- `deploy/stalwart.toml` is stale 0.x-era config, kept for reference only; the live stack ignores it.
+- `deploy/config.json` is the secret-free Stalwart install template (historical only).
+- Setup automation `/var/www/affinmail/scripts/stalwart_setup.py` (stdlib only; historical).

@@ -4,9 +4,9 @@
 
 ## 1. Module Overview
 * **Module Name:** `AffinMail`
-* **Driver Location:** `app/Modules/Servers/AffinMail/AffinMail.php`
+* **Driver Location:** `driver/AffinMail/` (`driver/AffinMail/templates/` holds `clientarea.tpl` and `adminservicestab.tpl`)
 * **Compatibility:** Hostaffin Billing Platform / WHMCS 8.x+ Standard Module Architecture
-* **Purpose:** Fully automate the creation, suspension, package changes, quota synchronization, passwordless SSO, and DNS guidance for AffinMail accounts directly within Hostaffin.
+* **Purpose:** Automate the creation, suspension, package changes, quota synchronization, passwordless SSO, and DNS guidance for AffinMail accounts directly within Hostaffin. Module installation drops `driver/AffinMail/*` into the Hostaffin `modules/servers/AffinMail/` directory.
 
 ---
 
@@ -78,7 +78,7 @@ Exports custom package configuration inputs to the Hostaffin Product configurati
 2. Allocates IP address based on `ip_assignment`:
    - If `dedicated`: Claims an available dedicated IPv4 from `ip_pools` table, binds it to domain, and enrolls domain into `ip_warmup_schedules`.
    - If `shared`: Binds domain to the cluster's active shared rotational IP pool.
-3. Invokes Stalwart REST API `POST /api/v1/domains` with the assigned egress IP.
+3. Invokes the AffinMail Admin REST API `POST /api/v1/domains` with the assigned egress IP.
 4. Automatically provisions a 2048-bit DKIM keypair for the client domain.
 5. Creates the primary administrator mailbox via `POST /api/v1/mailboxes`.
 6. Sets initial quota, hourly rate limit, and outbound route.
@@ -100,7 +100,7 @@ Calls `POST /api/v1/mailboxes/{email}/password` with the newly generated passwor
 Triggered when a customer upgrades/downgrades their plan in Hostaffin. Updates mailbox storage quota, attachment limits, and rate limits dynamically without mailbox recreation.
 
 ### Method 9: `affinmail_TestConnection(array $params)`
-Pings Stalwart Admin REST API endpoint `GET /api/v1/health` with `serveraccesshash` / API key to verify connectivity from the Hostaffin server.
+Pings the AffinMail Admin REST API endpoint `GET /api/v1/health` with the admin API token to verify connectivity from the Hostaffin server.
 
 ### Method 10: `affinmail_UsageUpdate(array $params)`
 Executes via Hostaffin nightly cron:
@@ -117,7 +117,7 @@ Renders an administrative diagnostic panel inside Hostaffin Admin with live stor
 Saves admin manual overrides (e.g. manually flipping an account from `direct` to `relay_ses`).
 
 ### Method 14: `affinmail_LoginToControlPanel(array $params)`
-Redirects Hostaffin administrator into the Stalwart Web Console using superadmin SSO.
+Redirects Hostaffin administrator into the AffinMail Admin Panel using superadmin SSO.
 
 ### Method 15: `affinmail_AdminCustomButtonArray()`
 Provides administrative action buttons: "Re-generate DKIM Keys", "Flush Rate Limit", "Sync Usage Now".
@@ -132,10 +132,10 @@ Extends subscription validity; checks if account was suspended for non-payment a
 Retrieves granular per-mailbox disk consumption breakdown for display in client dashboards.
 
 ### Method 19: `affinmail_SyncDkimRecords(array $params)`
-Fetches newly rotated or created DKIM public keys from Stalwart and caches them in Hostaffin.
+Fetches newly rotated or created DKIM public keys from the AffinMail Admin API and caches them in Hostaffin.
 
 ### Method 20: `affinmail_GenerateSsoToken(array $params)`
-Calls Stalwart `POST /api/v1/auth/sso-token`, returns single-use signed JWT URL and redirects customer's browser.
+Calls the AffinMail Admin API `POST /api/v1/auth/sso-token`, returns single-use signed JWT URL and redirects customer's browser.
 
 ---
 

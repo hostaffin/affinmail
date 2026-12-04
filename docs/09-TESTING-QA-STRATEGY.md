@@ -6,7 +6,7 @@
 
 AffinMail's QA philosophy prioritizes deterministic validation of protocol compliance, deliverability scoring, data safety, and responsive UI performance:
 1. **Unit & Component Testing:** Fast, isolated testing for React components, TipTap editor extensions, keyboard hooks, and attachment size validators.
-2. **Integration Testing:** Validation of PostgreSQL transactions, Redis Leaky-Bucket counters, JMAP batched method execution, and Hostaffin driver lifecycle routines.
+2. **Integration Testing:** Validation of PostgreSQL transactions, Redis Leaky-Bucket counters, JMAP batched method execution via the affinmail-api backend, and Hostaffin driver lifecycle routines.
 3. **End-to-End (E2E) Testing:** Playwright suites simulating full user journeys from Hostaffin 1-click SSO into Webmail inbox reading, composing with attachments, and dark mode toggling.
 4. **Deliverability & Compliance Testing:** Automated checking of SPF, DKIM, DMARC, PTR, and Spamhaus scores.
 5. **Load & Concurrency Testing:** k6 and Locust scenarios testing 5,000 concurrent WebSocket and JMAP sessions.

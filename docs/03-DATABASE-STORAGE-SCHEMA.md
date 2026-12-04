@@ -4,13 +4,13 @@
 
 ## 1. Overview
 AffinMail employs a hybrid storage strategy:
-* **Relational Database (PostgreSQL 16):** Domains, accounts, quotas, aliases, Sieve scripts, routing rules, email index metadata, and GIN full-text search.
-* **In-Memory Cache (Redis 7):** Leaky-bucket outbound counters, active JMAP/WebSocket connections, rate limiting states, and transient sessions.
-* **Blob Object Storage (NVMe / S3):** Raw `.eml` RFC 5322 MIME messages and decoupled binary attachments with SHA-256 deduplication.
+* **Relational Database (PostgreSQL 18):** Domains, mailboxes, aliases, quotas, Sieve scripts, routing rules, email index metadata, and GIN full-text search. This is the application/billing database; Dovecot/Postfix use separate authentication stores.
+* **In-Memory Cache (Redis 8):** Leaky-bucket outbound counters, active WebSocket connections, rate limiting states, and transient sessions.
+* **Blob Object Storage (Local NVMe / S3 / SFTP):** Raw `.eml` RFC 5322 MIME messages and decoupled binary attachments with SHA-256 deduplication. Default local path: `/var/www/affinmail/data/blobs`.
 
 ---
 
-## 2. PostgreSQL 16 Schema (DDL)
+## 2. PostgreSQL 18 Schema (DDL)
 
 ```sql
 -- Enable necessary extensions
@@ -206,9 +206,11 @@ CREATE TABLE usage_records (
 CREATE INDEX idx_usage_domain_date ON usage_records(domain_id, recorded_at);
 ```
 
+> **Source check:** `psql --version` → PostgreSQL 18.6; `redis-server --version` → Redis 8.0.5; blob path `/var/www/affinmail/data/blobs` per `STORAGE_LOCAL_PATH` in `api/.env.example`; Dovecot/Postfix auth uses their own stores, not this `mailboxes` table.
+
 ---
 
-## 3. Redis 7 Key Structures & In-Memory Patterns
+## 3. Redis 8 Key Structures & In-Memory Patterns
 
 | Key Pattern | Data Structure | TTL | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -226,7 +228,7 @@ CREATE INDEX idx_usage_domain_date ON usage_records(domain_id, recorded_at);
 Raw email payloads (`.eml`) and file attachments are strictly decoupled from PostgreSQL and handled by a content-addressable Blob Storage driver. The system allows administrators to seamlessly switch backends via configuration without altering application code:
 
 ```
-                      Stalwart Storage Driver
+                       AffinMail Blob Driver
                                  │
          ┌───────────────────────┼───────────────────────┐
          ▼                       ▼                       ▼
@@ -243,12 +245,12 @@ Raw email payloads (`.eml`) and file attachments are strictly decoupled from Pos
   ```toml
   [storage.blob]
   type = "fs"
-  path = "/var/lib/stalwart/blobs"
+  path = "/var/www/affinmail/data/blobs"
   ```
 * **Directory Layout:**
   Blobs are addressed using their SHA-256 digest with two-level prefix sharding:
   ```
-  /var/lib/stalwart/blobs/
+  /var/www/affinmail/data/blobs/
     ├── 3a/
     │   └── 7f/
     │       └── 3a7f4c919d80d... (MIME Raw Payload or Attachment)
@@ -274,16 +276,16 @@ Raw email payloads (`.eml`) and file attachments are strictly decoupled from Pos
 * **FUSE Mount Configuration:**
   ```bash
   sshfs -o allow_other,default_permissions,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,cache=yes,kernel_cache \
-    uXXXXXX@uXXXXXX.your-storagebox.de:/home/affinmail-blobs /var/lib/stalwart/blobs
+    uXXXXXX@uXXXXXX.your-storagebox.de:/home/affinmail-blobs /var/www/affinmail/data/blobs
   ```
-* **Stalwart Direct SFTP Integration:**
+* **Blob Storage SFTP Integration:**
   ```toml
   [storage.blob]
   type = "sftp"
   host = "uXXXXXX.your-storagebox.de"
   port = 23
   user = "uXXXXXX"
-  key-path = "/etc/stalwart/sftp_id_rsa"
+  key-path = "<sftp_private_key_path>"
   remote-path = "/home/affinmail-blobs"
   ```
 
