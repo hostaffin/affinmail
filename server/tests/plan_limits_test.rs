@@ -81,7 +81,7 @@ async fn wipe(client: &Client, domain: &str) {
 }
 
 fn app_with_domain_session(domain_id: i32, token: &str, domain: &str) -> Router {
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     state.domain_sessions.write().unwrap().insert(
         token.to_string(),
         DomainSession {
@@ -257,7 +257,7 @@ async fn client_api_enforces_mailbox_limit() {
     let client = db(&url).await;
     let domain = "scratch-p3-client-limit.example.invalid";
     let _id = seed_domain(&client, domain, 1, 102400).await;
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     let (status, body) = call(
         &app,
@@ -287,7 +287,7 @@ async fn client_api_enforces_mailbox_limit() {
 #[tokio::test]
 async fn domain_endpoint_requires_domain_tier() {
     // No database needed: the handler rejects before any query runs.
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
     let body = json!({ "email": "x@no-auth.example.invalid", "password": "password12" });
 
     let (status, _) = call(&app, "POST", "/api/v1/domain/mailboxes", None, Some(body.clone())).await;

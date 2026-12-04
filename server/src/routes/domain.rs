@@ -73,13 +73,45 @@ pub struct LoginPayload {
 /// POST /api/v1/domain/login — provisioning email + password.
 pub async fn login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<LoginPayload>,
 ) -> Result<impl IntoResponse, ApiErr> {
+    // F1: throttle by client IP + email before touching the DB.
+    let ip = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|s| s.trim().to_string())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string());
+    let throttle_key = format!("domain|{ip}|{}", payload.email.trim().to_lowercase());
+    match state.login_throttle.check(&throttle_key) {
+        crate::login_guard::Gate::Locked { retry_after_secs } => {
+            return Err(err(
+                429,
+                format!("Too many failed logins; retry after {retry_after_secs}s"),
+            ));
+        }
+        crate::login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
+
     let client = crate::provision_db::connect_db().await.map_err(db_err)?;
     let (domain_id, domain) =
         crate::domain_panel::verify_owner(&client, payload.email.trim(), &payload.password)
             .await
-            .ok_or_else(|| err(401, "Invalid domain credentials"))?;
+            .ok_or_else(|| {
+                state.login_throttle.record_failure(&throttle_key);
+                err(401, "Invalid domain credentials")
+            })?;
+    state.login_throttle.record_success(&throttle_key);
     let token = format!("aff_dom_{}", uuid::Uuid::new_v4().simple());
     state.domain_sessions.write().unwrap().insert(
         token.clone(),

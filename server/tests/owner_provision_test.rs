@@ -110,7 +110,7 @@ async fn admin_create_domain_provisions_owner_and_login_works() {
     let Some(url) = arm_db() else {
         return;
     };
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
     let domain = "scratch-p2-admin.example.invalid";
     wipe(&url, domain).await;
 
@@ -199,7 +199,7 @@ async fn admin_owner_reset_endpoint_generates_credential() {
     let Some(url) = arm_db() else {
         return;
     };
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
     let domain = "scratch-p2-reset.example.invalid";
     wipe(&url, domain).await;
 
@@ -265,7 +265,7 @@ async fn provision_create_account_provisions_owner() {
     let Some(url) = arm_db() else {
         return;
     };
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
     let domain = "scratch-p2-acct.example.invalid";
     let admin_email = "admin@scratch-p2-acct.example.invalid";
     wipe(&url, domain).await;
@@ -316,7 +316,7 @@ async fn provision_create_account_provisions_owner() {
 #[tokio::test]
 async fn owner_endpoints_require_admin_tier() {
     // No database needed: the auth guard rejects before any handler runs.
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // No credentials at all.
     let (status, _) = call(
@@ -340,7 +340,7 @@ async fn owner_endpoints_require_admin_tier() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     // A domain-owner session is a LOWER tier: it must not reach admin routes.
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     seed_domain_session(&state, "aff_dom_lower", "affinmail.local", "owner@affinmail.local");
     let lower = create_app(state);
     let (status, _) = call(

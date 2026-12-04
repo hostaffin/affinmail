@@ -7,6 +7,7 @@ pub mod security_keys;
 pub mod spam_prefs;
 pub mod panel_auth;
 pub mod domain_panel;
+pub mod login_guard;
 pub mod stats;
 pub mod state;
 pub mod totp;
@@ -20,7 +21,7 @@ use axum::{
     Router,
 };
 use state::AppState;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
 use crate::types::ErrorResponse;
 use axum::{
@@ -34,8 +35,16 @@ use chrono::Utc;
 
 
 pub fn create_app(state: AppState) -> Router {
+    // F5: explicit origin allowlist, no wildcard and no credentials. Ports
+    // default to the standard HTTPS port when the origin has no explicit port.
+    let origins = [
+        "https://affinmail.hostaffin.com".parse().unwrap(),
+        "https://affinmail.hostaffin.com:443".parse().unwrap(),
+        "https://affinmail.hostaffin.com:2083".parse().unwrap(),
+        "https://affinmail.hostaffin.com:2087".parse().unwrap(),
+    ];
     let cors = CorsLayer::new()
-        .allow_origin(Any)
+        .allow_origin(AllowOrigin::list(origins))
         .allow_methods(Any)
         .allow_headers(Any);
 

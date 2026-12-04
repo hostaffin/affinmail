@@ -3,7 +3,7 @@
 //   2. :2083 owner  -> webmail as the mailbox
 //
 // These run against the in-memory seed state (no database needed): the
-// domain "affinmail.local" and mailbox "mb_1" come from AppState::new().
+// domain "affinmail.local" and mailbox "mb_1" come from AppState::new_for_tests().
 // Tokens are one-time, 5-minute, and mintable only from the tier above.
 
 use affinmail_server::{
@@ -62,7 +62,7 @@ fn seed_domain_session(state: &AppState, token: &str, domain: &str, email: &str)
 
 #[tokio::test]
 async fn domain_sso_mint_requires_admin_tier() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // No credentials at all.
     let (status, _) = call(
@@ -76,7 +76,7 @@ async fn domain_sso_mint_requires_admin_tier() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     // A domain-owner session is a LOWER tier and must not mint domain SSO.
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     seed_domain_session(&state, "aff_dom_lower", "affinmail.local", "owner@affinmail.local");
     let lower_app = create_app(state);
     let (status, _) = call(
@@ -113,7 +113,7 @@ async fn domain_sso_mint_requires_admin_tier() {
 
 #[tokio::test]
 async fn admin_to_domain_panel_then_owner_to_webmail() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // Hop 1: admin mints a domain-owner token.
     let (status, minted) = call(
@@ -198,7 +198,7 @@ async fn admin_to_domain_panel_then_owner_to_webmail() {
 
 #[tokio::test]
 async fn mailbox_sso_mint_requires_owner_session_and_own_domain() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // Admin token is the tier ABOVE; it must not mint mailbox SSO directly.
     let (status, _) = call(
@@ -223,7 +223,7 @@ async fn mailbox_sso_mint_requires_owner_session_and_own_domain() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     // Owner of another domain gets a 404 for this mailbox.
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     seed_domain_session(&state, "aff_dom_other", "other.example", "owner@other.example");
     let other_app = create_app(state);
     let (status, _) = call(
@@ -237,7 +237,7 @@ async fn mailbox_sso_mint_requires_owner_session_and_own_domain() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 
     // Unknown mailbox in the caller's own domain.
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     seed_domain_session(&state, "aff_dom_ok", "affinmail.local", "owner@affinmail.local");
     let own_app = create_app(state);
     let (status, _) = call(
@@ -253,7 +253,7 @@ async fn mailbox_sso_mint_requires_owner_session_and_own_domain() {
 
 #[tokio::test]
 async fn expired_and_malformed_tokens_rejected() {
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     let now = chrono::Utc::now().timestamp();
     state.domain_sso_tokens.write().unwrap().insert(
         "dsso_expired".to_string(),

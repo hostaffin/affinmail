@@ -59,6 +59,14 @@ async fn verify_credentials(email: &str, password: &str) -> bool {
         .is_ok()
 }
 
+/// F2: mailbox exists AND the password is accepted, with both checks always
+/// running so timing does not reveal whether the address exists.
+async fn authenticate_pair(email: &str, password: &str) -> bool {
+    let existed = mailbox_exists(email).await;
+    let creds_ok = verify_credentials(email, password).await;
+    existed && creds_ok
+}
+
 fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, "invalid email or password").into_response()
 }
@@ -70,10 +78,12 @@ fn unauthorized() -> Response {
 /// the no-session dispatcher instead of depending on the vault.
 pub async fn authenticate_credentials(headers: &HeaderMap) -> Option<(String, String)> {
     let (email, password) = parse_basic(headers)?;
-    if !mailbox_exists(&email).await {
-        return None;
-    }
-    if !verify_credentials(&email, &password).await {
+    // F2: always run the (expensive) credential check, even for an address
+    // that is not in mail_users, so unknown accounts cost the same as known
+    // ones. The mailbox existence is only one of the conditions.
+    let existed = mailbox_exists(&email).await;
+    let creds_ok = verify_credentials(&email, &password).await;
+    if !existed || !creds_ok {
         return None;
     }
     Some((email, password))
@@ -91,10 +101,7 @@ pub async fn session(headers: HeaderMap) -> Response {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !mailbox_exists(&email).await {
-        return unauthorized();
-    }
-    if !verify_credentials(&email, &password).await {
+    if !authenticate_pair(&email, &password).await {
         return unauthorized();
     }
 
@@ -138,7 +145,7 @@ pub async fn upload(
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !mailbox_exists(&email).await || !verify_credentials(&email, &password).await {
+    if !authenticate_pair(&email, &password).await {
         return unauthorized();
     }
     if account != email {
@@ -182,10 +189,7 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !mailbox_exists(&email).await {
-        return unauthorized();
-    }
-    if !verify_credentials(&email, &password).await {
+    if !authenticate_pair(&email, &password).await {
         return unauthorized();
     }
 
@@ -554,7 +558,7 @@ pub async fn download(
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !mailbox_exists(&email).await || !verify_credentials(&email, &password).await {
+    if !authenticate_pair(&email, &password).await {
         return unauthorized();
     }
     if account_id != email {

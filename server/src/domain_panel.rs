@@ -184,12 +184,22 @@ pub async fn verify_owner(
             &[&email],
         )
         .await
-        .ok()??;
-    let hash: String = row.get(1);
-    if bcrypt::verify(password, &hash).unwrap_or(false) {
-        Some((row.get(0), row.get(2)))
-    } else {
-        None
+        .ok()?;
+    // F2: always run one bcrypt verify, even for an unknown email.
+    let (hash, resolved) = match row {
+        Some(r) => (
+            r.get::<_, String>(1),
+            Some((r.get::<_, i32>(0), r.get::<_, String>(2))),
+        ),
+        None => (
+            crate::panel_auth::DUMMY_BCRYPT_HASH.to_string(),
+            None,
+        ),
+    };
+    let ok = bcrypt::verify(password, &hash).unwrap_or(false);
+    match (ok, resolved) {
+        (true, Some(v)) => Some(v),
+        _ => None,
     }
 }
 

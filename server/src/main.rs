@@ -3,6 +3,15 @@ use std::net::SocketAddr;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // F12: fail fast when the mandatory secrets are absent. No in-code
+    // fallback is used anywhere.
+    for var in ["ADMIN_TOKEN", "JWT_SECRET"] {
+        if std::env::var(var).map(|v| v.trim().is_empty()).unwrap_or(true) {
+            eprintln!("FATAL: {var} must be set to a non-empty value");
+            std::process::exit(1);
+        }
+    }
+
     let port = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse::<u16>().ok())
@@ -28,7 +37,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(affinmail_server::schedule::run_dispatcher());
     let app = create_app(state);
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    // F10: loopback-only bind (defence in depth; the reverse proxy fronts it).
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
     println!("============================================================");
     println!("      AffinMail 100% Native Rust Backend Server             ");
     println!("   Zero PHP - Zero Docker - High-Performance Sovereign     ");

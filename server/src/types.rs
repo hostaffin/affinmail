@@ -234,6 +234,8 @@ pub struct AdminSession {
     pub username: String,
     pub ip: String,
     pub created_at: String,
+    /// F3: Unix timestamp after which the session is rejected.
+    pub expires_at: i64,
 }
 
 /// Post-migration batch 4: a :2083 domain-panel session, scoped to one

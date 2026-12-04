@@ -9,7 +9,7 @@ use tower::ServiceExt;
 
 #[tokio::test]
 async fn test_health_and_stats() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // Test GET /api/v1/health
     let response = app
@@ -26,8 +26,9 @@ async fn test_health_and_stats() {
     assert_eq!(response.status(), StatusCode::OK);
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     let body: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(body["status"], "healthy");
-    assert_eq!(body["runtime"], "100% Native Rust (Zero PHP, Zero Docker)");
+    // F8: public health is liveness only.
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body.as_object().unwrap().len(), 1, "health leaked detail: {body}");
 
     // Test GET /api/v1/stats
     let response = app
@@ -49,7 +50,7 @@ async fn test_health_and_stats() {
 
 #[tokio::test]
 async fn test_provisioning_lifecycle() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // 1. List Plans
     let response = app
@@ -185,7 +186,7 @@ async fn test_provisioning_lifecycle() {
 
 #[tokio::test]
 async fn test_client_self_service_and_configs() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // 1. Client Dashboard
     let response = app
@@ -317,7 +318,7 @@ async fn test_client_self_service_and_configs() {
 
 #[tokio::test]
 async fn test_admin_and_queue_operations() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // 1. List Domains
     let response = app
@@ -490,7 +491,7 @@ fn json_request(method: &str, uri: &str, payload: Value) -> Request<Body> {
 
 #[tokio::test]
 async fn test_distribution_lists_crud() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // GET seeded list
     let (status, body) = json_response(
@@ -623,7 +624,7 @@ async fn test_distribution_lists_crud() {
 
 #[tokio::test]
 async fn test_password_policy_and_enforcement() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // GET default policy
     let (status, body) = json_response(
@@ -767,7 +768,7 @@ async fn test_password_policy_and_enforcement() {
 
 #[tokio::test]
 async fn test_2fa_totp_enrolment_flow() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // Initially disabled
     let (status, body) = json_response(
@@ -917,7 +918,7 @@ async fn test_2fa_totp_enrolment_flow() {
 
 #[tokio::test]
 async fn test_admin_bounces_endpoint() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // GET /api/v1/admin/bounces without auth → 401
     let response = app
@@ -972,7 +973,7 @@ async fn test_admin_bounces_endpoint() {
 
 #[tokio::test]
 async fn test_domains_never_expose_dkim_private_key() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     let response = app
         .clone()
@@ -1002,7 +1003,7 @@ async fn test_domains_never_expose_dkim_private_key() {
 
 #[tokio::test]
 async fn test_admin_aliases_list_ok() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // Pathless admin route: used to 500 (Path extractor with no path param).
     let (status, body) = json_response(
@@ -1046,7 +1047,7 @@ async fn test_admin_aliases_list_ok() {
 
 #[tokio::test]
 async fn test_auto_suspend_endpoints_require_auth() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     // POST evaluate without auth → 401
     let (status, _) = json_response(
@@ -1086,7 +1087,7 @@ async fn test_auto_suspend_endpoints_require_auth() {
 
 #[tokio::test]
 async fn test_auto_suspend_evaluate_shape() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
 
     let (status, body) = json_response(
         app,
@@ -1107,7 +1108,7 @@ async fn test_auto_suspend_evaluate_shape() {
 
 #[tokio::test]
 async fn test_unsuspend_clears_outbound_flag() {
-    let state = AppState::new();
+    let state = AppState::new_for_tests();
     // Simulate a prior auto-suspension on the scratch/seed domain.
     {
         let mut domains = state.domains.write().unwrap();
@@ -1167,7 +1168,7 @@ async fn test_unsuspend_clears_outbound_flag() {
 
 #[tokio::test]
 async fn test_suspension_endpoint_unknown_domain_404() {
-    let app = create_app(AppState::new());
+    let app = create_app(AppState::new_for_tests());
     let (status, _) = json_response(
         app,
         Request::builder()

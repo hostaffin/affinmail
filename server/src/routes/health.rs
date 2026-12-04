@@ -23,16 +23,10 @@ async fn extract_api_key(
     api_keys.get(token).map(|k| k.id.clone())
 }
 
+/// GET /api/v1/health — public liveness only (F8). Component detail
+/// (DB/Redis/Stalwart) is exposed on the authenticated stats endpoints.
 pub async fn health_check(State(_state): State<AppState>) -> impl IntoResponse {
-    Json(json!({
-        "status": "healthy",
-        "engine": "Rust Stalwart Sovereign Engine",
-        "runtime": "100% Native Rust (Zero PHP, Zero Docker)",
-        "database": "connected",
-        "redis": "connected",
-        "stalwart": "online",
-        "timestamp": chrono::Utc::now().to_rfc3339()
-    }))
+    Json(json!({ "status": "ok" }))
 }
 
 pub async fn stats_overview(

@@ -67,6 +67,24 @@ pub async fn admin_login(
     let ip = client_ip(&headers);
     let ua = client_ua(&headers);
 
+    // F1: throttle by client IP + username before doing any work.
+    let throttle_key = format!("panel|{ip}|{u}");
+    match state.login_throttle.check(&throttle_key) {
+        crate::login_guard::Gate::Locked { retry_after_secs } => {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(ErrorResponse::new(
+                    429,
+                    format!("Too many failed logins; retry after {retry_after_secs}s"),
+                )),
+            ));
+        }
+        crate::login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
+
     // Post-migration batch 3: real verification against panel_admins
     // (bcrypt). No in-code fallback — an empty table means login is closed.
     let verified_role = if crate::provision_db::database_configured() {
@@ -78,6 +96,7 @@ pub async fn admin_login(
         None
     };
     if let Some(role) = verified_role {
+        state.login_throttle.record_success(&throttle_key);
         let token = format!("aff_adm_{}", uuid::Uuid::new_v4().simple());
         let ts = chrono::Utc::now().to_rfc3339();
 
@@ -97,6 +116,7 @@ pub async fn admin_login(
                 username: u.clone(),
                 ip,
                 created_at: ts,
+                expires_at: chrono::Utc::now().timestamp() + 86400,
             },
         );
 
@@ -111,6 +131,7 @@ pub async fn admin_login(
             }
         })))
     } else {
+        state.login_throttle.record_failure(&throttle_key);
         state.login_log.write().unwrap().push(crate::types::LoginEvent {
             ts: chrono::Utc::now().to_rfc3339(),
             username: u,
@@ -414,45 +435,17 @@ pub async fn sso_exchange(
             {
                 entry.ended_at = Some(chrono::Utc::now().to_rfc3339());
             }
-            // Best-effort: recover the mailbox password from the vault so the
-            // webmail can log in directly. If unavailable, degrade gracefully.
-            let mut password_available = false;
-            let mut password: Option<String> = None;
-            if crate::provision_db::database_configured() {
-                if let Ok(client) = crate::provision_db::connect_db().await {
-                    let _ = crate::provision_db::ensure_vault_column(&client).await;
-                    if let Ok(Some(row)) = client
-                        .query_opt(
-                            "SELECT secret_vault FROM mail_users WHERE email = $1",
-                            &[&email],
-                        )
-                        .await
-                    {
-                        if let Some(blob) = row
-                            .try_get::<_, Option<String>>("secret_vault")
-                            .ok()
-                            .flatten()
-                        {
-                            if let Some(key) = crate::provision_db::vault_key_from_env() {
-                                if let Ok(pass) =
-                                    crate::routes::import_mail::decrypt_with_key(&key, &blob)
-                                {
-                                    password_available = true;
-                                    password = Some(pass);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // F7: never return the recoverable mailbox password. The caller
+            // gets a scoped, short-lived session token only. The vault is
+            // intentionally NOT read here.
             return Ok(Json(json!({
                 "status": "success",
                 "session_token": session_token,
                 "account_id": acct_id,
+                "expires_in": 86400,
                 "data": {
                     "email": email,
-                    "password": password,
-                    "password_available": password_available,
+                    "password_available": false,
                 }
             })));
         }

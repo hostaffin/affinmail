@@ -213,8 +213,16 @@ export const App: React.FC = () => {
         if (!res.ok || payload?.status === 'error') {
           throw new Error(payload?.error || `HTTP ${res.status}`);
         }
-        const { email, password } = payload.data as { email: string; password: string };
-        await login(email, password);
+        // F7: the exchange no longer returns the mailbox password. It returns a
+        // scoped session token instead; passwordless JMAP login is a separate
+        // change, so surface a clear message rather than logging in silently.
+        const data = payload.data as { email: string; password?: string; password_available?: boolean };
+        if (!data?.password) {
+          throw new Error(
+            'This SSO link is valid, but passwordless mailbox sign-in is not enabled yet. Please sign in normally.'
+          );
+        }
+        await login(data.email, data.password);
         try {
           sessionStorage.setItem('affinmail_sso_admin', email);
         } catch {

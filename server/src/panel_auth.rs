@@ -34,6 +34,13 @@ pub async fn ensure_table(client: &Client) -> Result<(), String> {
     Ok(())
 }
 
+/// F2: a fixed bcrypt hash used to equalise the cost of a login when the
+/// account does not exist. It is a real bcrypt hash of an unguessable value,
+/// not a credential; verifying against it keeps unknown-account logins on the
+/// same code path (and cost) as known ones.
+pub const DUMMY_BCRYPT_HASH: &str =
+    "$2b$10$RL1GCN3Z3qSC.N8ecGf0OuXzLce4XuFZm6ETFeVG3Cy5TrvQI/wEu";
+
 /// Verify panel credentials; on success returns the admin's role and
 /// stamps last_login_at.
 pub async fn verify_login(client: &Client, username: &str, password: &str) -> Option<String> {
@@ -44,19 +51,24 @@ pub async fn verify_login(client: &Client, username: &str, password: &str) -> Op
             &[&username],
         )
         .await
-        .ok()??;
-    let hash: String = row.get(0);
-    let role: String = row.get(1);
-    if bcrypt::verify(password, &hash).unwrap_or(false) {
-        let _ = client
-            .execute(
-                "UPDATE panel_admins SET last_login_at = now() WHERE username = $1",
-                &[&username],
-            )
-            .await;
-        Some(role)
-    } else {
-        None
+        .ok()?;
+    // Always run exactly one bcrypt verify, even when the username is absent.
+    let (hash, role) = match row {
+        Some(r) => (r.get::<_, String>(0), Some(r.get::<_, String>(1))),
+        None => (DUMMY_BCRYPT_HASH.to_string(), None),
+    };
+    let ok = bcrypt::verify(password, &hash).unwrap_or(false);
+    match (ok, role) {
+        (true, Some(role)) => {
+            let _ = client
+                .execute(
+                    "UPDATE panel_admins SET last_login_at = now() WHERE username = $1",
+                    &[&username],
+                )
+                .await;
+            Some(role)
+        }
+        _ => None,
     }
 }
 
@@ -130,7 +142,13 @@ pub async fn auth_guard(
         .unwrap_or("");
     let mut ok = !token.is_empty()
         && (token == state.admin_token
-            || state.admin_sessions.read().unwrap().contains_key(token));
+            || state
+                .admin_sessions
+                .read()
+                .unwrap()
+                .get(token)
+                .map(|s| s.expires_at > chrono::Utc::now().timestamp())
+                .unwrap_or(false));
     // Batch 4: domain sessions and domain API keys pass ONLY on the
     // domain panel surface; handlers re-check the domain scope.
     if !ok && req.uri().path().starts_with("/api/v1/domain/") {
@@ -166,4 +184,37 @@ pub fn session_username(state: &AppState, headers: &HeaderMap) -> Option<String>
         .unwrap()
         .get(token)
         .map(|s| s.username.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// F2: an unknown username must still pay the bcrypt cost, so a known and
+    /// an unknown account take comparable time. The dummy hash must itself be
+    /// a valid bcrypt hash (verify must not error before doing the work).
+    #[test]
+    fn unknown_account_runs_bcrypt_like_known_account() {
+        assert!(bcrypt::verify("anything", DUMMY_BCRYPT_HASH).unwrap_or(false) == false);
+
+        let real = bcrypt::hash("correct-horse-battery", 10).unwrap();
+        let t_known = Instant::now();
+        let _ = bcrypt::verify("wrong-password", &real).unwrap_or(false);
+        let known = t_known.elapsed();
+        let t_unknown = Instant::now();
+        let _ = bcrypt::verify("wrong-password", DUMMY_BCRYPT_HASH).unwrap_or(false);
+        let unknown = t_unknown.elapsed();
+
+        // Both must be well above the near-instant DB lookup (~sub-ms) and
+        // within a generous factor of each other.
+        let floor = Duration::from_millis(5);
+        assert!(known > floor, "known verify too fast: {known:?}");
+        assert!(unknown > floor, "unknown verify too fast: {unknown:?}");
+        let ratio = known.as_secs_f64() / unknown.as_secs_f64();
+        assert!(
+            (0.2..5.0).contains(&ratio),
+            "known/unknown verify ratio out of range: {known:?} vs {unknown:?}"
+        );
+    }
 }

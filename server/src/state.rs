@@ -57,10 +57,32 @@ pub struct AppState {
     pub password_policies: Arc<RwLock<HashMap<String, PasswordPolicy>>>,
     /// F-052: per-domain suspension records (domain name -> records).
     pub domain_suspensions: Arc<RwLock<HashMap<String, Vec<SuspensionRecord>>>>,
+    /// F1: progressive-delay / lockout store for panel and domain logins.
+    pub login_throttle: Arc<crate::login_guard::LoginThrottle>,
 }
 
 impl AppState {
+    /// Initialise from the process environment. F12: `ADMIN_TOKEN` and
+    /// `JWT_SECRET` are mandatory — `main()` checks them first and the
+    /// `expect`s here are the last line of defence, never a fallback value.
     pub fn new() -> Self {
+        Self::build()
+    }
+
+    /// Test-only constructor: supplies the deterministic fixture secrets so
+    /// integration tests can keep using them without touching the process
+    /// environment in production. Never call this from `main`.
+    pub fn new_for_tests() -> Self {
+        if std::env::var("ADMIN_TOKEN").is_err() {
+            std::env::set_var("ADMIN_TOKEN", "aff_adm_secret_token_2026");
+        }
+        if std::env::var("JWT_SECRET").is_err() {
+            std::env::set_var("JWT_SECRET", "test_jwt_secret_not_for_production");
+        }
+        Self::build()
+    }
+
+    fn build() -> Self {
         let now = chrono::Utc::now().to_rfc3339();
 
         let mut plans = HashMap::new();
@@ -265,10 +287,13 @@ impl AppState {
             },
         );
 
+        // F12: no in-code secret fallbacks. The process must supply both; a
+        // missing value is a hard startup failure. main() checks first so the
+        // operator gets a clean error instead of a panic backtrace.
         let admin_token = std::env::var("ADMIN_TOKEN")
-            .unwrap_or_else(|_| "aff_adm_secret_token_2026".to_string());
+            .expect("ADMIN_TOKEN must be set (no in-code fallback)");
         let jwt_secret = std::env::var("JWT_SECRET")
-            .unwrap_or_else(|_| "affinmail_jwt_super_secret_signing_key_2026".to_string());
+            .expect("JWT_SECRET must be set (no in-code fallback)");
 
         // The local node is real: health comes from the stats.rs probes.
         let mut server_nodes = HashMap::new();
@@ -325,6 +350,7 @@ impl AppState {
             distribution_lists: Arc::new(RwLock::new(distribution_lists)),
              password_policies: Arc::new(RwLock::new(HashMap::new())),
              domain_suspensions: Arc::new(RwLock::new(HashMap::new())),
+            login_throttle: Arc::new(crate::login_guard::LoginThrottle::new()),
             branding: Arc::new(RwLock::new(BrandingConfig {
                 company_name: "AffinMail".to_string(),
                 logo_svg: None,
