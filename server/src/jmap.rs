@@ -119,7 +119,9 @@ pub async fn session(headers: HeaderMap) -> Response {
             "urn:ietf:params:jmap:submission": {},
             "urn:ietf:params:jmap:quota": {},
             "urn:ietf:params:jmap:calendars": {},
-            "urn:ietf:params:jmap:contacts": {}
+            "urn:ietf:params:jmap:contacts": {},
+            "urn:ietf:params:jmap:vacationresponse": {},
+            "urn:ietf:params:jmap:sieve": {}
         }
     });
     Json(body).into_response()
@@ -224,7 +226,9 @@ pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
             }
             "Calendar/get" | "CalendarEvent/query" | "CalendarEvent/get"
             | "CalendarEvent/set" | "AddressBook/get" | "ContactCard/query"
-            | "ContactCard/get" | "ContactCard/set" => {
+            | "ContactCard/get" | "ContactCard/set"
+            | "VacationResponse/get" | "VacationResponse/set"
+            | "SieveScript/get" | "SieveScript/set" => {
                 let result = collab_method(&email, name, &args).await;
                 json!([name, result, cid])
             }
@@ -1587,6 +1591,26 @@ CREATE TABLE IF NOT EXISTS contacts (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (account_email, id)
 );
+CREATE TABLE IF NOT EXISTS vacation_responses (
+    account_email TEXT NOT NULL,
+    is_enabled    BOOLEAN NOT NULL DEFAULT FALSE,
+    subject       TEXT NOT NULL DEFAULT '',
+    text_body     TEXT NOT NULL DEFAULT '',
+    html_body     TEXT NOT NULL DEFAULT '',
+    from_date     TEXT,
+    to_date       TEXT,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (account_email)
+);
+CREATE TABLE IF NOT EXISTS sieve_scripts (
+    id            UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_email TEXT NOT NULL,
+    name          TEXT NOT NULL DEFAULT '',
+    blob_id       TEXT NOT NULL,
+    is_active     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE INDEX IF NOT EXISTS idx_calendars_account ON calendars(account_email);
 CREATE INDEX IF NOT EXISTS idx_calendars_updated ON calendars(account_email, updated_at);
 CREATE INDEX IF NOT EXISTS idx_calendar_events_account ON calendar_events(account_email);
@@ -1597,6 +1621,10 @@ CREATE INDEX IF NOT EXISTS idx_address_books_updated ON address_books(account_em
 CREATE INDEX IF NOT EXISTS idx_contacts_account ON contacts(account_email);
 CREATE INDEX IF NOT EXISTS idx_contacts_book ON contacts(account_email, address_book_id);
 CREATE INDEX IF NOT EXISTS idx_contacts_updated ON contacts(account_email, updated_at);
+CREATE INDEX IF NOT EXISTS idx_vacation_responses_account ON vacation_responses(account_email);
+CREATE INDEX IF NOT EXISTS idx_sieve_scripts_account ON sieve_scripts(account_email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sieve_scripts_one_active
+    ON sieve_scripts(account_email) WHERE is_active = TRUE;
 "#;
 
 /// Ensure the collab tables exist. Public so integration tests can prepare a
@@ -1633,6 +1661,10 @@ pub async fn dispatch_collab(client: &Client, account: &str, name: &str, args: &
         "ContactCard/query" => contact_card_query(client, account, args).await,
         "ContactCard/get" => contact_card_get(client, account, args).await,
         "ContactCard/set" => contact_card_set(client, account, args).await,
+        "VacationResponse/get" => vacation_response_get(client, account, args).await,
+        "VacationResponse/set" => vacation_response_set(client, account, args).await,
+        "SieveScript/get" => sieve_script_get(client, account, args).await,
+        "SieveScript/set" => sieve_script_set(client, account, args).await,
         _ => json!({ "type": "unknownMethod", "description": format!("unsupported JMAP method: {name}") }),
     }
 }
@@ -2342,6 +2374,309 @@ pub async fn contact_card_set(client: &Client, account: &str, args: &Value) -> V
         "accountId": account,
         "oldState": old_state,
         "newState": collab_state(client, account, "contacts").await,
+        "created": Value::Object(created),
+        "notCreated": Value::Object(not_created),
+        "updated": Value::Object(updated),
+        "notUpdated": Value::Object(not_updated),
+        "destroyed": destroyed,
+        "notDestroyed": Value::Object(not_destroyed),
+    })
+}
+
+/// VacationResponse/get: return the singleton vacation settings. An absent row
+/// yields ONE default object (the webmail takes list[0] ?? {}).
+pub async fn vacation_response_get(client: &Client, account: &str, _args: &Value) -> Value {
+    let row = client
+        .query_opt(
+            "SELECT is_enabled, subject, text_body, html_body, from_date, to_date
+             FROM vacation_responses WHERE account_email = $1",
+            &[&account],
+        )
+        .await
+        .ok()
+        .flatten();
+    let obj = match row {
+        Some(r) => json!({
+            "isEnabled": r.get::<_, bool>("is_enabled"),
+            "subject": r.get::<_, String>("subject"),
+            "textBody": r.get::<_, String>("text_body"),
+            "htmlBody": r.get::<_, String>("html_body"),
+            "fromDate": r.get::<_, Option<String>>("from_date"),
+            "toDate": r.get::<_, Option<String>>("to_date"),
+        }),
+        None => json!({
+            "isEnabled": false,
+            "subject": "",
+            "textBody": "",
+            "htmlBody": "",
+            "fromDate": Value::Null,
+            "toDate": Value::Null,
+        }),
+    };
+    json!({
+        "accountId": account,
+        "list": [obj],
+        "notFound": [],
+    })
+}
+
+/// A string field in a patch: absent => keep (None); null => clear; string => set.
+fn patch_str(patch: &Map<String, Value>, key: &str) -> Option<Option<String>> {
+    match patch.get(key) {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(s)) => Some(Some(s.clone())),
+        Some(_) => Some(None),
+    }
+}
+
+/// VacationResponse/set: update the singleton vacation settings row.
+pub async fn vacation_response_set(client: &Client, account: &str, args: &Value) -> Value {
+    let mut updated = Map::new();
+    let mut not_updated = Map::new();
+
+    if let Some(Value::Object(update)) = args.get("update") {
+        let Some(patch) = update.get("singleton") else {
+            not_updated.insert(
+                "singleton".to_string(),
+                json!({ "type": "invalidArguments", "description": "singleton patch required" }),
+            );
+            return json!({
+                "accountId": account,
+                "updated": Value::Object(updated),
+                "notUpdated": Value::Object(not_updated),
+            });
+        };
+        let patch = patch.as_object().unwrap_or(&Map::new()).clone();
+
+        let is_enabled = match patch.get("isEnabled") {
+            Some(v) => Some(v.as_bool().unwrap_or(false)),
+            None => None,
+        };
+
+        let subject = patch_str(&patch, "subject");
+        let text_body = patch_str(&patch, "textBody");
+        let html_body = patch_str(&patch, "htmlBody");
+        let from_date = patch_str(&patch, "fromDate");
+        let to_date = patch_str(&patch, "toDate");
+
+        // Read existing row (if any) to preserve fields not in the patch.
+        let existing = client
+            .query_opt(
+                "SELECT is_enabled, subject, text_body, html_body, from_date, to_date
+                 FROM vacation_responses WHERE account_email = $1",
+                &[&account],
+            )
+            .await
+            .ok()
+            .flatten();
+        let (e_enabled, e_subject, e_text, e_html, e_from, e_to) = match existing {
+            Some(r) => (
+                r.get::<_, bool>("is_enabled"),
+                r.get::<_, String>("subject"),
+                r.get::<_, String>("text_body"),
+                r.get::<_, String>("html_body"),
+                r.get::<_, Option<String>>("from_date"),
+                r.get::<_, Option<String>>("to_date"),
+            ),
+            None => (false, String::new(), String::new(), String::new(), None, None),
+        };
+        let v_enabled = is_enabled.unwrap_or(e_enabled);
+        let v_subject = match subject { Some(s) => s.unwrap_or_default(), None => e_subject };
+        let v_text = match text_body { Some(s) => s.unwrap_or_default(), None => e_text };
+        let v_html = match html_body { Some(s) => s.unwrap_or_default(), None => e_html };
+        let v_from = match from_date { Some(s) => s, None => e_from };
+        let v_to = match to_date { Some(s) => s, None => e_to };
+
+        // Upsert
+        let _ = client
+            .execute(
+                "INSERT INTO vacation_responses
+                    (account_email, is_enabled, subject, text_body, html_body, from_date, to_date, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())
+                 ON CONFLICT (account_email) DO UPDATE SET
+                    is_enabled = EXCLUDED.is_enabled,
+                    subject = EXCLUDED.subject,
+                    text_body = EXCLUDED.text_body,
+                    html_body = EXCLUDED.html_body,
+                    from_date = EXCLUDED.from_date,
+                    to_date = EXCLUDED.to_date,
+                    updated_at = clock_timestamp()",
+                &[&account, &v_enabled, &v_subject, &v_text, &v_html, &v_from, &v_to],
+            )
+            .await;
+        updated.insert("singleton".to_string(), json!(null));
+    } else {
+        not_updated.insert(
+            "singleton".to_string(),
+            json!({ "type": "invalidArguments", "description": "update block required" }),
+        );
+    }
+
+    json!({
+        "accountId": account,
+        "updated": Value::Object(updated),
+        "notUpdated": Value::Object(not_updated),
+    })
+}
+
+/// SieveScript/get: list all scripts for the account (no ids -> all).
+pub async fn sieve_script_get(client: &Client, account: &str, _args: &Value) -> Value {
+    let rows = client
+        .query(
+            "SELECT id, name, is_active, blob_id FROM sieve_scripts WHERE account_email = $1 ORDER BY created_at",
+            &[&account],
+        )
+        .await
+        .unwrap_or_default();
+    let list: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<_, uuid::Uuid>("id").to_string(),
+                "name": r.get::<_, String>("name"),
+                "isActive": r.get::<_, bool>("is_active"),
+                "blobId": r.get::<_, String>("blob_id"),
+            })
+        })
+        .collect();
+    json!({
+        "accountId": account,
+        "list": list,
+    })
+}
+
+/// SieveScript/set: create / update / destroy scripts. One active script per account.
+pub async fn sieve_script_set(client: &Client, account: &str, args: &Value) -> Value {
+    let mut created = Map::new();
+    let mut not_created = Map::new();
+    let mut updated = Map::new();
+    let mut not_updated = Map::new();
+    let mut destroyed = Vec::new();
+    let mut not_destroyed = Map::new();
+
+    // create: {client_id: {name?, blobId}}
+    if let Some(Value::Object(create)) = args.get("create") {
+        for (client_id, script) in create {
+            let blob_id = script.get("blobId").and_then(|v| v.as_str()).unwrap_or("");
+            if blob_id.is_empty() {
+                not_created.insert(
+                    client_id.clone(),
+                    json!({ "type": "invalidArguments", "description": "blobId required" }),
+                );
+                continue;
+            }
+            // Only one active script per account: deactivate any existing active script.
+            let _ = client
+                .execute(
+                    "UPDATE sieve_scripts SET is_active = FALSE WHERE account_email = $1 AND is_active = TRUE",
+                    &[&account],
+                )
+                .await;
+            let new_uuid = Uuid::new_v4();
+            let name = script.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            match client
+                .execute(
+                    "INSERT INTO sieve_scripts (id, account_email, name, blob_id, is_active)
+                     VALUES ($1, $2, $3, $4, TRUE)",
+                    &[&new_uuid, &account, &name, &blob_id],
+                )
+                .await
+            {
+                Ok(_) => created.insert(client_id.clone(), json!({ "id": new_uuid.to_string() })),
+                Err(e) => not_created.insert(
+                    client_id.clone(),
+                    json!({ "type": "serverFail", "description": e.to_string() }),
+                ),
+            };
+        }
+    }
+
+    // update: {id: {name?, blobId?, isActive?}}
+    if let Some(Value::Object(update)) = args.get("update") {
+        for (id, patch) in update {
+            let Ok(uuid) = Uuid::parse_str(id) else {
+                not_updated.insert(id.clone(), json!({ "type": "notFound" }));
+                continue;
+            };
+            // Check existence
+            let row = client
+                .query_opt(
+                    "SELECT id FROM sieve_scripts WHERE account_email = $1 AND id = $2",
+                    &[&account, &uuid],
+                )
+                .await
+                .ok()
+                .flatten();
+            if row.is_none() {
+                not_updated.insert(id.clone(), json!({ "type": "notFound" }));
+                continue;
+            }
+            // isActive: if true, deactivate all other active scripts for the account.
+            if let Some(v) = patch.get("isActive") {
+                if let Some(b) = v.as_bool() {
+                    if b {
+                        let _ = client
+                            .execute(
+                                "UPDATE sieve_scripts SET is_active = FALSE WHERE account_email = $1 AND is_active = TRUE AND id <> $2",
+                                &[&account, &uuid],
+                            )
+                            .await;
+                    }
+                    let _ = client
+                        .execute(
+                            "UPDATE sieve_scripts SET is_active = $1 WHERE account_email = $2 AND id = $3",
+                            &[&b, &account, &uuid],
+                        )
+                        .await;
+                }
+            }
+            // name
+            if let Some(name) = patch.get("name").and_then(|v| v.as_str()) {
+                let _ = client
+                    .execute(
+                        "UPDATE sieve_scripts SET name = $1 WHERE account_email = $2 AND id = $3",
+                        &[&name, &account, &uuid],
+                    )
+                    .await;
+            }
+            // blobId
+            if let Some(blob_id) = patch.get("blobId").and_then(|v| v.as_str()) {
+                let _ = client
+                    .execute(
+                        "UPDATE sieve_scripts SET blob_id = $1 WHERE account_email = $2 AND id = $3",
+                        &[&blob_id, &account, &uuid],
+                    )
+                    .await;
+            }
+            updated.insert(id.clone(), json!(null));
+        }
+    }
+
+    // destroy: [id]
+    if let Some(Value::Array(ids)) = args.get("destroy") {
+        for id in ids {
+            if let Some(id) = id.as_str() {
+                let Ok(uuid) = Uuid::parse_str(id) else {
+                    not_destroyed.insert(id.to_string(), json!({ "type": "notFound" }));
+                    continue;
+                };
+                let n = client
+                    .execute(
+                        "DELETE FROM sieve_scripts WHERE account_email = $1 AND id = $2",
+                        &[&account, &uuid],
+                    )
+                    .await;
+                match n {
+                    Ok(n) if n > 0 => { destroyed.push(json!(id)); }
+                    _ => { not_destroyed.insert(id.to_string(), json!({ "type": "notFound" })); }
+                }
+            }
+        }
+    }
+
+    json!({
+        "accountId": account,
         "created": Value::Object(created),
         "notCreated": Value::Object(not_created),
         "updated": Value::Object(updated),
