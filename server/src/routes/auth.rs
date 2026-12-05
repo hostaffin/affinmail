@@ -372,6 +372,8 @@ pub async fn sso_domain_exchange(
                     domain: domain.clone(),
                     email: email.clone(),
                     created_at: chrono::Utc::now().to_rfc3339(),
+                    expires_at: chrono::Utc::now().timestamp()
+                        + crate::types::DOMAIN_SESSION_TTL_SECS,
                 },
             );
             if let Some(entry) = state
@@ -437,7 +439,13 @@ pub async fn sso_exchange(
             }
             // F7: never return the recoverable mailbox password. The caller
             // gets a scoped, short-lived session token only. The vault is
-            // intentionally NOT read here.
+            // intentionally NOT read here (JMAP resolves it server-side).
+            // I-1: register the token so JMAP accepts it as passwordless auth.
+            state
+                .sso_sessions
+                .write()
+                .unwrap()
+                .insert(session_token.clone(), (email.clone(), now + 86400));
             return Ok(Json(json!({
                 "status": "success",
                 "session_token": session_token,

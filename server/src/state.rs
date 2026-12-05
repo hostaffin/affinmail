@@ -16,6 +16,11 @@ pub struct AppState {
     pub ip_pools: Arc<RwLock<HashMap<String, IpPool>>>,
     pub queue: Arc<RwLock<HashMap<String, QueueMessage>>>,
     pub sso_tokens: Arc<RwLock<HashMap<String, (String, String, i64)>>>, // token -> (account_id, email, expires_at)
+    /// I-1: passwordless mailbox sessions minted by sso_exchange. Keyed by the
+    /// `aff_cli_` session token; value is (email, expires_at). JMAP accepts this
+    /// as auth and resolves the vault password server-side (never sent to the
+    /// client), so owner→webmail SSO signs in without exposing the password.
+    pub sso_sessions: Arc<RwLock<HashMap<String, (String, i64)>>>,
     /// P1: admin -> :2083 domain-panel SSO, one-time tokens.
     /// token -> (domain_id, domain, owner_email, expires_at)
     pub domain_sso_tokens: Arc<RwLock<HashMap<String, (i32, String, String, i64)>>>,
@@ -324,6 +329,7 @@ impl AppState {
             ip_pools: Arc::new(RwLock::new(ip_pools)),
             queue: Arc::new(RwLock::new(queue)),
             sso_tokens: Arc::new(RwLock::new(HashMap::new())),
+            sso_sessions: Arc::new(RwLock::new(HashMap::new())),
             domain_sso_tokens: Arc::new(RwLock::new(HashMap::new())),
             server_nodes: Arc::new(RwLock::new(server_nodes)),
             login_log: Arc::new(RwLock::new(Vec::new())),

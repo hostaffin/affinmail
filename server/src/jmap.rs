@@ -6,7 +6,7 @@
 
 use axum::{
     body::Bytes,
-    extract::Path,
+    extract::{Path, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use tokio_postgres::Client;
 use uuid::Uuid;
 
-use crate::{mail_imap, provision_db};
+use crate::{mail_imap, provision_db, state::AppState};
 
 
 /// Parse `Authorization: Basic base64(email:password)`.
@@ -59,28 +59,72 @@ async fn verify_credentials(email: &str, password: &str) -> bool {
         .is_ok()
 }
 
-/// F2: mailbox exists AND the password is accepted, with both checks always
-/// running so timing does not reveal whether the address exists.
-async fn authenticate_pair(email: &str, password: &str) -> bool {
-    let existed = mailbox_exists(email).await;
-    let creds_ok = verify_credentials(email, password).await;
-    existed && creds_ok
-}
-
 fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, "invalid email or password").into_response()
 }
 
-/// Verify HTTP Basic mailbox credentials (mailbox must exist and Dovecot must
-/// accept the password). Returns the account email and the verified password on
-/// success. The password is the caller's live session credential — the same one
-/// a normal send uses — so the scheduled-send API can store it (encrypted) for
-/// the no-session dispatcher instead of depending on the vault.
-pub async fn authenticate_credentials(headers: &HeaderMap) -> Option<(String, String)> {
+/// I-1: resolve a mailbox's real password from the mail-users vault, server-side.
+/// Used only to serve a passwordless SSO session — the plaintext never leaves
+/// the server (F7 stands: no vault password is returned to the client).
+async fn resolve_vault_password(email: &str) -> Option<String> {
+    if !provision_db::database_configured() {
+        return None;
+    }
+    let client = provision_db::connect_db().await.ok()?;
+    let row = client
+        .query_opt(
+            "SELECT secret_vault FROM mail_users WHERE email = $1",
+            &[&email],
+        )
+        .await
+        .ok()??;
+    let blob = row
+        .try_get::<_, Option<String>>("secret_vault")
+        .ok()
+        .flatten()?;
+    let key = provision_db::vault_key_from_env()?;
+    crate::routes::import_mail::decrypt_with_key(&key, &blob).ok()
+}
+
+/// Pure check for a passwordless SSO session token: the token must be live and
+/// scoped to exactly this mailbox. Split out so it is testable without a DB or
+/// Dovecot.
+pub fn sso_session_authorizes(
+    sessions: &std::collections::HashMap<String, (String, i64)>,
+    email: &str,
+    token: &str,
+    now: i64,
+) -> bool {
+    match sessions.get(token) {
+        Some((sess_email, expires)) => {
+            *expires > now && sess_email.eq_ignore_ascii_case(email)
+        }
+        None => false,
+    }
+}
+
+/// Accept either real mailbox credentials or a passwordless SSO session token
+/// (minted by sso_exchange). For an SSO token, resolve the vault password
+/// server-side so IMAP/SMTP can run without exposing it. Returns the verified
+/// email and the real password to use downstream.
+pub async fn authenticate_credentials_with_state(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Option<(String, String)> {
     let (email, password) = parse_basic(headers)?;
-    // F2: always run the (expensive) credential check, even for an address
-    // that is not in mail_users, so unknown accounts cost the same as known
-    // ones. The mailbox existence is only one of the conditions.
+    if password.starts_with("aff_cli_") {
+        // Passwordless SSO session: token must be live and scoped to this mailbox.
+        let authorized = {
+            let sessions = state.sso_sessions.read().unwrap();
+            sso_session_authorizes(&sessions, &email, &password, chrono::Utc::now().timestamp())
+        };
+        if !authorized || !mailbox_exists(&email).await {
+            return None;
+        }
+        let real = resolve_vault_password(&email).await?;
+        return Some((email, real));
+    }
+    // Normal path: verify against Dovecot, keeping the always-run checks (F2).
     let existed = mailbox_exists(&email).await;
     let creds_ok = verify_credentials(&email, &password).await;
     if !existed || !creds_ok {
@@ -89,21 +133,12 @@ pub async fn authenticate_credentials(headers: &HeaderMap) -> Option<(String, St
     Some((email, password))
 }
 
-/// Verify HTTP Basic mailbox credentials. Returns the account email on success.
-/// Shared by the scheduled-send API so it uses the same auth model as /jmap.
-pub async fn authenticate(headers: &HeaderMap) -> Option<String> {
-    authenticate_credentials(headers).await.map(|(email, _)| email)
-}
-
 /// GET /jmap/session
-pub async fn session(headers: HeaderMap) -> Response {
-    let (email, password) = match parse_basic(&headers) {
+pub async fn session(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (email, _password) = match authenticate_credentials_with_state(&state, &headers).await {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !authenticate_pair(&email, &password).await {
-        return unauthorized();
-    }
 
     let mut accounts = serde_json::Map::new();
     accounts.insert(
@@ -139,17 +174,15 @@ pub async fn session(headers: HeaderMap) -> Response {
 /// used and an upload cannot be read by another account. Credentials and the
 /// account id in the URL are both verified before bytes are accepted.
 pub async fn upload(
+    State(state): State<AppState>,
     headers: HeaderMap,
     Path((account, _name)): Path<(String, String)>,
     body: Bytes,
 ) -> Response {
-    let (email, password) = match parse_basic(&headers) {
+    let (email, _password) = match authenticate_credentials_with_state(&state, &headers).await {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !authenticate_pair(&email, &password).await {
-        return unauthorized();
-    }
     if account != email {
         return (StatusCode::FORBIDDEN, "account mismatch").into_response();
     }
@@ -186,14 +219,11 @@ pub async fn dispatch_mail(email: &str, password: &str, name: &str, args: &Value
 }
 
 /// POST /jmap/ — methodCalls dispatch.
-pub async fn jmap(headers: HeaderMap, body: Bytes) -> Response {
-    let (email, password) = match parse_basic(&headers) {
+pub async fn jmap(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
+    let (email, password) = match authenticate_credentials_with_state(&state, &headers).await {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !authenticate_pair(&email, &password).await {
-        return unauthorized();
-    }
 
     let req: Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
@@ -555,16 +585,14 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
 /// message is refetched and the MIME part streamed back — the only honest way
 /// to serve a real attachment through the IMAP-backed store.
 pub async fn download(
+    State(state): State<AppState>,
     headers: HeaderMap,
     Path((account_id, blob_id, name)): Path<(String, String, String)>,
 ) -> Response {
-    let (email, password) = match parse_basic(&headers) {
+    let (email, password) = match authenticate_credentials_with_state(&state, &headers).await {
         Some(c) => c,
         None => return unauthorized(),
     };
-    if !authenticate_pair(&email, &password).await {
-        return unauthorized();
-    }
     if account_id != email {
         return unauthorized();
     }
@@ -3062,5 +3090,26 @@ body\r\n";
         let out = parse_rfc822_to_jmap(raw, "INBOX", 1, &[]).unwrap();
         assert_eq!(out["authResults"], Value::Null);
         assert_eq!(out["attachments"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn sso_session_authorizes_live_scoped_token_only() {
+        let mut sessions = HashMap::new();
+        sessions.insert(
+            "aff_cli_live".to_string(),
+            ("alex@example.com".to_string(), 1000),
+        );
+        sessions.insert(
+            "aff_cli_dead".to_string(),
+            ("alex@example.com".to_string(), 500),
+        );
+        // Live and scoped to the mailbox.
+        assert!(sso_session_authorizes(&sessions, "alex@example.com", "aff_cli_live", 999));
+        // Expired.
+        assert!(!sso_session_authorizes(&sessions, "alex@example.com", "aff_cli_dead", 999));
+        // Wrong mailbox (no privilege climb to another mailbox).
+        assert!(!sso_session_authorizes(&sessions, "other@example.com", "aff_cli_live", 999));
+        // Unknown token.
+        assert!(!sso_session_authorizes(&sessions, "alex@example.com", "aff_cli_nope", 999));
     }
 }

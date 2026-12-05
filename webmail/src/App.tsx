@@ -213,16 +213,16 @@ export const App: React.FC = () => {
         if (!res.ok || payload?.status === 'error') {
           throw new Error(payload?.error || `HTTP ${res.status}`);
         }
-        // F7: the exchange no longer returns the mailbox password. It returns a
-        // scoped session token instead; passwordless JMAP login is a separate
-        // change, so surface a clear message rather than logging in silently.
-        const data = payload.data as { email: string; password?: string; password_available?: boolean };
-        if (!data?.password) {
-          throw new Error(
-            'This SSO link is valid, but passwordless mailbox sign-in is not enabled yet. Please sign in normally.'
-          );
+        // F7: the exchange never returns the mailbox password. It returns a
+        // scoped, short-lived session token that JMAP accepts as passwordless
+        // auth (the server resolves the vault password server-side), so sign in
+        // with the session token as the Basic-auth password.
+        const data = payload.data as { email: string };
+        const sessionToken = payload.session_token as string | undefined;
+        if (!data?.email || !sessionToken) {
+          throw new Error('This SSO link is valid, but the session token was missing. Please sign in normally.');
         }
-        await login(data.email, data.password);
+        await login(data.email, sessionToken);
         try {
           sessionStorage.setItem('affinmail_sso_admin', data.email);
         } catch {
@@ -935,9 +935,11 @@ export const App: React.FC = () => {
   const handleScheduleCompose = async (msg: ComposePayload, sendAt: Date) => {
     const to = msg.to.split(',').map((s) => s.trim()).filter(Boolean);
     const cc = msg.cc ? msg.cc.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const bcc = msg.bcc ? msg.bcc.split(',').map((s) => s.trim()).filter(Boolean) : [];
     const created = await createScheduled({
       to,
       cc,
+      bcc,
       subject: msg.subject,
       body: msg.body,
       htmlBody: msg.htmlBody,

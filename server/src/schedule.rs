@@ -422,14 +422,22 @@ fn unauthorized() -> Response {
         .into_response()
 }
 
-async fn auth_email(headers: &HeaderMap) -> Result<String, Response> {
-    crate::jmap::authenticate(headers).await.ok_or_else(unauthorized)
+async fn auth_email(state: &AppState, headers: &HeaderMap) -> Result<String, Response> {
+    crate::jmap::authenticate_credentials_with_state(state, headers)
+        .await
+        .map(|(email, _)| email)
+        .ok_or_else(unauthorized)
 }
 
 /// The caller's verified email and live session password. create/update use the
 /// password to capture the send credential (encrypted) on the scheduled row.
-async fn auth_credentials(headers: &HeaderMap) -> Result<(String, String), Response> {
-    crate::jmap::authenticate_credentials(headers).await.ok_or_else(unauthorized)
+async fn auth_credentials(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(String, String), Response> {
+    crate::jmap::authenticate_credentials_with_state(state, headers)
+        .await
+        .ok_or_else(unauthorized)
 }
 
 /// Encrypt the caller's current password for storage on a scheduled row. Returns
@@ -505,11 +513,11 @@ async fn connect_or_500() -> Result<Client, Response> {
 
 /// POST /jmap/scheduled — create a scheduled message.
 pub async fn create_scheduled(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let (email, password) = match auth_credentials(&headers).await {
+    let (email, password) = match auth_credentials(&state, &headers).await {
         Ok(c) => c,
         Err(r) => return r,
     };
@@ -559,8 +567,8 @@ pub async fn create_scheduled(
 }
 
 /// GET /jmap/scheduled — list the caller's scheduled messages (newest send_at).
-pub async fn list_scheduled(State(_state): State<AppState>, headers: HeaderMap) -> Response {
-    let email = match auth_email(&headers).await {
+pub async fn list_scheduled(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let email = match auth_email(&state, &headers).await {
         Ok(e) => e,
         Err(r) => return r,
     };
@@ -589,12 +597,12 @@ pub async fn list_scheduled(State(_state): State<AppState>, headers: HeaderMap) 
 
 /// PUT /jmap/scheduled/{id} — change the time or content of a pending message.
 pub async fn update_scheduled(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let (email, password) = match auth_credentials(&headers).await {
+    let (email, password) = match auth_credentials(&state, &headers).await {
         Ok(c) => c,
         Err(r) => return r,
     };
@@ -661,11 +669,11 @@ pub async fn update_scheduled(
 
 /// DELETE /jmap/scheduled/{id} — cancel a pending message.
 pub async fn cancel_scheduled(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let email = match auth_email(&headers).await {
+    let email = match auth_email(&state, &headers).await {
         Ok(e) => e,
         Err(r) => return r,
     };

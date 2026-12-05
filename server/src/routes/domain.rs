@@ -45,11 +45,14 @@ fn bearer(headers: &HeaderMap) -> String {
 async fn ctx(state: &AppState, headers: &HeaderMap, allow_key: bool) -> Result<DomainCtx, ApiErr> {
     let token = bearer(headers);
     if let Some(s) = state.domain_sessions.read().unwrap().get(&token) {
-        return Ok(DomainCtx {
-            domain_id: s.domain_id,
-            domain: s.domain.clone(),
-            email: s.email.clone(),
-        });
+        // I-2: reject expired domain-panel sessions (same TTL as admin).
+        if s.expires_at > chrono::Utc::now().timestamp() {
+            return Ok(DomainCtx {
+                domain_id: s.domain_id,
+                domain: s.domain.clone(),
+                email: s.email.clone(),
+            });
+        }
     }
     if allow_key && token.starts_with("affkey_") {
         let client = crate::provision_db::connect_db().await.map_err(db_err)?;
@@ -121,6 +124,7 @@ pub async fn login(
             domain: domain.clone(),
             email: payload.email.trim().to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
+            expires_at: chrono::Utc::now().timestamp() + crate::types::DOMAIN_SESSION_TTL_SECS,
         },
     );
     Ok(Json(json!({

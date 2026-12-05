@@ -369,13 +369,18 @@ mod tests {
 
     #[test]
     fn test_compute_domain_stats_hard_bounce_over_threshold() {
-        // 6 hard bounces out of 100 sent = 6% > 5%.
+        // 6 hard bounces out of 100 sent = 6% > 5%. Timestamps are anchored to
+        // now so the 24h window in compute_domain_stats keeps them regardless
+        // of when the suite runs.
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let mut log = String::new();
         for _ in 0..100 {
-            log.push_str("2026-12-03T00:00:00+00:00 status=sent to = [\"u@example.com\"]\n");
+            log.push_str(&format!("{now} status=sent to = [\"u@example.com\"]\n"));
         }
         for _ in 0..6 {
-            log.push_str("2026-12-03T00:00:00+00:00 to=<u@example.com> status=bounced 550 user unknown\n");
+            log.push_str(&format!(
+                "{now} to=<u@example.com> status=bounced 550 user unknown\n"
+            ));
         }
         let stats = compute_domain_stats(&log, &["example.com".to_string()], &HashMap::new());
         let t = stats[0].triggered();

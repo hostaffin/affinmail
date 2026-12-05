@@ -101,6 +101,7 @@ fn app_with_domain_session(domain_id: i32, token: &str, domain: &str) -> Router 
             domain: domain.to_string(),
             email: format!("owner@{domain}"),
             created_at: chrono::Utc::now().to_rfc3339(),
+            expires_at: chrono::Utc::now().timestamp() + affinmail_server::types::DOMAIN_SESSION_TTL_SECS,
         },
     );
     create_app(state)

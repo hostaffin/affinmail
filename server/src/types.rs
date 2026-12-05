@@ -238,6 +238,10 @@ pub struct AdminSession {
     pub expires_at: i64,
 }
 
+/// I-2: session lifetime for :2083 domain-panel sessions, matching the admin
+/// session TTL (24h).
+pub const DOMAIN_SESSION_TTL_SECS: i64 = 86400;
+
 /// Post-migration batch 4: a :2083 domain-panel session, scoped to one
 /// domain (see BATCH7-DESIGN.md).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -247,6 +251,9 @@ pub struct DomainSession {
     pub domain: String,
     pub email: String,
     pub created_at: String,
+    /// I-2: Unix timestamp after which the session is rejected (same TTL as
+    /// the admin session).
+    pub expires_at: i64,
 }
 
 /// F-034: impersonation audit trail (one entry per SSO-as-client session).

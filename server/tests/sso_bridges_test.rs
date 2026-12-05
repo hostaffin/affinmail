@@ -56,6 +56,7 @@ fn seed_domain_session(state: &AppState, token: &str, domain: &str, email: &str)
             domain: domain.to_string(),
             email: email.to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
+            expires_at: chrono::Utc::now().timestamp() + affinmail_server::types::DOMAIN_SESSION_TTL_SECS,
         },
     );
 }
@@ -113,7 +114,8 @@ async fn domain_sso_mint_requires_admin_tier() {
 
 #[tokio::test]
 async fn admin_to_domain_panel_then_owner_to_webmail() {
-    let app = create_app(AppState::new_for_tests());
+    let state = AppState::new_for_tests();
+    let app = create_app(state.clone());
 
     // Hop 1: admin mints a domain-owner token.
     let (status, minted) = call(
@@ -183,6 +185,18 @@ async fn admin_to_domain_panel_then_owner_to_webmail() {
     .await;
     assert_eq!(status, StatusCode::OK, "webmail exchange failed: {webmail}");
     assert_eq!(webmail["data"]["email"], "alex.mercer@affinmail.local");
+    // F7: no password is ever returned; only a scoped session token is.
+    assert_eq!(webmail["data"]["password_available"], false);
+    assert!(webmail["data"].get("password").is_none());
+    // I-1: the returned aff_cli_ session token is registered for passwordless
+    // JMAP auth, scoped to that mailbox.
+    let session_token = webmail["session_token"].as_str().unwrap().to_string();
+    assert!(session_token.starts_with("aff_cli_"));
+    let reg = state.sso_sessions.read().unwrap().get(&session_token).cloned();
+    assert_eq!(
+        reg.map(|(e, _)| e).as_deref(),
+        Some("alex.mercer@affinmail.local")
+    );
 
     // One-time: the mailbox token cannot be replayed.
     let (status, _) = call(
@@ -314,4 +328,44 @@ async fn expired_and_malformed_tokens_rejected() {
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+/// I-2: a :2083 domain-panel session past its expiry is rejected; a fresh one
+/// still works.
+#[tokio::test]
+async fn expired_domain_session_rejected_live_one_accepted() {
+    let state = AppState::new_for_tests();
+    state.domain_sessions.write().unwrap().insert(
+        "aff_dom_expired".to_string(),
+        DomainSession {
+            token: "aff_dom_expired".to_string(),
+            domain_id: 0,
+            domain: "affinmail.local".to_string(),
+            email: "owner@affinmail.local".to_string(),
+            created_at: chrono::Utc::now().to_rfc3339(),
+            expires_at: chrono::Utc::now().timestamp() - 1,
+        },
+    );
+    seed_domain_session(&state, "aff_dom_live", "affinmail.local", "owner@affinmail.local");
+    let app = create_app(state);
+
+    let (status, _) = call(
+        &app,
+        "POST",
+        "/api/v1/domain/mailboxes/mb_1/sso",
+        Some("aff_dom_expired"),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "expired session must be rejected");
+
+    let (status, _) = call(
+        &app,
+        "POST",
+        "/api/v1/domain/mailboxes/mb_1/sso",
+        Some("aff_dom_live"),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "fresh session must still work");
 }

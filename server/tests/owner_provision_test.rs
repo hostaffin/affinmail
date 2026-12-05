@@ -101,6 +101,7 @@ fn seed_domain_session(state: &AppState, token: &str, domain: &str, email: &str)
             domain: domain.to_string(),
             email: email.to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
+            expires_at: chrono::Utc::now().timestamp() + affinmail_server::types::DOMAIN_SESSION_TTL_SECS,
         },
     );
 }

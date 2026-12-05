@@ -152,7 +152,15 @@ pub async fn auth_guard(
     // Batch 4: domain sessions and domain API keys pass ONLY on the
     // domain panel surface; handlers re-check the domain scope.
     if !ok && req.uri().path().starts_with("/api/v1/domain/") {
-        if state.domain_sessions.read().unwrap().contains_key(token) {
+        // I-2: domain sessions expire like admin sessions.
+        if state
+            .domain_sessions
+            .read()
+            .unwrap()
+            .get(token)
+            .map(|s| s.expires_at > chrono::Utc::now().timestamp())
+            .unwrap_or(false)
+        {
             ok = true;
         } else if token.starts_with("affkey_") {
             if let Ok(client) = crate::provision_db::connect_db().await {
