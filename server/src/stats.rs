@@ -1212,6 +1212,30 @@ pub async fn admin_stats(state: &AppState) -> Value {
         .cloned()
         .unwrap_or_default();
 
+    // --- mailbox activity: daily creations, last 8 Dhaka days ----------
+    let mut per_mb_day: HashMap<String, i64> = HashMap::new();
+    if let Ok(rows) = pg
+        .query(
+            "SELECT to_char((created_at + interval '6 hours')::date, 'YYYY-MM-DD') AS day, count(*)::bigint AS c
+             FROM mailboxes WHERE created_at >= now() - interval '9 days'
+             GROUP BY 1 ORDER BY 1",
+            &[],
+        )
+        .await
+    {
+        for r in rows {
+            let day: String = r.get(0);
+            let c: i64 = r.get(1);
+            *per_mb_day.entry(day).or_insert(0) += c;
+        }
+    }
+    let mut mailbox_daily: Vec<Value> = Vec::new();
+    for back in (0..8).rev() {
+        let day = (today_dhaka - chrono::Duration::days(back)).format("%Y-%m-%d").to_string();
+        let c = per_mb_day.get(&day).copied().unwrap_or(0);
+        mailbox_daily.push(json!({ "day": day, "created": c }));
+    }
+
     // --- queue + service series, last 25h ------------------------------
     let mut queue_series: Vec<Value> = Vec::new();
     if let Ok(rows) = pg
@@ -1456,6 +1480,7 @@ pub async fn admin_stats(state: &AppState) -> Value {
         },
         "history": {
             "mailDaily": mail_daily,
+            "mailboxDaily": mailbox_daily,
             "queueSeries": queue_series,
             "repSeries": rep_series,
             "uptime24h": uptime,

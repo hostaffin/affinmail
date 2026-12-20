@@ -117,6 +117,7 @@ import {
   pickRotation,
   type RotationPool,
   listIps,
+  type MailboxActivityDay,
   assignIpToDomain,
   getRdns,
   setRdns,
@@ -2362,7 +2363,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   const queuePts = hist.queueSeries.map((p) => p.queue);
                   const queueLabels = hist.queueSeries.map((p) => p.ts.slice(11, 16));
                   const svcNames = ['Stalwart mail core', 'PostgreSQL', 'Redis'];
-                  const svcKeys = ['stalwart', 'postgresql', 'redis'];
                   return (
                     <>
                       <div className={`${PANEL} p-5`}>
@@ -2485,35 +2485,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                         <div className={`${PANEL} p-5`}>
                           <SectionTitle>Service status — last 24 hours</SectionTitle>
-                          <div className="mt-3 space-y-4">
-                            {svcNames.map((name, si) => {
-                              const uptime = hist.uptime24h[svcKeys[si]];
-                              const strip = hist.queueSeries.slice(-48);
-                              return (
-                                <div key={name}>
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[13px] font-medium text-[#101828] dark:text-white">{name}</span>
-                                    <span className={`text-[12px] tabular-nums ${MUTED}`}>
-                                      {uptime != null ? `${uptime}% uptime` : 'no samples yet'}
-                                    </span>
-                                  </div>
-                                  <div className="mt-1.5 flex gap-[2px]">
-                                    {strip.map((p, i) => {
-                                      const v = p.svc?.[si];
-                                      return (
-                                        <span
-                                          key={i}
-                                          className="h-4 flex-1 rounded-[2px]"
-                                          style={{ background: v == null ? '#EAECF0' : v === 1 ? '#12B76A' : '#F04438' }}
-                                        />
-                                      );
-                                    })}
-                                    {strip.length === 0 && <span className={`text-[12px] ${MUTED}`}>Sampling has started.</span>}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                          <div className="mt-3">
+                            <LineChart
+                              height={120}
+                              yMax={100}
+                              formatY={(v) => `${Math.round(v)}%`}
+                              xLabels={hist.queueSeries.slice(-48).map((p) => p.ts.slice(11, 16))}
+                              series={svcNames.map((name, si) => ({
+                                label: name,
+                                color: [
+                                  '#0B57D0',
+                                  '#079455',
+                                  '#B54708',
+                                  '#8B5CF6',
+                                ][si],
+                                points: hist.queueSeries
+                                  .slice(-48)
+                                  .map((p) => (p.svc?.[si] ? 100 : 0)),
+                              }))}
+                            />
+                            {hist.queueSeries.length < 48 && <p className={`py-2 text-center text-[12px] ${MUTED}`}>Sampling has started — history builds every 5 minutes.</p>}
                           </div>
+                        </div>
+                      </div>
+
+                      <div className={`${PANEL} p-5`}>
+                        <SectionTitle>Mailbox activity — last 8 days</SectionTitle>
+                        <p className={`mt-1 text-[12px] ${MUTED}`}>Mailboxes created per day</p>
+                        <div className="mt-3">
+                          {hist.mailboxDaily && hist.mailboxDaily.length > 0 ? (
+                            <LineChart
+                              height={120}
+                              xLabels={hist.mailboxDaily.map((d) => dayLabel(d.day))}
+                              series={[{ label: 'Created', color: '#0B57D0', points: hist.mailboxDaily.map((d) => d.created), area: true }]}
+                            />
+                          ) : (
+                            <p className={`py-6 text-center text-[13px] ${MUTED}`}>
+                              No mailbox activity recorded yet.
+                            </p>
+                          )}
                         </div>
                       </div>
                     </>
@@ -2582,9 +2592,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {d.mailboxes} mailboxes
                             </span>
                           </div>
-                          <div className="mt-1.5">
-                            <Bar value={pctOf(d.usedBytes, d.quotaMb * 1024 * 1024)} />
-                          </div>
                         </div>
                       ))}
                       {stats && stats.byDomain.length === 0 && (
@@ -2606,9 +2613,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className={`${MUTED} tabular-nums`}>
                               {fmtBytes(m.usedBytes)} / {fmtBytes(m.quotaMb * 1024 * 1024)}
                             </span>
-                          </div>
-                          <div className="mt-1.5">
-                            <Bar value={pctOf(m.usedBytes, m.quotaMb * 1024 * 1024)} />
                           </div>
                         </div>
                       ))}
@@ -2644,14 +2648,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {fmtBytes(stats.server.diskFree)} free of {fmtBytes(stats.server.diskTotal)}
                             </span>
                           </div>
-                          <div className="mt-1.5">
-                            <Bar
-                              value={pctOf(
-                                stats.server.diskTotal - stats.server.diskFree,
-                                stats.server.diskTotal
-                              )}
-                            />
-                          </div>
                         </div>
                         <div>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
@@ -2660,14 +2656,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {fmtBytes((stats.server.memTotalKb - stats.server.memAvailKb) * 1024)} used ·{' '}
                               {fmtBytes(stats.server.memTotalKb * 1024)} total
                             </span>
-                          </div>
-                          <div className="mt-1.5">
-                            <Bar
-                              value={pctOf(
-                                stats.server.memTotalKb - stats.server.memAvailKb,
-                                stats.server.memTotalKb
-                              )}
-                            />
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-[12.5px]">

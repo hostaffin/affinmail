@@ -547,6 +547,11 @@ export interface MailDay {
   rate: number | null;
 }
 
+export interface MailboxActivityDay {
+  day: string;
+  created: number;
+}
+
 export interface IpReputation {
   ip: string;
   score: number;
@@ -558,6 +563,7 @@ export interface IpReputation {
 export interface AdminStats {
   history: {
     mailDaily: MailDay[];
+    mailboxDaily: MailboxActivityDay[];
     queueSeries: { ts: string; queue: number | null; svc?: (number | null)[] }[];
     repSeries: { ts: string; score: number }[];
     uptime24h: Record<string, number | null>;
@@ -605,7 +611,7 @@ export const getStats = async (): Promise<AdminStats> => {
     queue: { count: 0, items: [] },
     server: { diskTotal: 0, diskFree: 0, memTotalKb: 0, memAvailKb: 0, load: [0, 0, 0], uptimeSec: 0 },
     lastBackup: null,
-    history: { mailDaily: [], queueSeries: [], repSeries: [], uptime24h: {}, ips: [] },
+    history: { mailDaily: [], mailboxDaily: [], queueSeries: [], repSeries: [], uptime24h: {}, ips: [] },
     ...raw,
   };
 };

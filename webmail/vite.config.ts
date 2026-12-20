@@ -20,12 +20,14 @@ export default defineConfig({
     // Same paths Caddy proxies in production, so `npm run dev` talks to the real server.
     proxy: {
       '/jmap': 'http://127.0.0.1:8080',
+      '/api/v1': 'http://127.0.0.1:8090',
     },
   },
   // `vite preview` (used by Playwright) needs the same proxy so login hits local Stalwart.
   preview: {
     proxy: {
       '/jmap': 'http://127.0.0.1:8080',
+      '/api/v1': 'http://127.0.0.1:8090',
     },
   },
   test: {
