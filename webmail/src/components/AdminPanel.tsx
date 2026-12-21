@@ -314,10 +314,10 @@ const btn = (variant: BtnVariant = 'outline', size: 'sm' | 'xs' = 'sm'): string 
     size === 'sm' ? 'h-9 px-3.5 text-[13px]' : 'h-7 px-2.5 text-[12px] rounded-[7px]'
   } ${BTN[variant]}`;
 const btnIcon = (variant: BtnVariant = 'ghost'): string =>
-  `inline-flex items-center justify-center h-8 w-8 rounded-[8px] border shrink-0 transition disabled:opacity-50 ${BTN[variant]}`;
+  `inline-flex items-center justify-center h-10 w-10 rounded-[10px] border shrink-0 transition disabled:opacity-50 ${BTN[variant]}`;
 
 const BADGE =
-  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] font-semibold leading-none whitespace-nowrap';
+  'inline-flex items-center gap-1.5 rounded px-2.5 py-[3px] text-[11px] font-semibold leading-none whitespace-nowrap';
 const BADGE_OK = `${BADGE} bg-[#ECFDF3] text-[#067647] dark:bg-[#067647]/15 dark:text-[#32D583]`;
 const BADGE_WARN = `${BADGE} bg-[#FFFAEB] text-[#B54708] dark:bg-[#B54708]/15 dark:text-[#FDB022]`;
 const BADGE_BAD = `${BADGE} bg-[#FEF3F2] text-[#B42318] dark:bg-[#B42318]/15 dark:text-[#F97066]`;
@@ -2806,7 +2806,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle actions={<span className={`${BADGE_NEUTRAL} tabular-nums`}>{domains.length} domains</span>}>
                     Domains
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -2938,7 +2938,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3117,7 +3117,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle actions={<span className={`${BADGE_NEUTRAL} tabular-nums`}>{aliases.length} aliases</span>}>
                     Aliases
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3235,7 +3235,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle actions={<span className={`${BADGE_NEUTRAL} tabular-num`}>{apiKeys.length}</span>}>
                     API keys
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3323,7 +3323,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </span>
                     </span>
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3501,7 +3501,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle actions={<span className={`${BADGE_NEUTRAL} tabular-nums`}>{ipPools.length} addresses</span>}>
                     Outbound addresses
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3678,7 +3678,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Start warmup
                     </button>
                   </form>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3741,7 +3741,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle actions={<span className={`${BADGE_NEUTRAL} tabular-nums`}>{ipDetails.length} IPs</span>}>
                     Outbound IPs — assignment & rDNS
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
@@ -3902,7 +3902,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       >
                         Bounce breakdown
                       </SectionTitle>
-                      <div className="overflow-x-auto">
+                      <div>
                         <table className={TABLE}>
                           <thead>
                             <tr>
@@ -4014,7 +4014,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Suspension breakdown
                     </SectionTitle>
-                    <div className="overflow-x-auto">
+                    <div>
                       <table className={TABLE}>
                         <thead>
                           <tr>
@@ -4551,7 +4551,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   >
                     DKIM signing keys
                   </SectionTitle>
-                  <div className="overflow-x-auto">
+                  <div>
                     <table className={TABLE}>
                       <thead>
                         <tr>
