@@ -614,7 +614,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
           {/* 3. Formatting Toolbar (Toggleable) */}
           {showFormatting && editor && (
-            <div className="h-9 border-y border-[#E0E2E7] dark:border-[#333538] bg-[#F2F6FC] dark:bg-[#282A2C] px-3 flex items-center gap-1 select-none shrink-0 overflow-x-auto text-[#444746] dark:text-[#C4C7C5]">
+            <div className="min-h-9 border-y border-[#E0E2E7] dark:border-[#333538] bg-[#F2F6FC] dark:bg-[#282A2C] px-3 flex flex-wrap items-center gap-1 select-none shrink-0 text-[#444746] dark:text-[#C4C7C5]">
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}

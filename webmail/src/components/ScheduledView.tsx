@@ -138,17 +138,17 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           <button
                             onClick={() => saveEdit(m)}
                             disabled={busyId === m.id || !isFuture(new Date(editValue))}
-                            className="h-7 w-7 flex items-center justify-center rounded-full text-[#137333] hover:bg-[#E6F4EA] disabled:opacity-40"
+                            className="h-10 w-10 flex items-center justify-center rounded-full text-[#137333] hover:bg-[#E6F4EA] disabled:opacity-40"
                             title="Save new time"
                           >
-                            <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <Check className="w-5 h-5 stroke-[1.5]" />
                           </button>
                           <button
                             onClick={() => setEditingId(null)}
-                            className="h-7 w-7 flex items-center justify-center rounded-full text-[#5E5E5E] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                            className="h-10 w-10 flex items-center justify-center rounded-full text-[#5E5E5E] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
                             title="Cancel edit"
                           >
-                            <X className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <X className="w-5 h-5 stroke-[1.5]" />
                           </button>
                         </>
                       ) : (

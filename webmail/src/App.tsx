@@ -1365,7 +1365,7 @@ export const App: React.FC = () => {
             onSnooze={() => {
               const ids = targetIds();
               if (ids.length > 0) {
-                patchServer(ids, keywords({ $snoozed: true }), (t) => ({ ...t, labels: Array.from(new Set([...t.labels, 'snoozed'])) }), 'Conversation snoozed');
+                patchServer(ids, keywords({ $snoozed: true }), (t) => ({ ...t, labels: Array.from(new Set([...t.labels, 'snoozed'])) }), 'Conversations snoozed until tomorrow 8:00 AM');
               }
             }}
             onRefresh={() => {

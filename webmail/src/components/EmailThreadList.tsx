@@ -67,7 +67,13 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[#444746] dark:text-[#C4C7C5] bg-white dark:bg-[#1E1F20]">
         <div className="w-16 h-16 rounded-full bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center mb-4 text-[#444746] dark:text-[#C4C7C5]">
-          <Inbox className="w-8 h-8 stroke-[1.5]" />
+          {currentFolder === 'promotions' ? (
+            <Tag className="w-8 h-8 stroke-[1.5]" />
+          ) : currentFolder === 'social' ? (
+            <Users className="w-8 h-8 stroke-[1.5]" />
+          ) : (
+            <Inbox className="w-8 h-8 stroke-[1.5]" />
+          )}
         </div>
         <h3 className="font-medium text-base text-[#1F1F1F] dark:text-[#E3E3E3]">No conversations here</h3>
         <p className="text-sm text-[#5E5E5E] dark:text-[#8E918F] mt-2 max-w-sm">
@@ -81,7 +87,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
     <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1E1F20] flex flex-col select-none">
       {/* Category tabs */}
       {isInbox && (
-        <div className="flex items-center overflow-x-auto border-b border-[#E0E2E7] dark:border-[#333538] px-2 select-none shrink-0 bg-white dark:bg-[#1E1F20]">
+        <div className="flex items-center flex-wrap gap-0 border-b border-[#E0E2E7] dark:border-[#333538] px-2 select-none shrink-0 bg-white dark:bg-[#1E1F20]">
           <button
             onClick={() => onTabChange?.('primary')}
             className={`${TAB_BASE} ${activeTab === 'primary' ? TAB_ACTIVE : TAB_IDLE}`}

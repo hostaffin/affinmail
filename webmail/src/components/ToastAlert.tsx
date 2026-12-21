@@ -28,10 +28,10 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => 
           </div>
           <button
             onClick={() => onDismiss(toast.id)}
-            className="opacity-50 hover:opacity-100 h-8 w-8 min-h-8 flex items-center justify-center rounded transition-opacity shrink-0"
+            className="opacity-50 hover:opacity-100 h-10 w-10 min-h-10 flex items-center justify-center rounded transition-opacity shrink-0"
             aria-label="Dismiss notification"
           >
-            <X className="w-3.5 h-3.5 stroke-[1.5]" />
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
       ))}

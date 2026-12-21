@@ -279,7 +279,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 bg-white dark:bg-[#1E1F20]">
-      <nav className="shrink-0 border-b md:border-b-0 md:border-r border-[#F2F4F7] dark:border-[#333538] p-2 md:w-56 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-visible">
+      <nav className="shrink-0 border-b md:border-b-0 md:border-r border-[#F2F4F7] dark:border-[#333538] p-2 md:w-56 flex md:flex-col flex-wrap md:flex-nowrap gap-0.5">
         <h2 className="px-3 py-2 text-base font-medium shrink-0 text-[#1F1F1F] dark:text-[#E3E3E3]">Settings</h2>
         {sections.map((s) => {
           const Icon = s.icon;
@@ -387,7 +387,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                   setScriptName('filter');
                   setScriptBody(NEW_SCRIPT);
                 }}
-                className="flex items-center gap-1 h-8 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
+                className="flex items-center gap-1 h-10 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
               >
                 <Plus className="w-4 h-4 stroke-[1.5]" />
                 New filter

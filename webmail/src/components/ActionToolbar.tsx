@@ -122,7 +122,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   return (
     <div className="min-h-12 border-b border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20] px-2 sm:px-4 py-1 flex items-center justify-between select-none shrink-0 gap-1 sm:gap-2 transition-colors">
       {/* Left controls */}
-      <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto">
+      <div className="flex items-center gap-1 min-w-0 flex-1 flex-wrap">
         {isDetailView ? (
           <button
             onClick={onBackToList}
