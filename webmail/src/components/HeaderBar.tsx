@@ -168,7 +168,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <button
               onClick={() => { if (searchQuery) onSearchChange(''); else setMobileSearch(false); }}
               className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 rounded-md shrink-0"
-              title="Clear search"
+              title="Clear search" aria-label="Clear search"
             >
               <X className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -181,7 +181,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 ? 'bg-black/10 dark:bg-white/10 text-gmail-blue dark:text-gmail-dark-blue-text'
                 : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10'
             }`}
-            title="Search options"
+            title="Search options" aria-label="Search options"
           >
             <SlidersHorizontal className="w-4 h-4 stroke-[1.5]" />
           </button>
@@ -270,7 +270,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
-          title="Support and help"
+          title="Support and help" aria-label="Support and help"
         >
           <HelpCircle className="w-5 h-5 stroke-[1.5]" />
         </button>
@@ -373,6 +373,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         <button
           onClick={onToggleTheme}
           title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
           className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
         >
           {theme === 'light' ? (

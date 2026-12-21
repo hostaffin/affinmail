@@ -177,7 +177,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
                 <button
                   onClick={() => handleRevoke(p.id)}
                   className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-1 transition-colors shrink-0"
-                  title="Revoke app password"
+                  title="Revoke app password" aria-label="Revoke app password"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Revoke</span>

@@ -139,14 +139,14 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             onClick={() => saveEdit(m)}
                             disabled={busyId === m.id || !isFuture(new Date(editValue))}
                             className="h-10 w-10 flex items-center justify-center rounded-full text-[#137333] hover:bg-[#E6F4EA] disabled:opacity-40"
-                            title="Save new time"
+                            title="Save new time" aria-label="Save new time"
                           >
                             <Check className="w-5 h-5 stroke-[1.5]" />
                           </button>
                           <button
                             onClick={() => setEditingId(null)}
                             className="h-10 w-10 flex items-center justify-center rounded-full text-[#5E5E5E] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
-                            title="Cancel edit"
+                            title="Cancel edit" aria-label="Cancel edit"
                           >
                             <X className="w-5 h-5 stroke-[1.5]" />
                           </button>
@@ -156,7 +156,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           <button
                             onClick={() => beginEdit(m)}
                             className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
-                            title="Edit send time"
+                            title="Edit send time" aria-label="Edit send time"
                           >
                             <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
                             Edit time
@@ -165,7 +165,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             onClick={() => cancel(m)}
                             disabled={busyId === m.id}
                             className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#C5221F] hover:bg-[#FCE8E6] disabled:opacity-40"
-                            title="Cancel scheduled send"
+                            title="Cancel scheduled send" aria-label="Cancel scheduled send"
                           >
                             <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
                             Cancel

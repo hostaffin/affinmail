@@ -224,7 +224,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
             <button
               onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-              title="Previous month"
+              title="Previous month" aria-label="Previous month"
             >
               <ChevronLeft className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -234,7 +234,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
             <button
               onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-              title="Next month"
+              title="Next month" aria-label="Next month"
             >
               <ChevronRight className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -388,7 +388,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   <button
                     onClick={() => remove(event)}
                     className="p-1.5 rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                    title="Delete event"
+                    title="Delete event" aria-label="Delete event"
                   >
                     <Trash2 className="w-4 h-4 stroke-[1.5]" />
                   </button>

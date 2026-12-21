@@ -372,7 +372,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                   <button
                     onClick={() => copyToClipboard(token.token, `copy-${token.id}`, 'Token copied')}
                     className="h-8 px-2.5 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1 transition-colors"
-                    title="Copy token"
+                    title="Copy token" aria-label="Copy token"
                   >
                     {copiedId === `copy-${token.id}` ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedId === `copy-${token.id}` ? 'Copied' : 'Copy'}</span>
@@ -380,7 +380,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                   <button
                     onClick={() => handleRevoke(token.id)}
                     className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-1 transition-colors"
-                    title="Revoke token"
+                    title="Revoke token" aria-label="Revoke token"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Revoke</span>
@@ -424,6 +424,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
           <div className="flex items-center gap-2">
             <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">Populate with token:</span>
             <select
+              aria-label="Populate with token"
               value={selectedTokenId}
               onChange={(e) => setSelectedTokenId(e.target.value)}
               className="h-8 px-2 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none"

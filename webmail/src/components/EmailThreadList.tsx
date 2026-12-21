@@ -158,7 +158,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   onToggleStar(thread.id);
                 }}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-0.5 md:mr-1 text-[#8E918F] hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-full shrink-0 transition-colors"
-                title="Star conversation"
+                title="Star conversation" aria-label="Star conversation"
               >
                 <Star
                   className={`w-4 h-4 stroke-[1.5] ${
@@ -172,7 +172,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
               <button
                 onClick={(e) => e.stopPropagation()}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-1 md:mr-2 text-[#8E918F] hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-md transition-colors shrink-0 hidden sm:flex"
-                title="Mark as important"
+                title="Mark as important" aria-label="Mark as important"
               >
                 <ChevronRight className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -261,7 +261,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                       e.stopPropagation();
                       onArchiveThread?.(thread.id);
                     }}
-                    title="Archive"
+                    title="Archive" aria-label="Archive"
                     className={ROW_ACTION}
                   >
                     <Archive className="w-4 h-4 stroke-[1.5]" />
@@ -272,7 +272,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                       e.stopPropagation();
                       onDeleteThread?.(thread.id);
                     }}
-                    title="Delete"
+                    title="Delete" aria-label="Delete"
                     className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                   >
                     <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -298,7 +298,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                       e.stopPropagation();
                       onSnoozeThread?.(thread.id);
                     }}
-                    title="Snooze"
+                    title="Snooze" aria-label="Snooze"
                     className={ROW_ACTION}
                   >
                     <Clock className="w-4 h-4 stroke-[1.5]" />

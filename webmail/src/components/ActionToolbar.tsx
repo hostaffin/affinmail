@@ -127,7 +127,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onBackToList}
             className="h-10 min-h-10 md:h-8 md:min-h-8 px-2 md:px-3 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-md transition-colors flex items-center gap-1.5"
-            title="Back to inbox (u or Esc)"
+            title="Back to inbox (u or Esc)" aria-label="Back to inbox (u or Esc)"
           >
             <ArrowLeft className="w-5 h-5 stroke-[1.5]" />
             <span className="text-xs font-medium hidden sm:inline text-[#1F1F1F] dark:text-[#E3E3E3]">Back</span>
@@ -157,7 +157,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 type="button"
                 onClick={() => setIsSelectMenuOpen((prev) => !prev)}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center ml-1 text-[#444746] dark:text-[#C4C7C5] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] rounded"
-                title="Select options"
+                title="Select options" aria-label="Select options"
               >
                 <ChevronDown className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -177,7 +177,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         )}
 
         {!isDetailView && selectedCount === 0 && (
-          <button onClick={onRefresh} title="Refresh" className={ICON_BTN}>
+          <button onClick={onRefresh} title="Refresh" aria-label="Refresh" className={ICON_BTN}>
             <RotateCw className="w-4 h-4 stroke-[1.5]" />
           </button>
         )}
@@ -185,7 +185,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         {!isDetailView && selectedCount === 0 && isEmptyTrash && onEmptyTrash && (
           <button
             onClick={onEmptyTrash}
-            title="Empty Trash"
+            title="Empty Trash" aria-label="Empty Trash"
             className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 shrink-0 flex items-center gap-1.5 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
           >
             <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -196,17 +196,17 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         {(selectedCount > 0 || isDetailView) && (
           <>
             {onRestore && (
-              <button onClick={onRestore} title="Move to Inbox" className={ICON_BTN}>
+              <button onClick={onRestore} title="Move to Inbox" aria-label="Move to Inbox" className={ICON_BTN}>
                 <Inbox className="w-4 h-4 stroke-[1.5]" />
               </button>
             )}
-            <button onClick={onArchive} title="Archive (e)" className={ICON_BTN}>
+            <button onClick={onArchive} title="Archive (e)" aria-label="Archive (e)" className={ICON_BTN}>
               <Archive className="w-4 h-4 stroke-[1.5]" />
             </button>
 
             <button
               onClick={onReportSpam}
-              title="Report spam (!)"
+              title="Report spam (!)" aria-label="Report spam (!)"
               className={`${ICON_BTN} hover:text-red-600 dark:hover:text-red-400 hidden sm:inline-flex`}
             >
               <AlertOctagon className="w-4 h-4 stroke-[1.5]" />
@@ -214,7 +214,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
             <button
               onClick={onDelete}
-              title="Delete (#)"
+              title="Delete (#)" aria-label="Delete (#)"
               className={`${ICON_BTN} hover:text-red-600 dark:hover:text-red-400`}
             >
               <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -222,21 +222,21 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
 
             <div className="h-4 w-px bg-[#E0E2E7] dark:bg-[#333538] mx-1"></div>
 
-            <button onClick={onMarkRead} title="Mark as read" className={ICON_BTN}>
+            <button onClick={onMarkRead} title="Mark as read" aria-label="Mark as read" className={ICON_BTN}>
               <MailCheck className="w-4 h-4 stroke-[1.5]" />
             </button>
 
             {onMarkUnread && (
-              <button onClick={onMarkUnread} title="Mark as unread" className={`${ICON_BTN} hidden sm:inline-flex`}>
+              <button onClick={onMarkUnread} title="Mark as unread" aria-label="Mark as unread" className={`${ICON_BTN} hidden sm:inline-flex`}>
                 <Mail className="w-4 h-4 stroke-[1.5]" />
               </button>
             )}
 
-            <button onClick={onSnooze} title="Snooze" className={`${ICON_BTN} hidden sm:inline-flex`}>
+            <button onClick={onSnooze} title="Snooze" aria-label="Snooze" className={`${ICON_BTN} hidden sm:inline-flex`}>
               <Clock className="w-4 h-4 stroke-[1.5]" />
             </button>
 
-            <button title="Add to tasks" className={`${ICON_BTN} hidden md:inline-flex`}>
+            <button title="Add to tasks" aria-label="Add to tasks" className={`${ICON_BTN} hidden md:inline-flex`}>
               <CheckSquare className="w-4 h-4 stroke-[1.5]" />
             </button>
 
@@ -246,7 +246,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               <button
                 onClick={() => setIsMoveMenuOpen((prev) => !prev)}
                 disabled={!onMoveTo || moveTargets.length === 0}
-                title="Move to"
+                title="Move to" aria-label="Move to"
                 className={`${ICON_BTN} disabled:opacity-40`}
               >
                 <FolderInput className="w-4 h-4 stroke-[1.5]" />
@@ -269,7 +269,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               )}
             </div>
 
-            <button title="Labels" className={`${ICON_BTN} hidden md:inline-flex`} disabled>
+            <button title="Labels" aria-label="Labels" className={`${ICON_BTN} hidden md:inline-flex`} disabled>
               <Tag className="w-4 h-4 stroke-[1.5]" />
             </button>
           </>
@@ -278,7 +278,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         <div className="relative" ref={moreMenuRef}>
           <button
             onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-            title="More"
+            title="More" aria-label="More"
             className={ICON_BTN}
           >
             <MoreVertical className="w-4 h-4 stroke-[1.5]" />
@@ -307,7 +307,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         {!isDetailView && selectedCount >= 2 && selectedCount <= 3 && onCompare && (
           <button
             onClick={onCompare}
-            title="Open the selected emails side by side"
+            title="Open the selected emails side by side" aria-label="Open the selected emails side by side"
             className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 ml-1 shrink-0 flex items-center gap-2 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
           >
             <Columns2 className="w-4 h-4 stroke-[1.5]" />
@@ -334,7 +334,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             onClick={onPrevPage}
             disabled={!onPrevPage || position <= 0}
             className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
-            title="Newer"
+            title="Newer" aria-label="Newer"
           >
             <ChevronLeft className="w-4 h-4 stroke-[1.5]" />
           </button>
@@ -342,7 +342,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             onClick={onNextPage}
             disabled={!onNextPage || position + pageSize >= total}
             className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
-            title="Older"
+            title="Older" aria-label="Older"
           >
             <ChevronRight className="w-4 h-4 stroke-[1.5]" />
           </button>

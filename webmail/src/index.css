@@ -7,6 +7,13 @@
 :root {
   color-scheme: light dark;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --gmail-focus: #0B57D0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gmail-focus: #A8C7FA;
+  }
 }
 
 html, body, #root {
@@ -47,7 +54,22 @@ body {
   border-color: rgba(0, 0, 0, 0.08);
 }
 .dark .border-hairline {
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 0, 0.08);
+}
+
+/* Consistent focus-visible ring for all interactive elements */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+[role="link"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="switch"]:focus-visible {
+  outline: 2px solid var(--gmail-focus);
+  outline-offset: 2px;
 }
 
 /* Initial Splash Screen */

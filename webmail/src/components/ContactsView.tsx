@@ -118,7 +118,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               <button
                 onClick={() => load(search.trim() || undefined)}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                title="Reload"
+                title="Reload" aria-label="Reload"
               >
                 <RefreshCw className={`w-4 h-4 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -272,7 +272,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                 <button
                   onClick={() => remove(selected)}
                   className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                  title="Delete contact"
+                  title="Delete contact" aria-label="Delete contact"
                 >
                   <Trash2 className="w-4 h-4 stroke-[1.5]" />
                 </button>

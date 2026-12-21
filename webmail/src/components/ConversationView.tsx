@@ -235,13 +235,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <button
             onClick={() => window.print()}
             className={`${ICON_BTN} hidden sm:inline-flex`}
-            title="Print all"
+            title="Print all" aria-label="Print all"
           >
             <Printer className="w-4 h-4 stroke-[1.5]" />
           </button>
           <button
             className={`${ICON_BTN} hidden sm:inline-flex`}
-            title="Open in new window"
+            title="Open in new window" aria-label="Open in new window"
           >
             <ExternalLink className="w-4 h-4 stroke-[1.5]" />
           </button>
@@ -249,7 +249,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <button
               onClick={() => onCompare(thread)}
               className={`${ICON_BTN} hidden sm:inline-flex`}
-              title="Compare side by side"
+              title="Compare side by side" aria-label="Compare side by side"
             >
               <Columns2 className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -258,7 +258,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <button
               onClick={onClose}
               className={ICON_BTN}
-              title="Close this pane"
+              title="Close this pane" aria-label="Close this pane"
             >
               <X className="w-4 h-4 stroke-[1.5]" />
             </button>
@@ -267,6 +267,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             onClick={() => onToggleStar(thread.id)}
             className={`${ICON_BTN} hover:text-[#B06000] dark:hover:text-[#F4B400]`}
             title={thread.isStarred ? 'Unstar conversation' : 'Star conversation'}
+            aria-label={thread.isStarred ? 'Unstar conversation' : 'Star conversation'}
           >
             <Star
               className={`w-4 h-4 stroke-[1.5] ${
@@ -392,7 +393,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <button
               onClick={() => onToggleStar(thread.id)}
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-full transition-colors"
-              title="Star"
+              title="Star" aria-label="Star"
             >
               <Star
                 className={`w-4 h-4 stroke-[1.5] ${
@@ -407,7 +408,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               <button
                 onClick={() => setShowReplyBox(true)}
                 className={ICON_BTN}
-                title="Reply"
+                title="Reply" aria-label="Reply"
               >
                 <Reply className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -417,7 +418,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               <button
                 onClick={() => setShowMoreMenu((prev) => !prev)}
                 className={ICON_BTN}
-                title="More options"
+                title="More options" aria-label="More options"
               >
                 <MoreVertical className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -572,13 +573,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
               <button
                 className={ICON_BTN}
-                title="Attach files"
+                title="Attach files" aria-label="Attach files"
               >
                 <Paperclip className="w-4 h-4 stroke-[1.5]" />
               </button>
               <button
                 className={ICON_BTN}
-                title="Insert link"
+                title="Insert link" aria-label="Insert link"
               >
                 <Link2 className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -590,7 +591,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 setShowReplyBox(false);
               }}
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 rounded-full transition-colors"
-              title="Discard reply"
+              title="Discard reply" aria-label="Discard reply"
             >
               <Trash2 className="w-4 h-4 stroke-[1.5]" />
             </button>

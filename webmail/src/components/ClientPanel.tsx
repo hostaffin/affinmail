@@ -804,7 +804,7 @@ const MailboxSection: React.FC<{
                   <td className="hidden sm:table-cell">{m.totp_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="muted">Off</Badge>}</td>
                   <td className="text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
-                      <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit">
+                      <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                         <Pencil className="w-4 h-4 stroke-[1.5]" />
                       </button>
                       <button
@@ -813,11 +813,11 @@ const MailboxSection: React.FC<{
                           setNewPassword('');
                         }}
                         className="btn btn-ghost btn-xs h-10 w-10"
-                        title="Reset password"
+                        title="Reset password" aria-label="Reset password"
                       >
                         <KeyRound className="w-4 h-4 stroke-[1.5]" />
                       </button>
-                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                         <Trash2 className="w-4 h-4 stroke-[1.5]" />
                       </button>
                     </div>
@@ -830,6 +830,7 @@ const MailboxSection: React.FC<{
                         <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">New password for {m.email}:</span>
                         <input
                           type="password"
+                          aria-label={`New password for ${m.email}`}
                           className={`${inputCls} max-w-xs`}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
@@ -1023,10 +1024,10 @@ const AliasSection: React.FC<{
                 <td className="hidden sm:table-cell text-xs">{fmtWhen(a.created_at)}</td>
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
-                    <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets">
+                    <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets" aria-label="Edit targets">
                       <Pencil className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
                       </button>
                     </div>
@@ -1243,10 +1244,10 @@ const ListSection: React.FC<{
                 </td>
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
-                    <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit">
+                    <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                       <Pencil className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
                     </button>
                   </div>
@@ -1693,6 +1694,7 @@ const TwoFaCard: React.FC<{
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
+              aria-label="2FA code"
               className={`${inputCls} max-w-40`}
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -1747,6 +1749,7 @@ const TwoFaCard: React.FC<{
       {phase === 'idle' && enabled && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input
+            aria-label="TOTP or recovery code"
             className={`${inputCls} max-w-40`}
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -1826,6 +1829,7 @@ const ListEditor: React.FC<{
       <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">{title}</h4>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
+          aria-label="Sender email or domain"
           className={`${inputCls} max-w-xs`}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -1845,7 +1849,7 @@ const ListEditor: React.FC<{
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-1.5">
               <span className="text-[13px] text-[#101828] dark:text-[#E6EAF2] truncate">{r.value}</span>
-              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Remove">
+              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Remove" aria-label="Remove">
                 <Trash2 className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
@@ -2125,7 +2129,7 @@ const SecuritySection: React.FC<{
                           <MailCheck className="w-3.5 h-3.5 stroke-[1.5]" />
                           Release
                         </button>
-                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently">
+                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently" aria-label="Delete permanently">
                           <Trash2 className="w-4 h-4 stroke-[1.5]" />
                         </button>
                       </div>

@@ -2219,12 +2219,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
 
-            <button onClick={onSwitchToWebmail} className={`${navBtn} w-auto gap-1 px-2`} title="Open client webmail">
+            <button onClick={onSwitchToWebmail} className={`${navBtn} w-auto gap-1 px-2`} title="Open client webmail" aria-label="Open client webmail">
               <span className="hidden sm:inline text-[12px]">Webmail</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
-            <button onClick={() => logout()} className={`${navBtn} w-auto gap-1 px-2`} title="Sign out">
+            <button onClick={() => logout()} className={`${navBtn} w-auto gap-1 px-2`} title="Sign out" aria-label="Sign out">
               <Power className="w-3.5 h-3.5" />
               <span className="hidden sm:inline text-[12px]">{t('signOut')}</span>
             </button>
@@ -3962,8 +3962,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     {/* Days selector */}
                     <div className={`${PANEL} p-5`}>
-                      <label className={LABEL}>Time window</label>
+                      <label className={LABEL} htmlFor="delivery-days">Time window</label>
                       <select
+                        id="delivery-days"
+                        aria-label="Time window"
                         value={bounces.days}
                         onChange={(e) => {
                           const days = Number(e.target.value);
