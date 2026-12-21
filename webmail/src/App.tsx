@@ -1410,7 +1410,7 @@ export const App: React.FC = () => {
                   {compareThreads.map((t) => (
                     <span
                       key={t.id}
-                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-full bg-white dark:bg-[#1E1F20] border border-[#E0E2E7] dark:border-[#333538] text-xs text-[#444746] dark:text-[#C4C7C5]"
+                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1F20] border border-[#E0E2E7] dark:border-[#333538] text-xs text-[#444746] dark:text-[#C4C7C5]"
                     >
                       <span className="truncate">{t.subject || '(no subject)'}</span>
                       <button
@@ -1427,13 +1427,13 @@ export const App: React.FC = () => {
                   <button
                     onClick={() => setComparePicking(false)}
                     disabled={compareThreads.length < 2}
-                    className="h-8 px-3 rounded-full bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-40 text-white text-xs font-medium transition-colors"
+                    className="h-8 px-3 rounded-md bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-40 text-white text-xs font-medium transition-colors"
                   >
                     View side by side
                   </button>
                   <button
                     onClick={exitCompare}
-                    className="h-8 px-3 rounded-full border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
+                    className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
                   >
                     Cancel
                   </button>

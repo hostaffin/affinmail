@@ -449,7 +449,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               <span>{copiedId === 'snippet-box' ? 'Copied' : 'Copy JSON'}</span>
             </button>
           </div>
-          <pre className="p-3 font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3] overflow-x-auto leading-relaxed">
+          <pre className="p-3 font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3] whitespace-pre-wrap break-words leading-relaxed">
             {currentSnippet.snippet}
           </pre>
         </div>

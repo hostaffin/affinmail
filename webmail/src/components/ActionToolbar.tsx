@@ -126,7 +126,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         {isDetailView ? (
           <button
             onClick={onBackToList}
-            className="h-10 min-h-10 md:h-8 md:min-h-8 px-2 md:px-3 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors flex items-center gap-1.5"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-2 md:px-3 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-md transition-colors flex items-center gap-1.5"
             title="Back to inbox (u or Esc)"
           >
             <ArrowLeft className="w-5 h-5 stroke-[1.5]" />
@@ -186,7 +186,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onEmptyTrash}
             title="Empty Trash"
-            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 shrink-0 flex items-center gap-1.5 rounded-full border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 shrink-0 flex items-center gap-1.5 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
           >
             <Trash2 className="w-4 h-4 stroke-[1.5]" />
             <span className="hidden sm:inline">Empty Trash</span>
@@ -308,7 +308,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onCompare}
             title="Open the selected emails side by side"
-            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 ml-1 shrink-0 flex items-center gap-2 rounded-full border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 ml-1 shrink-0 flex items-center gap-2 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
           >
             <Columns2 className="w-4 h-4 stroke-[1.5]" />
             <span className="hidden sm:inline">Compare</span>

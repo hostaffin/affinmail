@@ -287,7 +287,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <button
               key={s.id}
               onClick={() => selectSection(s.id)}
-              className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-full md:rounded-r-full text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                 section === s.id
                   ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
                   : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
@@ -301,7 +301,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {onOpenImport && (
           <button
             onClick={onOpenImport}
-            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-full md:rounded-r-full text-xs font-medium transition-colors text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 whitespace-nowrap"
+            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 whitespace-nowrap"
           >
             <Upload className="w-4 h-4 stroke-[1.5] shrink-0" />
             <span className="truncate">Import mail</span>

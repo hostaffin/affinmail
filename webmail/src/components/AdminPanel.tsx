@@ -2184,13 +2184,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             >
               <Bell className="w-4 h-4" />
               {notifUnread > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D92D20] px-1 text-[9px] font-bold text-white tabular-nums">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[#D92D20] px-1 text-[9px] font-bold text-white tabular-nums">
                   {notifUnread}
                 </span>
               )}
             </button>
             <div
-              className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold md:inline-flex ${
+              className={`hidden items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-semibold md:inline-flex ${
                 healthyCount === 3
                   ? 'bg-[#ECFDF3] text-[#067647] dark:bg-[#067647]/15 dark:text-[#32D583]'
                   : 'bg-[#FFFAEB] text-[#B54708] dark:bg-[#B54708]/15 dark:text-[#FDB022]'
@@ -4300,11 +4300,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <p className="text-[12px] font-semibold tracking-[0.04em] text-[#98A2B3]">
                         RENDERED CONFIG — template “{mtaResult.template}”
                       </p>
-                      <pre className={`mt-2 overflow-x-auto rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300`}>
+                      <pre className={`mt-2 whitespace-pre-wrap break-words rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300`}>
                         {mtaResult.rendered}
                       </pre>
                       <p className={`mt-3 text-[12px] font-semibold ${MUTED}`}>Diff vs current config</p>
-                      <pre className={`mt-1 max-h-48 overflow-auto rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300`}>
+                      <pre className={`mt-1 max-h-48 overflow-y-auto rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300 whitespace-pre-wrap break-words`}>
                         {mtaResult.diff.length > 0 ? mtaResult.diff.join('\n') : '(no textual diff — template starts from the live file)'}
                       </pre>
                       <p className={`mt-3 text-[11.5px] ${MUTED}`}>{mtaResult.note}</p>
@@ -4831,7 +4831,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <summary className="cursor-pointer text-[12px] font-medium text-[#175CD3]">
                           Raw Stalwart settings (spam / security / ARC)
                         </summary>
-                        <pre className="mt-2 max-h-[300px] overflow-auto rounded-[8px] bg-[#F9FAFB] p-3 text-[11px] leading-relaxed">
+                        <pre className="mt-2 max-h-[300px] overflow-y-auto rounded-[8px] bg-[#F9FAFB] p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
                           {JSON.stringify(
                             {
                               spam: secSpam?.settings ?? null,
@@ -5082,7 +5082,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       CLI management
                     </SectionTitle>
-                    <div className={`${CODE} space-y-0.5 overflow-x-auto border-t border-[#EEF1F5] bg-[#F8FAFC] p-4 dark:border-[#1B2740] dark:bg-[#0A0F1A]`}>
+                    <div className={`${CODE} space-y-0.5 border-t border-[#EEF1F5] bg-[#F8FAFC] p-4 dark:border-[#1B2740] dark:bg-[#0A0F1A]`}>
                       {['status', 'restart', 'update', 'backup', 'logs stalwart'].map((cmd) => (
                         <p key={cmd} className="whitespace-nowrap text-gray-700 dark:text-gray-300">
                           <span className="select-none text-gray-400">$ </span>

@@ -195,7 +195,7 @@ function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'muted'; chil
     muted: 'bg-[#F1F3F4] text-[#5E5E5E] dark:bg-[#2D2F31] dark:text-[#9AA0A6]',
   };
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -217,9 +217,9 @@ function CopyBtn({ text, onNotify }: { text: string; onNotify: ClientPanelProps[
           onNotify('Copy failed — select the text manually', 'error');
         }
       }}
-      className="btn btn-ghost btn-xs h-7 min-h-7"
+      className="btn btn-ghost btn-xs h-10 w-10"
     >
-      {done ? <Check className="w-3.5 h-3.5 stroke-[1.5]" /> : <Copy className="w-3.5 h-3.5 stroke-[1.5]" />}
+      {done ? <Check className="w-4 h-4 stroke-[1.5]" /> : <Copy className="w-4 h-4 stroke-[1.5]" />}
     </button>
   );
 }
@@ -757,15 +757,15 @@ const MailboxSection: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
               <th>Address</th>
-              <th>Display name</th>
-              <th>Quota used</th>
-              <th>Status</th>
-              <th>2FA</th>
+              <th className="hidden sm:table-cell">Display name</th>
+              <th className="hidden sm:table-cell">Quota used</th>
+              <th className="hidden sm:table-cell">Status</th>
+              <th className="hidden sm:table-cell">2FA</th>
               <th className="text-right">Actions</th>
             </tr>
           </thead>
@@ -788,11 +788,11 @@ const MailboxSection: React.FC<{
               <React.Fragment key={m.id}>
                 <tr className="text-sm text-[#444746] dark:text-[#C4C7C5]">
                   <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{m.email}</td>
-                  <td>{m.display_name || '—'}</td>
-                  <td className="tabular-nums">
+                  <td className="hidden sm:table-cell">{m.display_name || '—'}</td>
+                  <td className="hidden sm:table-cell tabular-nums">
                     {fmtMb(m.quota_used_mb)} / {fmtMb(m.quota_limit_mb)}
                   </td>
-                  <td>
+                  <td className="hidden sm:table-cell">
                     {m.is_suspended ? (
                       <Badge tone="bad">Suspended</Badge>
                     ) : m.is_active ? (
@@ -801,24 +801,24 @@ const MailboxSection: React.FC<{
                       <Badge tone="muted">Disabled</Badge>
                     )}
                   </td>
-                  <td>{m.totp_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="muted">Off</Badge>}</td>
+                  <td className="hidden sm:table-cell">{m.totp_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="muted">Off</Badge>}</td>
                   <td className="text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
-                      <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-7 min-h-7" title="Edit">
-                        <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
+                      <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit">
+                        <Pencil className="w-4 h-4 stroke-[1.5]" />
                       </button>
                       <button
                         onClick={() => {
                           setResetId(resetId === m.id ? null : m.id);
                           setNewPassword('');
                         }}
-                        className="btn btn-ghost btn-xs h-7 min-h-7"
+                        className="btn btn-ghost btn-xs h-10 w-10"
                         title="Reset password"
                       >
-                        <KeyRound className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <KeyRound className="w-4 h-4 stroke-[1.5]" />
                       </button>
-                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-7 min-h-7 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
-                        <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
+                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                        <Trash2 className="w-4 h-4 stroke-[1.5]" />
                       </button>
                     </div>
                   </td>
@@ -989,13 +989,13 @@ const AliasSection: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
               <th>Alias</th>
-              <th>Targets</th>
-              <th>Created</th>
+              <th className="hidden sm:table-cell">Targets</th>
+              <th className="hidden sm:table-cell">Created</th>
               <th className="text-right">Actions</th>
             </tr>
           </thead>
@@ -1017,22 +1017,22 @@ const AliasSection: React.FC<{
             {rows.map((a) => (
               <tr key={a.id} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
                 <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{a.source_email}</td>
-                <td className="text-[13px] break-all">
+                <td className="hidden sm:table-cell text-[13px] break-all">
                   {(a.destinations && a.destinations.length > 0 ? a.destinations : [a.destination_email]).join(', ')}
                 </td>
-                <td className="text-xs">{fmtWhen(a.created_at)}</td>
+                <td className="hidden sm:table-cell text-xs">{fmtWhen(a.created_at)}</td>
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
-                    <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-7 min-h-7" title="Edit targets">
-                      <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets">
+                      <Pencil className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-7 min-h-7 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
-                      <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                      <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                      </button>
+                    </div>
+                   </td>
+                 </tr>
+               ))}
           </tbody>
         </table>
       </div>
@@ -1207,14 +1207,14 @@ const ListSection: React.FC<{
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
               <th>Address</th>
-              <th>Name</th>
-              <th>Members</th>
-              <th>Post policy</th>
+              <th className="hidden sm:table-cell">Name</th>
+              <th className="hidden sm:table-cell">Members</th>
+              <th className="hidden sm:table-cell">Post policy</th>
               <th className="text-right">Actions</th>
             </tr>
           </thead>
@@ -1236,18 +1236,18 @@ const ListSection: React.FC<{
             {rows.map((l) => (
               <tr key={l.id} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
                 <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{l.address}</td>
-                <td>{l.name || '—'}</td>
-                <td className="tabular-nums">{(l.members ?? []).length}</td>
-                <td>
+                <td className="hidden sm:table-cell">{l.name || '—'}</td>
+                <td className="hidden sm:table-cell tabular-nums">{(l.members ?? []).length}</td>
+                <td className="hidden sm:table-cell">
                   <Badge tone="muted">{l.post_policy || 'members'}</Badge>
                 </td>
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
-                    <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-7 min-h-7" title="Edit">
-                      <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit">
+                      <Pencil className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-7 min-h-7 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
-                      <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete">
+                      <Trash2 className="w-4 h-4 stroke-[1.5]" />
                     </button>
                   </div>
                 </td>
@@ -1502,7 +1502,7 @@ const ReportsSection: React.FC<{
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
@@ -1845,8 +1845,8 @@ const ListEditor: React.FC<{
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-1.5">
               <span className="text-[13px] text-[#101828] dark:text-[#E6EAF2] truncate">{r.value}</span>
-              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-7 min-h-7 text-[#B3261E] dark:text-[#F28B82]" title="Remove">
-                <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
+              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Remove">
+                <Trash2 className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
           ))}
@@ -2125,8 +2125,8 @@ const SecuritySection: React.FC<{
                           <MailCheck className="w-3.5 h-3.5 stroke-[1.5]" />
                           Release
                         </button>
-                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-7 min-h-7 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently">
-                          <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently">
+                          <Trash2 className="w-4 h-4 stroke-[1.5]" />
                         </button>
                       </div>
                     </div>
@@ -2283,12 +2283,12 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
           </button>
         </div>
         {/* Mobile section switcher */}
-        <div className="md:hidden flex gap-1 overflow-x-auto px-2 py-2 border-b border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
+        <div className="md:hidden flex flex-col gap-2 px-2 py-2 border-b border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
           {NAV.map(({ id, label: lbl, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setSection(id)}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs ${
                 section === id
                   ? 'bg-[#E8F0FE] dark:bg-[#1E3329] text-[#0B57D0] dark:text-[#A8C7FA] font-medium'
                   : 'text-[#444746] dark:text-[#C4C7C5]'

@@ -175,12 +175,12 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
 
                   <div>
                     {rec.status === 'verified' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E6F4EA] dark:bg-[#0F5223]/30 text-[#137333] dark:text-[#81C995]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#E6F4EA] dark:bg-[#0F5223]/30 text-[#137333] dark:text-[#81C995]">
                         <CheckCircle2 className="w-3 h-3" />
                         Verified
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF7E0] dark:bg-[#B06000]/20 text-[#B06000] dark:text-[#FDD663]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#FEF7E0] dark:bg-[#B06000]/20 text-[#B06000] dark:text-[#FDD663]">
                         <Clock className="w-3 h-3" />
                         Pending
                       </span>

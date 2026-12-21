@@ -77,13 +77,13 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="h-8 px-3 rounded-full border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+            className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
           >
             Refresh
           </button>
           <button
             onClick={onCompose}
-            className="h-8 px-3 rounded-full bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium"
+            className="h-8 px-3 rounded-md bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium"
           >
             New message
           </button>
@@ -112,7 +112,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                       To: {[...m.to, ...m.cc, ...m.bcc].join(', ') || '(no recipients)'}
                     </div>
                   </div>
-                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium uppercase ${STATUS_STYLE[m.status] ?? STATUS_STYLE.cancelled}`}>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-medium uppercase ${STATUS_STYLE[m.status] ?? STATUS_STYLE.cancelled}`}>
                     {m.status}
                   </span>
                 </div>
@@ -155,7 +155,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                         <>
                           <button
                             onClick={() => beginEdit(m)}
-                            className="h-7 px-2 flex items-center gap-1 rounded-full text-xs text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
                             title="Edit send time"
                           >
                             <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -164,7 +164,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           <button
                             onClick={() => cancel(m)}
                             disabled={busyId === m.id}
-                            className="h-7 px-2 flex items-center gap-1 rounded-full text-xs text-[#C5221F] hover:bg-[#FCE8E6] disabled:opacity-40"
+                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#C5221F] hover:bg-[#FCE8E6] disabled:opacity-40"
                             title="Cancel scheduled send"
                           >
                             <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
