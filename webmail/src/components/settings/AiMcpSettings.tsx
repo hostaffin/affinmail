@@ -500,14 +500,14 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
             No recent MCP tool calls recorded.
           </div>
         ) : (
-          <div className="overflow-x-auto border border-[#E0E2E7] dark:border-[#333538] rounded-lg">
+          <div className="overflow-hidden border border-[#E0E2E7] dark:border-[#333538] rounded-lg">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F6F8FC] dark:bg-[#131314] text-[#444746] dark:text-[#C4C7C5] border-b border-[#E0E2E7] dark:border-[#333538]">
                 <tr>
                   <th className="py-2 px-3 font-medium">Timestamp</th>
                   <th className="py-2 px-3 font-medium">Tool Name</th>
                   <th className="py-2 px-3 font-medium">Status</th>
-                  <th className="py-2 px-3 font-medium">Details</th>
+                    <th className="py-2 px-3 font-medium hidden sm:table-cell">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2F4F7] dark:divide-[#333538] text-[#1F1F1F] dark:text-[#E3E3E3]">
@@ -530,7 +530,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                         {log.status === 'success' ? 'Success' : 'Failed'}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F] truncate max-w-xs" title={log.details}>
+                    <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F] truncate max-w-xs hidden sm:table-cell" title={log.details}>
                       {log.details || '—'}
                     </td>
                   </tr>

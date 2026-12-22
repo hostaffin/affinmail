@@ -630,7 +630,7 @@ const ChangePasswordForm: React.FC<{ onNotify: ChangePasswordNotify }> = ({ onNo
 };
 
 /* Custom table: hairline row rules, no zebra, generous cells; narrow
-   screens scroll the panel horizontally. */
+   screens hide low-priority columns and wrap the rest instead of scrolling. */
 const T = {
   row: 'border-t border-[#EEF1F5] transition-colors hover:bg-[#F8FAFF] dark:border-[#1B2740] dark:hover:bg-white/[0.03]',
   primary: '',
@@ -638,11 +638,11 @@ const T = {
   actions: 'text-right',
 };
 const TABLE =
-  'w-full min-w-[640px] border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
+  'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
 /* For small tables inside half-width panels: fit the panel, never clip. */
 const TABLE_FIT =
   'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
-const TH = 'whitespace-nowrap border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82]';
+const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82] sm:whitespace-nowrap';
 const TD = 'px-4 py-3 align-middle';
 const CODE = 'font-mono text-[12.5px] tabular-nums';
 
@@ -3590,8 +3590,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <thead>
                         <tr>
                           <th className={TH}>IP address</th>
-                          <th className={TH}>rDNS hostname</th>
-                          <th className={TH}>Pool</th>
+                          <th className={`${TH} hidden md:table-cell`}>rDNS hostname</th>
+                          <th className={`${TH} hidden sm:table-cell`}>Pool</th>
                           <th className={`${TH} text-right`}>Domains</th>
                           <th className={TH}>RBL</th>
                         </tr>
@@ -3600,8 +3600,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {ipPools.map((pool) => (
                           <tr key={pool.id} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium`}>{pool.ip}</td>
-                            <td className={`${TD} ${CODE} ${MUTED} break-all`}>{pool.rdns}</td>
-                            <td className={TD}>
+                            <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>{pool.rdns}</td>
+                            <td className={`${TD} hidden sm:table-cell`}>
                               <span className={`${BADGE_NEUTRAL} capitalize`}>{pool.type}</span>
                             </td>
                             <td className={`${TD} text-right ${CODE}`}>{pool.domainsCount}</td>
@@ -3767,9 +3767,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <thead>
                         <tr>
                           <th className={TH}>Domain</th>
-                          <th className={TH}>IP</th>
+                          <th className={`${TH} hidden sm:table-cell`}>IP</th>
                           <th className={TH}>Progress</th>
-                          <th className={TH}>Today</th>
+                          <th className={`${TH} hidden md:table-cell`}>Today</th>
                           <th className={`${TH} text-right`}>Actions</th>
                         </tr>
                       </thead>
@@ -3777,18 +3777,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {warmups.map((w) => (
                           <tr key={w.id} className={T.row}>
                             <td className={`${TD} font-medium break-all`}>{w.domain}</td>
-                            <td className={`${TD} ${CODE} ${MUTED} break-all`}>{w.ip}</td>
+                            <td className={`${TD} hidden sm:table-cell ${CODE} ${MUTED} break-all`}>{w.ip}</td>
                             <td className={TD}>
                               <div className="flex items-center gap-2">
                                 <div className="w-24">
                                   <Bar value={Math.min(100, (w.day / 30) * 100)} />
                                 </div>
-                                <span className={`${CODE} ${MUTED} whitespace-nowrap`}>
+                                <span className={`${CODE} ${MUTED} whitespace-nowrap hidden sm:inline`}>
                                   day {w.day} · cap {w.dailyLimit}
                                 </span>
                               </div>
                             </td>
-                            <td className={`${TD} ${CODE} tabular-nums`}>
+                            <td className={`${TD} hidden md:table-cell ${CODE} tabular-nums`}>
                               {w.sentToday} / {w.dailyLimit}
                               {w.sentToday >= w.dailyLimit && (
                                 <span className={`${BADGE_WARN} ml-2`}>throttled</span>
@@ -3830,8 +3830,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <thead>
                         <tr>
                           <th className={TH}>IP</th>
-                          <th className={TH}>rDNS (PTR)</th>
-                          <th className={TH}>Domains</th>
+                          <th className={`${TH} hidden md:table-cell`}>rDNS (PTR)</th>
+                          <th className={`${TH} hidden sm:table-cell`}>Domains</th>
                           <th className={TH}>RBL now</th>
                           <th className={`${TH} text-right`}>Actions</th>
                         </tr>
@@ -3840,8 +3840,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {ipDetails.map((i) => (
                           <tr key={i.ip} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium break-all`}>{i.ip}</td>
-                            <td className={`${TD} ${CODE} ${MUTED} break-all`}>{i.rdns}</td>
-                            <td className={`${TD} tabular-nums`}>{i.domains}</td>
+                            <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>{i.rdns}</td>
+                            <td className={`${TD} hidden sm:table-cell tabular-nums`}>{i.domains}</td>
                             <td className={TD}>
                               {i.listedNow > 0 ? (
                                 <span className={BADGE_BAD}>Listed on {i.listedNow}</span>
@@ -3992,12 +3992,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <tr>
                               <th className={TH}>Domain</th>
                               <th className={`${TH} text-right`}>Sent</th>
-                              <th className={`${TH} text-right`}>Hard bounces</th>
+                              <th className={`${TH} hidden sm:table-cell text-right`}>Hard bounces</th>
                               <th className={`${TH} text-right`}>Hard rate</th>
-                              <th className={`${TH} text-right`}>Soft bounces</th>
-                              <th className={`${TH} text-right`}>Soft rate</th>
-                              <th className={`${TH} text-right`}>Policy bounces</th>
-                              <th className={`${TH} text-right`}>Policy rate</th>
+                              <th className={`${TH} hidden sm:table-cell text-right`}>Soft bounces</th>
+                              <th className={`${TH} hidden md:table-cell text-right`}>Soft rate</th>
+                              <th className={`${TH} hidden sm:table-cell text-right`}>Policy bounces</th>
+                              <th className={`${TH} hidden md:table-cell text-right`}>Policy rate</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -4016,7 +4016,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <tr key={d.domain} className={T.row}>
                                   <td className={`${TD} font-medium break-all`}>{d.domain}</td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>{d.sent}</td>
-                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.hard_bounces}
                                   </td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>
@@ -4024,16 +4024,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       {d.bounce_rate_pct.toFixed(1)}%
                                     </span>
                                   </td>
-                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.soft_bounces}
                                   </td>
-                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  <td className={`${TD} hidden md:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.soft_rate_pct.toFixed(1)}%
                                   </td>
-                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.policy_bounces}
                                   </td>
-                                  <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                  <td className={`${TD} hidden md:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.policy_rate_pct.toFixed(1)}%
                                   </td>
                                 </tr>
@@ -4105,9 +4105,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <thead>
                           <tr>
                             <th className={TH}>Domain</th>
-                            <th className={`${TH} text-right`}>Trigger</th>
-                            <th className={`${TH} text-right`}>Auto-unsuspend</th>
-                            <th className={`${TH} text-right`}>Suspensions</th>
+                            <th className={`${TH} hidden md:table-cell text-right`}>Trigger</th>
+                            <th className={`${TH} hidden sm:table-cell text-right`}>Auto-unsuspend</th>
+                            <th className={`${TH} hidden sm:table-cell text-right`}>Suspensions</th>
                             <th className={`${TH} text-right`}>Status</th>
                             <th className={`${TH} text-right`}>Actions</th>
                           </tr>
@@ -4118,13 +4118,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             return (
                               <tr key={s.domain} className={T.row}>
                                 <td className={`${TD} font-medium break-all`}>{s.domain}</td>
-                                <td className={`${TD} ${CODE} text-right`}>
+                                <td className={`${TD} hidden md:table-cell ${CODE} text-right`}>
                                   {s.suspend_trigger ?? '—'}
                                 </td>
-                                <td className={`${TD} ${CODE} text-right`}>
+                                <td className={`${TD} hidden sm:table-cell ${CODE} text-right`}>
                                   {s.auto_unsuspend_at ? fmtWhen(s.auto_unsuspend_at) : '—'}
                                 </td>
-                                <td className={`${TD} ${CODE} text-right tabular-nums`}>
+                                <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                   {s.suspension_count}
                                 </td>
                                 <td className={`${TD} text-right`}>
@@ -4330,7 +4330,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <th className={TH}>Destination</th>
                             <th className={TH}>Limit / hour</th>
                             <th className={TH}>Sent today</th>
-                            <th className={`${TH} w-48`}>Utilization</th>
+                            <th className={`${TH} w-24 sm:w-48`}>Utilization</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -4642,9 +4642,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <thead>
                         <tr>
                           <th className={TH}>Domain</th>
-                          <th className={TH}>Selector</th>
-                          <th className={TH}>Algorithm</th>
-                          <th className={TH}>Stage</th>
+                          <th className={`${TH} hidden sm:table-cell`}>Selector</th>
+                          <th className={`${TH} hidden md:table-cell`}>Algorithm</th>
+                          <th className={`${TH} hidden md:table-cell`}>Stage</th>
                           <th className={TH}>DNS status</th>
                           <th className={`${TH} text-right`}>DNS record</th>
                         </tr>
@@ -4653,9 +4653,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {(secDkim?.keys ?? []).map((k) => (
                           <tr key={k.id ?? `${k.domain}-${k.selector}`} className={T.row}>
                             <td className={`${TD} font-medium ${T.primary} break-all`}>{k.domain}</td>
-                            <td className={`${TD} ${CODE} break-all`}>{k.selector}</td>
-                            <td className={TD}>{k.algorithm}</td>
-                            <td className={TD}>{k.stage}</td>
+                            <td className={`${TD} hidden sm:table-cell ${CODE} break-all`}>{k.selector}</td>
+                            <td className={`${TD} hidden md:table-cell`}>{k.algorithm}</td>
+                            <td className={`${TD} hidden md:table-cell`}>{k.stage}</td>
                             <td className={TD}>
                               {k.dnsStatus === 'published' ? (
                                 <span className={BADGE_OK}>Published</span>
@@ -5651,7 +5651,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {!delivLoading && deliv && (
               <>
-                <div className="overflow-x-auto rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
+                <div className="overflow-hidden rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
                   <table className={TABLE}>
                     <thead>
                       <tr>
