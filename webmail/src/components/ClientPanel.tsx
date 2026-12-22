@@ -533,7 +533,7 @@ const DashboardSection: React.FC<{
                       <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA]" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-[#101828] dark:text-[#E6EAF2]">{d.domain}</div>
+                      <div className="truncate text-sm font-medium text-[#101828] dark:text-[#E6EAF2]" title={d.domain}>{d.domain}</div>
                       <div className="mt-0.5 text-xs text-[#667085] dark:text-[#8E918F]">
                         {counts[d.domain] == null ? '—' : counts[d.domain]} mailbox
                         {counts[d.domain] === 1 ? '' : 'es'}
@@ -699,7 +699,10 @@ const MailboxSection: React.FC<{
       </div>
 
       <div className={card}>
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+        <h4
+          className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate"
+          title={editing ? `Edit ${editing.email}` : 'Create mailbox'}
+        >
           {editing ? `Edit ${editing.email}` : 'Create mailbox'}
         </h4>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -779,8 +782,8 @@ const MailboxSection: React.FC<{
             {rows.map((m) => (
               <React.Fragment key={m.id}>
                 <tr className="text-sm text-[#444746] dark:text-[#C4C7C5]">
-                  <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{m.email}</td>
-                  <td className="hidden sm:table-cell">{m.display_name || '—'}</td>
+                  <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{m.email}</td>
+                  <td className="hidden sm:table-cell break-all">{m.display_name || '—'}</td>
                   <td className="hidden sm:table-cell tabular-nums">
                     {fmtMb(m.quota_used_mb)} / {fmtMb(m.quota_limit_mb)}
                   </td>
@@ -819,7 +822,7 @@ const MailboxSection: React.FC<{
                   <tr>
                     <td colSpan={6} className="bg-[#F8F9FA] dark:bg-[#26282A]">
                       <div className="flex flex-wrap items-center gap-2 py-1">
-                        <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">New password for {m.email}:</span>
+                        <span className="min-w-0 text-xs break-all text-[#5E5E5E] dark:text-[#8E918F]">New password for {m.email}:</span>
                         <input
                           type="password"
                           aria-label={`New password for ${m.email}`}
@@ -969,7 +972,10 @@ const AliasSection: React.FC<{
       </div>
 
       <div className={card}>
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+        <h4
+          className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate"
+          title={editing ? `Edit ${editing.source_email}` : 'Create alias'}
+        >
           {editing ? `Edit ${editing.source_email}` : 'Create alias'}
         </h4>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1022,7 +1028,7 @@ const AliasSection: React.FC<{
             )}
             {rows.map((a) => (
               <tr key={a.id} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{a.source_email}</td>
+                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{a.source_email}</td>
                 <td className="hidden sm:table-cell text-[13px] break-all">
                   {(a.destinations && a.destinations.length > 0 ? a.destinations : [a.destination_email]).join(', ')}
                 </td>
@@ -1177,7 +1183,10 @@ const ListSection: React.FC<{
       </div>
 
       <div className={card}>
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+        <h4
+          className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate"
+          title={editing ? `Edit ${editing.address}` : 'Create list'}
+        >
           {editing ? `Edit ${editing.address}` : 'Create list'}
         </h4>
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -1254,7 +1263,7 @@ const ListSection: React.FC<{
             )}
             {rows.map((l) => (
               <tr key={l.id} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{l.address}</td>
+                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{l.address}</td>
                 <td className="hidden sm:table-cell">{l.name || '—'}</td>
                 <td className="hidden sm:table-cell tabular-nums">{(l.members ?? []).length}</td>
                 <td className="hidden sm:table-cell">
@@ -1573,7 +1582,7 @@ const ReportsSection: React.FC<{
             )}
             {rows.map((r, i) => (
               <tr key={`${r.email ?? i}`} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2]">{r.email ?? '—'}</td>
+                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{r.email ?? '—'}</td>
                 <td className="tabular-nums">{r.sent_today ?? 0}</td>
                 <td className="tabular-nums">{r.sent_this_week ?? 0}</td>
                 <td className="tabular-nums">{r.sent_this_month ?? 0}</td>
@@ -1888,7 +1897,7 @@ const ListEditor: React.FC<{
         <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538]">
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="text-[13px] text-[#101828] dark:text-[#E6EAF2] truncate">{r.value}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] text-[#101828] dark:text-[#E6EAF2]" title={r.value}>{r.value}</span>
               <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Remove" aria-label="Remove">
                 <Trash2 className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -2078,7 +2087,7 @@ const SecuritySection: React.FC<{
                         <Badge tone={l.success ? 'ok' : 'bad'}>{l.success ? 'Success' : 'Failed'}</Badge>
                         <Badge tone="muted">{l.protocol || 'Unknown'}</Badge>
                       </div>
-                      <div className="mt-0.5 text-[#5E5E5E] dark:text-[#8E918F]">
+                      <div className="mt-0.5 break-words text-[#5E5E5E] dark:text-[#8E918F]">
                         {l.ip || '—'}
                         {l.geo_city || l.geo_country ? ` · ${[l.geo_city, l.geo_country].filter(Boolean).join(', ')}` : ''}
                         {l.user_agent ? ` · ${l.user_agent}` : ''}
@@ -2113,7 +2122,7 @@ const SecuritySection: React.FC<{
                           <Badge tone="muted">{s.protocol || 'session'}</Badge>
                           <span className="text-[#1F1F1F] dark:text-[#E3E3E3] font-medium">{s.ip || '—'}</span>
                         </div>
-                        <div className="mt-0.5 text-[#5E5E5E] dark:text-[#8E918F]">
+                        <div className="mt-0.5 break-words text-[#5E5E5E] dark:text-[#8E918F]">
                           Started {fmtWhen(s.started_at)}
                           {s.idle_seconds !== null && s.idle_seconds !== undefined ? ` · idle ${Math.round(s.idle_seconds / 60)} min` : ''}
                           {s.user_agent ? ` · ${s.user_agent}` : ''}
@@ -2142,7 +2151,7 @@ const SecuritySection: React.FC<{
                     <div key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                       <div className="min-w-0">
                         <div className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">{q.subject || '(no subject)'}</div>
-                        <div className="mt-0.5 text-[#5E5E5E] dark:text-[#8E918F]">
+                        <div className="mt-0.5 break-words text-[#5E5E5E] dark:text-[#8E918F]">
                           {q.sender || '—'} · score {q.spam_score ?? '—'} · {fmtWhen(q.received_at)} · {fmtBytes(q.size_bytes)}
                         </div>
                       </div>

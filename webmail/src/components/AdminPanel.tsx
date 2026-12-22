@@ -515,8 +515,8 @@ const AdminModal: React.FC<{
     >
       <div className="flex items-start justify-between gap-3 px-6 pt-5">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-[#101828] dark:text-white">{title}</h3>
-          {description && <p className={`text-[12.5px] mt-1 ${MUTED}`}>{description}</p>}
+          <h3 className="text-[16px] font-semibold tracking-[-0.01em] break-words text-[#101828] dark:text-white">{title}</h3>
+          {description && <p className={`text-[12.5px] mt-1 break-words ${MUTED}`}>{description}</p>}
         </div>
         <button
           type="button"
@@ -2327,17 +2327,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="border-b border-[#FEC84B] bg-[#FFFAEB] px-4 py-3 dark:border-[#B54708]/40 dark:bg-[#B54708]/15 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-[#B54708] dark:text-[#FDB022]">
+                  <p className="text-[13px] font-semibold break-words text-[#B54708] dark:text-[#FDB022]">
                     Domain owner credential for {ownerCredential.domain} — shown once, copy now
                   </p>
                   <p className="mt-1 text-[12px] text-[#93370D] dark:text-[#FDB022]/80">
                     Stored only as a bcrypt hash and never shown again. Use it to sign in to the domain panel (:2083).
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <code className="rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                    <code className="max-w-full break-all rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
                       {ownerCredential.email}
                     </code>
-                    <code className="rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                    <code className="max-w-full break-all rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
                       {ownerCredential.password}
                     </code>
                   </div>
@@ -2533,7 +2533,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="mt-2 divide-y divide-[#EAECF0] dark:divide-[#1B2740]">
                             {hist.ips.map((ip) => (
                               <div key={ip.ip} className="flex items-center justify-between gap-3 py-2">
-                                <span className="font-mono text-[12.5px] text-[#101828] dark:text-white">{ip.ip}</span>
+                                <span className="break-all font-mono text-[12.5px] text-[#101828] dark:text-white">{ip.ip}</span>
                                 <span className="flex items-center gap-2">
                                   <span className={ip.listedNow > 0 ? BADGE_BAD : BADGE_OK}>
                                     {ip.listedNow > 0 ? `Listed on ${ip.listedNow}` : 'Not listed'}
@@ -2648,8 +2648,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {stats.queue.items.map((item) => (
                           <tr key={item.id} className={T.row}>
-                            <td className={`${TD} ${CODE}`}>{queueSender(item)}</td>
-                            <td className={`${TD} ${CODE}`}>{queueRecipients(item)}</td>
+                            <td className={`${TD} ${CODE} break-all`}>{queueSender(item)}</td>
+                            <td className={`${TD} ${CODE} break-all`}>{queueRecipients(item)}</td>
                             <td className={`${TD} text-right tabular-nums`}>
                               {fmtBytes(Number(item.size ?? 0))}
                             </td>
@@ -2668,10 +2668,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {(stats?.byDomain ?? []).slice(0, 5).map((d) => (
                         <div key={d.domain}>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">
+                            <span className="min-w-0 truncate font-medium text-[#101828] dark:text-[#E6EAF2]" title={d.domain}>
                               {d.domain}
                             </span>
-                            <span className={`${MUTED} tabular-nums`}>
+                            <span className={`${MUTED} shrink-0 tabular-nums`}>
                               {fmtBytes(d.usedBytes)} of {fmtBytes(d.quotaMb * 1024 * 1024)} ·{' '}
                               {d.mailboxes} mailboxes
                             </span>
@@ -2691,10 +2691,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {(stats?.topMailboxes ?? []).map((m) => (
                         <div key={m.email}>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">
+                            <span className="min-w-0 truncate font-medium text-[#101828] dark:text-[#E6EAF2]" title={m.email}>
                               {m.email}
                             </span>
-                            <span className={`${MUTED} tabular-nums`}>
+                            <span className={`${MUTED} shrink-0 tabular-nums`}>
                               {fmtBytes(m.usedBytes)} / {fmtBytes(m.quotaMb * 1024 * 1024)}
                             </span>
                           </div>
@@ -2769,7 +2769,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="divide-y divide-[#EEF1F5] dark:divide-[#1B2740]">
                           {stats.recentMailboxes.map((m) => (
                             <div key={m.email} className="flex items-center justify-between gap-2 px-5 py-2.5 text-[12.5px]">
-                              <span className="min-w-0">
+                              <span className="min-w-0 truncate" title={m.email}>
                                 <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{m.email}</span>{' '}
                                 <span className={MUTED}>mailbox created</span>
                               </span>
@@ -2778,7 +2778,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ))}
                           {stats.recentDomains.map((d) => (
                             <div key={d.domain} className="flex items-center justify-between gap-2 px-5 py-2.5 text-[12.5px]">
-                              <span className="min-w-0">
+                              <span className="min-w-0 truncate" title={d.domain}>
                                 <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{d.domain}</span>{' '}
                                 <span className={MUTED}>domain added</span>
                               </span>
@@ -2789,7 +2789,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <p className={`px-5 py-4 text-[13px] ${MUTED}`}>Nothing yet.</p>
                           )}
                         </div>
-                        <div className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
+                        <div className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] break-all dark:border-[#1B2740] ${MUTED}`}>
                           {stats.lastBackup
                             ? `Last backup ${stats.lastBackup.file} · ${fmtBytes(stats.lastBackup.sizeBytes)} · ${stats.lastBackup.at} UTC`
                             : 'No backup has been taken yet.'}
@@ -2905,18 +2905,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {domains.map((dom) => (
                           <tr key={dom.id} className={T.row}>
-                            <td className={`${TD} font-medium ${T.primary}`}>
+                            <td className={`${TD} font-medium ${T.primary} break-all`}>
                               {dom.name}
                             </td>
-                            <td className={`${TD} hidden sm:table-cell tabular-nums ${MUTED}`}>
+                            <td className={`${TD} hidden sm:table-cell tabular-nums ${MUTED} break-all`}>
                               {dom.mailboxesCount}
                             </td>
-                            <td className={`${TD} hidden lg:table-cell ${CODE} ${MUTED}`}>
+                            <td className={`${TD} hidden lg:table-cell ${CODE} ${MUTED} break-all`}>
                               {dom.diskUsed} / {dom.diskLimit}
                             </td>
-                            <td className={`${TD} hidden md:table-cell`}>
+                            <td className={`${TD} hidden md:table-cell break-all`}>
                               {dom.assignedIp ? (
-                                <span className={`${BADGE_NEUTRAL} ${CODE}`}>
+                                <span className={`${BADGE_NEUTRAL} ${CODE} break-all`}>
                                   {dom.ipType === 'dedicated' ? 'Dedicated' : 'Shared'} · {dom.assignedIp}
                                 </span>
                               ) : (
@@ -3037,8 +3037,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {filteredMailboxes.map((mb) => (
                           <tr key={mb.id} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium ${T.primary}`}>{mb.email}</td>
-                            <td className={`${TD} hidden md:table-cell ${MUTED}`}>{mb.domain}</td>
+                            <td className={`${TD} ${CODE} font-medium ${T.primary} break-all`}>{mb.email}</td>
+                            <td className={`${TD} hidden md:table-cell ${MUTED} break-all`}>{mb.domain}</td>
                             <td className={`${TD} ${CODE} ${MUTED} ${T.cell}`}>
                               {mb.used} / {mb.quota}
                             </td>
@@ -3214,10 +3214,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {aliases.map((a) => (
                           <tr key={a.id} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium ${T.primary}`}>
+                            <td className={`${TD} ${CODE} font-medium ${T.primary} break-all`}>
                               {a.source_address}
                             </td>
-                            <td className={`${TD} hidden sm:table-cell ${CODE} ${MUTED}`}>
+                            <td className={`${TD} hidden sm:table-cell ${CODE} ${MUTED} break-all`}>
                               {a.destination_address}
                             </td>
                             <td className={T.cell}>
@@ -3333,13 +3333,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {apiKeys.map((k) => (
                           <tr key={k.id} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium ${T.primary}`}>
+                            <td className={`${TD} ${CODE} font-medium ${T.primary} break-all`}>
                               {k.id}
                             </td>
-                            <td className={`${TD} ${CODE} font-medium`}>
+                            <td className={`${TD} ${CODE} font-medium break-all`}>
                               {k.name}
                             </td>
-                            <td className={`${TD} font-mono ${MUTED}`}>
+                            <td className={`${TD} font-mono ${MUTED} break-all`}>
                               {k.scopes.join(', ')}
                             </td>
                             <td className={`${TD} hidden sm:table-cell ${MUTED}`}>
@@ -3427,10 +3427,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 {item.id}
                               </span>
                             </td>
-                            <td className={`${TD} hidden lg:table-cell ${CODE} ${MUTED}`}>
+                            <td className={`${TD} hidden lg:table-cell ${CODE} ${MUTED} break-all`}>
                               {queueSender(item)}
                             </td>
-                            <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED}`}>
+                            <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>
                               {queueRecipients(item)}
                             </td>
                             <td className={`${TD} hidden xl:table-cell ${CODE} ${MUTED}`}>
@@ -3654,7 +3654,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div key={p.pool} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                         <div className="min-w-0">
                           <p className="text-[13px] font-medium text-[#101828] dark:text-white">{p.poolName}</p>
-                          <p className={`${CODE} mt-0.5 text-[12px] ${MUTED}`}>{p.ips.join(', ')}</p>
+                          <p className={`${CODE} mt-0.5 text-[12px] break-all ${MUTED}`}>{p.ips.join(', ')}</p>
                         </div>
                         <select
                           value={p.strategy}
@@ -3690,7 +3690,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </button>
                     </div>
                     {pickResult && (
-                      <p className={`mt-2 ${CODE} text-[13px] text-[#101828] dark:text-[#E6EAF2]`}>{pickResult}</p>
+                      <p className={`mt-2 ${CODE} text-[13px] break-all text-[#101828] dark:text-[#E6EAF2]`}>{pickResult}</p>
                     )}
                   </div>
                 </div>
@@ -3776,8 +3776,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {warmups.map((w) => (
                           <tr key={w.id} className={T.row}>
-                            <td className={`${TD} font-medium`}>{w.domain}</td>
-                            <td className={`${TD} ${CODE} ${MUTED}`}>{w.ip}</td>
+                            <td className={`${TD} font-medium break-all`}>{w.domain}</td>
+                            <td className={`${TD} ${CODE} ${MUTED} break-all`}>{w.ip}</td>
                             <td className={TD}>
                               <div className="flex items-center gap-2">
                                 <div className="w-24">
@@ -3839,7 +3839,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {ipDetails.map((i) => (
                           <tr key={i.ip} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium`}>{i.ip}</td>
+                            <td className={`${TD} ${CODE} font-medium break-all`}>{i.ip}</td>
                             <td className={`${TD} ${CODE} ${MUTED} break-all`}>{i.rdns}</td>
                             <td className={`${TD} tabular-nums`}>{i.domains}</td>
                             <td className={TD}>
@@ -4014,7 +4014,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             ) : (
                               bounces.domains.map((d: BounceDomain) => (
                                 <tr key={d.domain} className={T.row}>
-                                  <td className={`${TD} font-medium`}>{d.domain}</td>
+                                  <td className={`${TD} font-medium break-all`}>{d.domain}</td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>{d.sent}</td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>
                                     {d.hard_bounces}
@@ -4117,7 +4117,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             const isManualReview = s.auto_unsuspend_at === null;
                             return (
                               <tr key={s.domain} className={T.row}>
-                                <td className={`${TD} font-medium`}>{s.domain}</td>
+                                <td className={`${TD} font-medium break-all`}>{s.domain}</td>
                                 <td className={`${TD} ${CODE} text-right`}>
                                   {s.suspend_trigger ?? '—'}
                                 </td>
@@ -4214,7 +4214,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <span className={BADGE_WARN}>Remote · not configured</span>
                               )}
                             </div>
-                            <p className={`mt-1 text-[12.5px] ${MUTED}`}>
+                            <p className={`mt-1 text-[12.5px] break-words ${MUTED}`}>
                               {n.primaryIp} · {n.role} · {n.location} · group {n.group}
                             </p>
                           </div>
@@ -4336,7 +4336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <tbody>
                           {rateLimits.isps.map((isp) => (
                             <tr key={isp.isp} className={T.row}>
-                              <td className={`${TD} font-medium`}>{isp.isp}</td>
+                              <td className={`${TD} font-medium break-all`}>{isp.isp}</td>
                               <td className={`${TD} ${CODE} tabular-nums`}>{isp.limitPerHour}</td>
                               <td className={`${TD} ${CODE} tabular-nums`}>{isp.sentToday}</td>
                               <td className={TD}>
@@ -4458,7 +4458,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {migrations.map((m) => (
                       <div key={m.id} className="px-5 py-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-[13.5px] font-medium text-[#101828] dark:text-white">
+                          <p className="text-[13.5px] font-medium break-words text-[#101828] dark:text-white">
                             {m.domain} → {m.target_node}
                           </p>
                           <span className={m.status === 'blocked' ? BADGE_WARN : BADGE_NEUTRAL}>{m.status}</span>
@@ -4514,9 +4514,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <span className={n.severity === 'critical' ? BADGE_BAD : BADGE_WARN}>
                                   {n.severity}
                                 </span>
-                                <p className="text-[13px] font-medium text-[#101828] dark:text-white">{n.title}</p>
+                                <p className="text-[13px] font-medium break-words text-[#101828] dark:text-white">{n.title}</p>
                               </div>
-                              <p className={`mt-1 text-[12px] ${MUTED}`}>{n.detail}</p>
+                              <p className={`mt-1 text-[12px] break-words ${MUTED}`}>{n.detail}</p>
                               <p className={`mt-1 text-[11px] ${MUTED} tabular-nums`}>{fmtWhen(n.createdAt)}</p>
                             </div>
                             <div className="flex shrink-0 gap-1">
@@ -4575,7 +4575,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <p className={`text-[12px] ${MUTED}`}>
                           Backup alert: warn when the newest backup is older than{' '}
                           {notifRules.backup_stale_days} day(s). Delivery target{' '}
-                          <span className={CODE}>{notifRules.email_to || '—'}</span>; Slack/Telegram
+                          <span className={`${CODE} break-all`}>{notifRules.email_to || '—'}</span>; Slack/Telegram
                           webhook and admin-email delivery are not configured in this build.
                         </p>
                       )}
@@ -4652,8 +4652,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {(secDkim?.keys ?? []).map((k) => (
                           <tr key={k.id ?? `${k.domain}-${k.selector}`} className={T.row}>
-                            <td className={`${TD} font-medium ${T.primary}`}>{k.domain}</td>
-                            <td className={`${TD} ${CODE}`}>{k.selector}</td>
+                            <td className={`${TD} font-medium ${T.primary} break-all`}>{k.domain}</td>
+                            <td className={`${TD} ${CODE} break-all`}>{k.selector}</td>
                             <td className={TD}>{k.algorithm}</td>
                             <td className={TD}>{k.stage}</td>
                             <td className={TD}>
@@ -4976,8 +4976,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <tbody>
                       {sessionRows.map((s) => (
                         <tr key={s.token} className={T.row}>
-                          <td className={`${TD} font-medium`}>{s.username}</td>
-                          <td className={`${TD} ${CODE} ${MUTED}`}>{s.ip}</td>
+                          <td className={`${TD} font-medium break-all`}>{s.username}</td>
+                          <td className={`${TD} ${CODE} ${MUTED} break-all`}>{s.ip}</td>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(s.created_at)}</td>
                           <td className={T.actions}>
                             <button onClick={() => void handleRevokeSession(s)} className={btn('danger', 'xs')}>
@@ -5013,8 +5013,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {loginRows.map((l, i) => (
                         <tr key={i} className={T.row}>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(l.ts)}</td>
-                          <td className={`${TD} font-medium`}>{l.username}</td>
-                          <td className={`${TD} ${CODE} ${MUTED}`}>{l.ip}</td>
+                          <td className={`${TD} font-medium break-all`}>{l.username}</td>
+                          <td className={`${TD} ${CODE} ${MUTED} break-all`}>{l.ip}</td>
                           <td className={`${TD} hidden max-w-[280px] truncate text-[12px] md:table-cell ${MUTED}`}>
                             {l.user_agent}
                           </td>
