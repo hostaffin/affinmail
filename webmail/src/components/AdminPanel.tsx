@@ -47,6 +47,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { AffinMailLogo } from './AffinMailLogo';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   type Domain,
   type Mailbox,
@@ -696,6 +697,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [apiKeyScopes, setApiKeyScopes] = useState<string[]>([]);
   const [apiKeyBusy, setApiKeyBusy] = useState(false);
 
+  // Destructive-action confirm dialog: holds the pending action and its copy.
+  const [confirmRequest, setConfirmRequest] = useState<{
+    message: string;
+    actionText?: string;
+    run: () => Promise<void>;
+  } | null>(null);
+
   // Modals
   const [showAddDomainModal, setShowAddDomainModal] = useState(false);
   const [newDomainName, setNewDomainName] = useState('');
@@ -891,14 +899,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [fail, onNotify, loadSuspensions]);
 
   const handleUnsuspendDomain = useCallback(async (domain: string) => {
-    if (!confirm(`Unsuspend domain ${domain}? Outbound sending will resume immediately.`)) return;
-    try {
-      await unsuspendDomain(domain);
-      onNotify(`Domain ${domain} unsuspended`, 'success');
-      await loadSuspensions();
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Unsuspend domain ${domain}? Outbound sending will resume immediately.`,
+      actionText: 'Unsuspend',
+      run: async () => {
+        try {
+          await unsuspendDomain(domain);
+          onNotify(`Domain ${domain} unsuspended`, 'success');
+          await loadSuspensions();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   }, [fail, onNotify, loadSuspensions]);
 
   useEffect(() => {
@@ -965,14 +978,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteDomain = async (name: string) => {
-    if (!confirm(`Delete domain ${name}? This removes its mailboxes.`)) return;
-    try {
-      await deleteDomain(name);
-      onNotify(`Domain ${name} removed`, 'info');
-      await loadData();
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Delete domain ${name}? This removes its mailboxes.`,
+      actionText: 'Delete',
+      run: async () => {
+        try {
+          await deleteDomain(name);
+          onNotify(`Domain ${name} removed`, 'info');
+          await loadData();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   const handleAssignIp = async (name: string, ip: string) => {
@@ -1035,14 +1053,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       onNotify('This mailbox is managed on the mail server itself', 'error');
       return;
     }
-    if (!confirm(`Delete mailbox ${mb.email}?`)) return;
-    try {
-      await deleteMailbox(mb.email);
-      onNotify(`Mailbox ${mb.email} deleted`, 'info');
-      await loadData();
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Delete mailbox ${mb.email}?`,
+      actionText: 'Delete',
+      run: async () => {
+        try {
+          await deleteMailbox(mb.email);
+          onNotify(`Mailbox ${mb.email} deleted`, 'info');
+          await loadData();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   const handleCreateIpPool = async () => {
@@ -1103,14 +1126,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteAlias = async (a: Alias) => {
-    if (!confirm(`Delete alias ${a.source_address}?`)) return;
-    try {
-      await deleteAlias(a.id);
-      onNotify('Alias removed', 'info');
-      await loadAliases();
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Delete alias ${a.source_address}?`,
+      actionText: 'Delete',
+      run: async () => {
+        try {
+          await deleteAlias(a.id);
+          onNotify('Alias removed', 'info');
+          await loadAliases();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   // API keys
@@ -1136,27 +1164,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteApiKey = async (id: string) => {
-    if (!confirm(`Delete API key ${id}?`)) return;
-    try {
-      await deleteApiKey(id);
-      onNotify('API key removed', 'info');
-      const keys = await listApiKeys();
-      setApiKeys(keys);
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Delete API key ${id}?`,
+      actionText: 'Delete',
+      run: async () => {
+        try {
+          await deleteApiKey(id);
+          onNotify('API key removed', 'info');
+          const keys = await listApiKeys();
+          setApiKeys(keys);
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   const handleRotateApiKey = async (id: string) => {
-    if (!confirm(`Rotate API key ${id}?`)) return;
-    try {
-      await rotateApiKey(id);
-      onNotify('API key rotated', 'success');
-      const keys = await listApiKeys();
-      setApiKeys(keys);
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Rotate API key ${id}?`,
+      actionText: 'Rotate',
+      run: async () => {
+        try {
+          await rotateApiKey(id);
+          onNotify('API key rotated', 'success');
+          const keys = await listApiKeys();
+          setApiKeys(keys);
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   // Mail queue
@@ -1203,14 +1241,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [authed]);
 
   const handleQueueDelete = async (item: QueuedMessage) => {
-    if (!confirm(`Remove queued message ${item.id} from the queue?`)) return;
-    try {
-      await deleteQueuedMessage(item.id);
-      onNotify('Queued message removed', 'info');
-      await loadQueue();
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: `Remove queued message ${item.id} from the queue?`,
+      actionText: 'Remove',
+      run: async () => {
+        try {
+          await deleteQueuedMessage(item.id);
+          onNotify('Queued message removed', 'info');
+          await loadQueue();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   const handleQueueRetry = async (item: QueuedMessage) => {
@@ -1728,14 +1771,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRotateDkim = async () => {
     if (!selectedDnsDomain) return;
-    if (!confirm(`Rotate the DKIM key for ${selectedDnsDomain}? A new DNS record must be published for the new selector.`)) return;
-    try {
-      const r = await rotateDkim(selectedDnsDomain);
-      onNotify(`New DKIM selector ${r.selector} created — publish its DNS record`, 'success');
-      await refreshDeliv();
-    } catch (e) {
-      fail(e);
-    }
+    const domain = selectedDnsDomain;
+    setConfirmRequest({
+      message: `Rotate the DKIM key for ${domain}? A new DNS record must be published for the new selector.`,
+      actionText: 'Rotate',
+      run: async () => {
+        try {
+          const r = await rotateDkim(domain);
+          onNotify(`New DKIM selector ${r.selector} created — publish its DNS record`, 'success');
+          await refreshDeliv();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   const handleSaveCatchAll = async () => {
@@ -1821,13 +1870,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleRestart = async () => {
-    if (!confirm('Restart stalwart.service? Mail delivery pauses for a few seconds.')) return;
-    try {
-      const r = await restartSystem();
-      onNotify(`Restarting ${r.restarting}`, 'info');
-    } catch (e) {
-      fail(e);
-    }
+    setConfirmRequest({
+      message: 'Restart stalwart.service? Mail delivery pauses for a few seconds.',
+      actionText: 'Restart',
+      run: async () => {
+        try {
+          const r = await restartSystem();
+          onNotify(`Restarting ${r.restarting}`, 'info');
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
 
   /* ---------------------------------------------------------------- auth gate */
@@ -5795,6 +5849,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </form>
         </AdminModal>
       )}
+
+      <ConfirmDialog
+        open={confirmRequest !== null}
+        message={confirmRequest?.message ?? ''}
+        actionText={confirmRequest?.actionText ?? 'Delete'}
+        onConfirm={async () => {
+          const req = confirmRequest;
+          setConfirmRequest(null);
+          if (!req) return;
+          try {
+            await req.run();
+          } catch (e) {
+            fail(e);
+          }
+        }}
+        onCancel={() => setConfirmRequest(null)}
+      />
     </div>
   );
 };

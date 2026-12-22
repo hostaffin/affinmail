@@ -23,6 +23,7 @@ import {
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
+import { ConfirmDialog } from './ConfirmDialog';
 import { validateAttachment, formatFileSize } from '../utils/attachmentValidator';
 import { Contact, searchContacts } from '../lib/collab';
 import {
@@ -238,6 +239,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
   const [customSchedule, setCustomSchedule] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -868,11 +870,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
             {/* Right: Discard Draft */}
             <button
               onClick={() => {
-                if (confirm('Discard this draft?')) {
-                  if (draftId) onDiscardDraft?.(draftId);
-                  resetFields();
-                  onClose();
-                }
+                setConfirmDiscard(true);
               }}
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
               title="Discard draft" aria-label="Discard draft"
@@ -882,6 +880,19 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        message="Discard this draft?"
+        actionText="Discard"
+        onConfirm={async () => {
+          setConfirmDiscard(false);
+          if (draftId) onDiscardDraft?.(draftId);
+          resetFields();
+          onClose();
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
     </div>
   );
 };

@@ -22,6 +22,7 @@ import {
   clearMcpActivityLogs,
   addMcpActivityLog,
 } from '../../lib/clientSelfService';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface AiMcpSettingsProps {
   userEmail: string;
@@ -33,6 +34,7 @@ type AssistantTarget = 'claude' | 'gemini' | 'cursor';
 export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotify }) => {
   const [tokens, setTokens] = useState<McpToken[]>(() => listMcpTokens());
   const [logs, setLogs] = useState<McpActivityLog[]>(() => listMcpActivityLogs());
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   // Token form state
   const [tokenName, setTokenName] = useState('');
@@ -97,9 +99,10 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
   };
 
   const handleRevoke = (id: string) => {
-    if (!window.confirm('Are you sure you want to revoke this MCP token? Any AI assistant using it will lose access.')) {
-      return;
-    }
+    setConfirmRevokeId(id);
+  };
+
+  const doRevoke = (id: string) => {
     revokeMcpToken(id);
     setTokens(listMcpTokens());
     if (selectedTokenId === id) {
@@ -537,6 +540,19 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmRevokeId !== null}
+        message="Are you sure you want to revoke this MCP token? Any AI assistant using it will lose access."
+        actionText="Revoke"
+        onConfirm={async () => {
+          const id = confirmRevokeId;
+          setConfirmRevokeId(null);
+          if (!id) return;
+          doRevoke(id);
+        }}
+        onCancel={() => setConfirmRevokeId(null)}
+      />
     </div>
   );
 };

@@ -7,6 +7,7 @@ import { EmailThreadList } from './components/EmailThreadList';
 import { ConversationView } from './components/ConversationView';
 import { DockedComposeModal, ComposePayload } from './components/DockedComposeModal';
 import { ToastAlert, ToastMessage } from './components/ToastAlert';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { AdminPanel } from './components/AdminPanel';
 import { SplashScreen } from './components/SplashScreen';
 import { Login } from './components/Login';
@@ -246,6 +247,13 @@ export const App: React.FC = () => {
   const [quota, setQuota] = useState<PlanQuota | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isAppLoading, setIsAppLoading] = useState(true);
+
+  // Confirmation dialog for destructive actions
+  const [confirmRequest, setConfirmRequest] = useState<{
+    message: string;
+    actionText?: string;
+    run: () => Promise<void>;
+  } | null>(null);
 
   // Navigation & Filtering
   const [currentFolder, setCurrentFolder] = useState<MailboxFolderId>(() => {
@@ -1117,33 +1125,43 @@ export const App: React.FC = () => {
       addToast('System folders cannot be deleted', 'error');
       return;
     }
-    if (!window.confirm(`Delete folder "${id}" and all its messages?`)) return;
-    try {
-      await deleteMailbox(id);
-      await loadMailboxes();
-      if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
-      addToast(`Folder "${id}" deleted`, 'info');
-    } catch (err) {
-      addToast(err instanceof Error ? err.message : 'Could not delete folder', 'error');
-    }
+    setConfirmRequest({
+      message: `Delete folder "${id}" and all its messages?`,
+      actionText: 'Delete',
+      run: async () => {
+        try {
+          await deleteMailbox(id);
+          await loadMailboxes();
+          if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
+          addToast(`Folder "${id}" deleted`, 'info');
+        } catch (err) {
+          addToast(err instanceof Error ? err.message : 'Could not delete folder', 'error');
+        }
+      },
+    });
   };
 
   const handleEmptyTrash = () => {
-    if (!window.confirm('Permanently delete all messages in Trash? This cannot be undone.')) return;
-    const trashId = roleId('trash');
-    if (!trashId) return;
-    setThreads([]);
-    // Fetch the whole Trash (not just the visible page) before deleting.
-    queryEmailsPage({ mailboxId: trashId, limit: 10000 })
-      .then((page) => Promise.all(page.emails.map((e) => destroyEmail(e.id))))
-      .then(() => {
-        addToast('Trash emptied', 'info');
-        refreshThreads();
-      })
-      .catch((err) => {
-        addToast(err instanceof Error ? err.message : 'Could not empty Trash', 'error');
-        refreshThreads();
-      });
+    setConfirmRequest({
+      message: 'Permanently delete all messages in Trash? This cannot be undone.',
+      actionText: 'Delete',
+      run: async () => {
+        const trashId = roleId('trash');
+        if (!trashId) return;
+        setThreads([]);
+        // Fetch the whole Trash (not just the visible page) before deleting.
+        queryEmailsPage({ mailboxId: trashId, limit: 10000 })
+          .then((page) => Promise.all(page.emails.map((e) => destroyEmail(e.id))))
+          .then(() => {
+            addToast('Trash emptied', 'info');
+            refreshThreads();
+          })
+          .catch((err) => {
+            addToast(err instanceof Error ? err.message : 'Could not empty Trash', 'error');
+            refreshThreads();
+          });
+      },
+    });
   };
 
   const handleLogout = () => {
@@ -1193,6 +1211,23 @@ export const App: React.FC = () => {
           onNotify={addToast}
         />
         <ToastAlert toasts={toasts} onDismiss={removeToast} />
+
+        <ConfirmDialog
+          open={confirmRequest !== null}
+          message={confirmRequest?.message ?? ''}
+          actionText={confirmRequest?.actionText ?? 'Delete'}
+          onConfirm={async () => {
+            const req = confirmRequest;
+            setConfirmRequest(null);
+            if (!req) return;
+            try {
+              await req.run();
+            } catch (err) {
+              addToast(err instanceof Error ? err.message : 'Action failed', 'error');
+            }
+          }}
+          onCancel={() => setConfirmRequest(null)}
+        />
       </div>
     );
   }
@@ -1523,6 +1558,23 @@ export const App: React.FC = () => {
 
       {/* 4. Alert Toasts */}
       <ToastAlert toasts={toasts} onDismiss={removeToast} />
+
+      <ConfirmDialog
+        open={confirmRequest !== null}
+        message={confirmRequest?.message ?? ''}
+        actionText={confirmRequest?.actionText ?? 'Delete'}
+        onConfirm={async () => {
+          const req = confirmRequest;
+          setConfirmRequest(null);
+          if (!req) return;
+          try {
+            await req.run();
+          } catch (err) {
+            addToast(err instanceof Error ? err.message : 'Action failed', 'error');
+          }
+        }}
+        onCancel={() => setConfirmRequest(null)}
+      />
 
       {/* 5. Gmail-Style Startup Splash Screen */}
       <SplashScreen isLoading={isAppLoading} />

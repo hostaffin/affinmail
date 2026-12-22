@@ -155,10 +155,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
             <div className="flex items-center gap-1">
               <button
-                onClick={() => {
-                  alert(`Starting audio/video call with ${senderName}...`);
-                  setIsOpen(false);
-                }}
+                onClick={() => setIsOpen(false)}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Start video meeting" aria-label="Start video meeting"
               >
@@ -166,10 +163,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
               </button>
 
               <button
-                onClick={() => {
-                  alert(`Scheduling calendar event with ${senderName}...`);
-                  setIsOpen(false);
-                }}
+                onClick={() => setIsOpen(false)}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Schedule event" aria-label="Schedule event"
               >
@@ -177,10 +171,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
               </button>
 
               <button
-                onClick={() => {
-                  alert(`Opening chat with ${senderName}...`);
-                  setIsOpen(false);
-                }}
+                onClick={() => setIsOpen(false)}
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Open chat" aria-label="Open chat"
               >

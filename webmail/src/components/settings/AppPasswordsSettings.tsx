@@ -16,6 +16,7 @@ import {
   generateAppPassword,
   revokeAppPassword,
 } from '../../lib/clientSelfService';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface AppPasswordsSettingsProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
@@ -26,6 +27,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
   const [appName, setAppName] = useState('');
   const [generatedPass, setGeneratedPass] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,9 +48,10 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
   };
 
   const handleRevoke = (id: string) => {
-    if (!window.confirm('Revoke this app password? Any device or application using it will immediately be signed out.')) {
-      return;
-    }
+    setConfirmRevokeId(id);
+  };
+
+  const doRevoke = (id: string) => {
     revokeAppPassword(id);
     setPasswords(listAppPasswords());
     onNotify('App password revoked', 'info');
@@ -187,6 +190,19 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmRevokeId !== null}
+        message="Revoke this app password? Any device or application using it will immediately be signed out."
+        actionText="Revoke"
+        onConfirm={async () => {
+          const id = confirmRevokeId;
+          setConfirmRevokeId(null);
+          if (!id) return;
+          doRevoke(id);
+        }}
+        onCancel={() => setConfirmRevokeId(null)}
+      />
     </div>
   );
 };

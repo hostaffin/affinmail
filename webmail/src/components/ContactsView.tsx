@@ -1,12 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookUser, Mail, Phone, Plus, RefreshCw, Search, Trash2, Building2, X, ArrowLeft } from 'lucide-react';
-import {
-  Contact,
-  createContact,
-  deleteContact,
-  queryContacts,
-  updateContact,
-} from '../lib/collab';
+import { Contact, createContact, deleteContact, queryContacts, updateContact } from '../lib/collab';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface ContactsViewProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
@@ -31,6 +26,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Contact | null>(null);
 
   const load = useCallback(
     async (term?: string) => {
@@ -84,15 +80,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
   };
 
   const remove = async (contact: Contact) => {
-    if (!window.confirm(`Delete ${contact.fullName}?`)) return;
-    try {
-      await deleteContact(contact.id);
-      setSelectedId(null);
-      setContacts((prev) => prev.filter((c) => c.id !== contact.id));
-      onNotify('Contact deleted', 'info');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not delete contact', 'error');
-    }
+    setConfirmDelete(contact);
   };
 
   const setList = (field: 'emails' | 'phones', raw: string) => {
@@ -308,6 +296,26 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        message={`Delete ${confirmDelete?.fullName}?`}
+        actionText="Delete"
+        onConfirm={async () => {
+          const contact = confirmDelete;
+          setConfirmDelete(null);
+          if (!contact) return;
+          try {
+            await deleteContact(contact.id);
+            setSelectedId(null);
+            setContacts((prev) => prev.filter((c) => c.id !== contact.id));
+            onNotify('Contact deleted', 'info');
+          } catch (err) {
+            onNotify(err instanceof Error ? err.message : 'Could not delete contact', 'error');
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };

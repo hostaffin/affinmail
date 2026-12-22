@@ -11,6 +11,7 @@ import {
   updateEvent,
 } from '../lib/collab';
 import { getAuth } from '../lib/jmap';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface CalendarViewProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
@@ -99,6 +100,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
   const [cursor, setCursor] = useState(() => new Date());
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<CalEvent | null>(null);
 
   // Calendar event dialog a11y: Escape closes, initial focus moves inside,
   // focus returns to opener on close.
@@ -222,14 +224,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
   };
 
   const remove = async (event: CalEvent) => {
-    if (!window.confirm(`Delete "${event.title}"?`)) return;
-    try {
-      await deleteEvent(event.id);
-      setEvents((prev) => prev.filter((e) => e.id !== event.id));
-      onNotify('Event deleted', 'info');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not delete event', 'error');
-    }
+    setConfirmDelete(event);
   };
 
   const eventsForDay = (day: Date) => events.filter((e) => sameDay(eventDate(e), day));
@@ -568,6 +563,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        message={`Delete "${confirmDelete?.title}"?`}
+        actionText="Delete"
+        onConfirm={async () => {
+          const event = confirmDelete;
+          setConfirmDelete(null);
+          if (!event) return;
+          try {
+            await deleteEvent(event.id);
+            setEvents((prev) => prev.filter((e) => e.id !== event.id));
+            onNotify('Event deleted', 'info');
+          } catch (err) {
+            onNotify(err instanceof Error ? err.message : 'Could not delete event', 'error');
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };

@@ -18,6 +18,7 @@ import {
   Activity,
   Shield,
 } from 'lucide-react';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   buildVacationSieve,
   changePassword,
@@ -109,6 +110,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   const [scriptName, setScriptName] = useState('filter');
   const [scriptBody, setScriptBody] = useState(NEW_SCRIPT);
   const [savingScript, setSavingScript] = useState(false);
+  const [confirmDeleteScriptId, setConfirmDeleteScriptId] = useState<string | null>(null);
 
   // Vacation
   const [vacation, setVacationState] = useState<VacationSettings>({ isEnabled: false });
@@ -222,7 +224,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   };
 
   const removeScript = async (id: string) => {
-    if (!window.confirm('Delete this filter?')) return;
+    setConfirmDeleteScriptId(id);
+  };
+
+  const doRemoveScript = async (id: string) => {
     try {
       await deleteSieveScript(id);
       if (scriptId === id) {
@@ -548,7 +553,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
 
         {section === 'ai_mcp' && <AiMcpSettings userEmail={userEmail} onNotify={onNotify} />}
+
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteScriptId !== null}
+        message="Delete this filter?"
+        actionText="Delete"
+        onConfirm={async () => {
+          const id = confirmDeleteScriptId;
+          setConfirmDeleteScriptId(null);
+          if (!id) return;
+          await doRemoveScript(id);
+        }}
+        onCancel={() => setConfirmDeleteScriptId(null)}
+      />
     </div>
   );
 };

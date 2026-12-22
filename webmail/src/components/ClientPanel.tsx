@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, listDomains, type Domain } from '../lib/adminApi';
+import { ConfirmDialog } from './ConfirmDialog';
 
 /* ------------------------------------------------------------------ */
 /* Types mirroring server/src/routes/client.rs (flat JSON, snake_case) */
@@ -584,6 +585,7 @@ const MailboxSection: React.FC<{
   const [quotaMb, setQuotaMb] = useState('5120');
   const [resetId, setResetId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<ClientMailbox | null>(null);
 
   useEffect(() => {
     if (domains.length > 0 && !domains.some((d) => d.domain === domain)) {
@@ -681,17 +683,7 @@ const MailboxSection: React.FC<{
   };
 
   const doDelete = async (m: ClientMailbox) => {
-    if (!confirm(`Delete mailbox ${m.email}? This cannot be undone.`)) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/client/mailboxes/${enc(m.id)}`, { method: 'DELETE' });
-      onNotify(`Mailbox ${m.email} deleted`, 'success');
-      await load();
-    } catch (e) {
-      onNotify(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmDelete(m);
   };
 
   return (
@@ -851,8 +843,30 @@ const MailboxSection: React.FC<{
               </React.Fragment>
             ))}
           </tbody>
-        </table>
+         </table>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        message={`Delete mailbox ${confirmDelete?.email}? This cannot be undone.`}
+        actionText="Delete"
+        onConfirm={async () => {
+          const m = confirmDelete;
+          setConfirmDelete(null);
+          if (!m) return;
+          setBusy(true);
+          try {
+            await apiFetch(`/client/mailboxes/${enc(m.id)}`, { method: 'DELETE' });
+            onNotify(`Mailbox ${m.email} deleted`, 'success');
+            await load();
+          } catch (e) {
+            onNotify(errMsg(e), 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };
@@ -870,6 +884,7 @@ const AliasSection: React.FC<{
   const [editing, setEditing] = useState<ClientAlias | null>(null);
   const [prefix, setPrefix] = useState('');
   const [targets, setTargets] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<ClientAlias | null>(null);
 
   useEffect(() => {
     if (domains.length > 0 && !domains.some((d) => d.domain === domain)) {
@@ -938,17 +953,7 @@ const AliasSection: React.FC<{
   };
 
   const doDelete = async (a: ClientAlias) => {
-    if (!confirm(`Delete alias ${a.source_email}?`)) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/client/aliases/${enc(a.id)}`, { method: 'DELETE' });
-      onNotify(`Alias ${a.source_email} deleted`, 'success');
-      await load();
-    } catch (e) {
-      onNotify(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmDelete(a);
   };
 
   return (
@@ -1033,10 +1038,32 @@ const AliasSection: React.FC<{
                     </div>
                    </td>
                  </tr>
-               ))}
-          </tbody>
-        </table>
-      </div>
+            ))}
+           </tbody>
+         </table>
+       </div>
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        message={`Delete alias ${confirmDelete?.source_email}?`}
+        actionText="Delete"
+        onConfirm={async () => {
+          const a = confirmDelete;
+          setConfirmDelete(null);
+          if (!a) return;
+          setBusy(true);
+          try {
+            await apiFetch(`/client/aliases/${enc(a.id)}`, { method: 'DELETE' });
+            onNotify(`Alias ${a.source_email} deleted`, 'success');
+            await load();
+          } catch (e) {
+            onNotify(errMsg(e), 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };
@@ -1056,6 +1083,7 @@ const ListSection: React.FC<{
   const [name, setName] = useState('');
   const [members, setMembers] = useState('');
   const [postPolicy, setPostPolicy] = useState('members');
+  const [confirmDelete, setConfirmDelete] = useState<DistributionList | null>(null);
 
   useEffect(() => {
     if (domains.length > 0 && !domains.some((d) => d.domain === domain)) {
@@ -1133,17 +1161,7 @@ const ListSection: React.FC<{
   };
 
   const doDelete = async (l: DistributionList) => {
-    if (!confirm(`Delete distribution list ${l.address}?`)) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/client/lists/${enc(l.id)}`, { method: 'DELETE' });
-      onNotify(`List ${l.address} deleted`, 'success');
-      await load();
-    } catch (e) {
-      onNotify(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmDelete(l);
   };
 
   return (
@@ -1254,9 +1272,31 @@ const ListSection: React.FC<{
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
+           </tbody>
+         </table>
+       </div>
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        message={`Delete distribution list ${confirmDelete?.address}? This cannot be undone.`}
+        actionText="Delete"
+        onConfirm={async () => {
+          const l = confirmDelete;
+          setConfirmDelete(null);
+          if (!l) return;
+          setBusy(true);
+          try {
+            await apiFetch(`/client/lists/${enc(l.id)}`, { method: 'DELETE' });
+            onNotify(`List ${l.address} deleted`, 'success');
+            await load();
+          } catch (e) {
+            onNotify(errMsg(e), 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };
@@ -1876,6 +1916,8 @@ const SecuritySection: React.FC<{
   const [auditLoading, setAuditLoading] = useState(true);
   const [secLoading, setSecLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+  const [confirmDeleteQuar, setConfirmDeleteQuar] = useState<string | null>(null);
 
   // Build the mailbox selector from every domain's mailbox list.
   useEffect(() => {
@@ -1963,17 +2005,7 @@ const SecuritySection: React.FC<{
   };
 
   const revokeAll = async () => {
-    if (!confirm('Revoke every active session for this mailbox? Users will need to sign in again.')) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/client/mailboxes/${enc(selectedId)}/sessions`, { method: 'POST' });
-      onNotify('All sessions revoked', 'success');
-      await loadSecurity();
-    } catch (e) {
-      onNotify(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmRevokeAll(true);
   };
 
   const release = async (mid: string) => {
@@ -1990,17 +2022,7 @@ const SecuritySection: React.FC<{
   };
 
   const deleteQuarantined = async (mid: string) => {
-    if (!confirm('Delete this quarantined message permanently?')) return;
-    setBusy(true);
-    try {
-      await apiFetch(`/client/mailboxes/${enc(selectedId)}/quarantine/${enc(mid)}`, { method: 'DELETE' });
-      onNotify('Message deleted', 'success');
-      await loadSecurity();
-    } catch (e) {
-      onNotify(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
+    setConfirmDeleteQuar(mid);
   };
 
   const selected = allMailboxes.find((m) => m.id === selectedId);
@@ -2183,6 +2205,48 @@ const SecuritySection: React.FC<{
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        message="Revoke every active session for this mailbox? Users will need to sign in again."
+        actionText="Revoke all"
+        onConfirm={async () => {
+          setConfirmRevokeAll(false);
+          setBusy(true);
+          try {
+            await apiFetch(`/client/mailboxes/${enc(selectedId)}/sessions`, { method: 'POST' });
+            onNotify('All sessions revoked', 'success');
+            await loadSecurity();
+          } catch (e) {
+            onNotify(errMsg(e), 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmRevokeAll(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteQuar !== null}
+        message="Delete this quarantined message permanently?"
+        actionText="Delete"
+        onConfirm={async () => {
+          const mid = confirmDeleteQuar;
+          setConfirmDeleteQuar(null);
+          if (!mid) return;
+          setBusy(true);
+          try {
+            await apiFetch(`/client/mailboxes/${enc(selectedId)}/quarantine/${enc(mid)}`, { method: 'DELETE' });
+            onNotify('Message deleted', 'success');
+            await loadSecurity();
+          } catch (e) {
+            onNotify(errMsg(e), 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmDeleteQuar(null)}
+      />
     </div>
   );
 };
