@@ -293,7 +293,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                   : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
               }`}
             >
-              <Icon className="w-4 h-4 stroke-[1.5] shrink-0" />
+              <Icon aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span className="truncate">{s.label}</span>
             </button>
           );
@@ -303,7 +303,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             onClick={onOpenImport}
             className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 whitespace-nowrap"
           >
-            <Upload className="w-4 h-4 stroke-[1.5] shrink-0" />
+            <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
             <span className="truncate">Import mail</span>
           </button>
         )}
@@ -389,7 +389,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                 }}
                 className="flex items-center gap-1 h-10 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
               >
-                <Plus className="w-4 h-4 stroke-[1.5]" />
+                <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 New filter
               </button>
             </div>
@@ -399,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                 {scripts.map((script) => (
                   <div key={script.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <button onClick={() => openScript(script.id)} className="flex items-center gap-2 min-w-0 text-left">
-                      <Filter className="w-3.5 h-3.5 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F] shrink-0" />
+                      <Filter aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F] shrink-0" />
                       <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">{script.name}</span>
                       {script.isActive && (
                         <span className="text-xs text-[#137333] dark:text-[#81C995] flex items-center gap-1">
@@ -415,7 +415,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                           className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                           title="Activate" aria-label="Activate"
                         >
-                          <Zap className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <Zap aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                         </button>
                       )}
                       <button
@@ -450,7 +450,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               disabled={savingScript}
               className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60"
             >
-              {savingScript ? <Loader2 className="w-3.5 h-3.5 stroke-[1.5] animate-spin" /> : <Save className="w-3.5 h-3.5 stroke-[1.5]" />}
+              {savingScript ? <Loader2 className="w-3.5 h-3.5 stroke-[1.5] animate-spin" /> : <Save aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
               {scriptId ? 'Save filter' : 'Create filter'}
             </button>
           </div>
@@ -531,7 +531,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               disabled={savingVacation}
               className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60 flex items-center gap-1.5"
             >
-              {savingVacation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {savingVacation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
               {savingVacation ? 'Saving…' : 'Save Vacation Responder'}
             </button>
           </form>

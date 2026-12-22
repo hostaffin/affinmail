@@ -68,7 +68,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#E0E2E7] dark:border-[#333538]">
         <div className="flex items-center gap-2 text-[#1F1F1F] dark:text-[#E3E3E3]">
-          <Clock className="w-4 h-4 stroke-[1.5]" />
+          <Clock aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           <span className="text-sm font-medium">Scheduled</span>
           <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
             {pending.length} pending
@@ -119,7 +119,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
 
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
-                    <Clock className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <Clock aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     <span>{formatScheduleLabel(when)}</span>
                     <span className="font-mono">({when.toLocaleString()})</span>
                   </div>
@@ -141,14 +141,14 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             className="h-10 w-10 flex items-center justify-center rounded-full text-[#137333] hover:bg-[#E6F4EA] disabled:opacity-40"
                             title="Save new time" aria-label="Save new time"
                           >
-                            <Check className="w-5 h-5 stroke-[1.5]" />
+                            <Check aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                           </button>
                           <button
                             onClick={() => setEditingId(null)}
                             className="h-10 w-10 flex items-center justify-center rounded-full text-[#5E5E5E] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
                             title="Cancel edit" aria-label="Cancel edit"
                           >
-                            <X className="w-5 h-5 stroke-[1.5]" />
+                            <X aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                           </button>
                         </>
                       ) : (
@@ -158,7 +158,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
                             title="Edit send time" aria-label="Edit send time"
                           >
-                            <Pencil className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <Pencil aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                             Edit time
                           </button>
                           <button

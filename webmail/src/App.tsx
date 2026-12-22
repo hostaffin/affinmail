@@ -1419,7 +1419,7 @@ export const App: React.FC = () => {
                         title="Remove"
                         aria-label="Remove from compare"
                       >
-                        <X className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <X aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                       </button>
                     </span>
                   ))}

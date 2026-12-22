@@ -118,7 +118,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                     : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 border border-[#E0E2E7] dark:border-[#333538]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon aria-hidden="true" className="w-4 h-4" />
                 {s.label}
               </button>
             );
@@ -203,7 +203,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
             disabled={running}
             className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60 flex items-center gap-2"
           >
-            {running ? <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" /> : <Upload className="w-4 h-4 stroke-[1.5]" />}
+            {running ? <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" /> : <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />}
             {running ? 'Importing…' : 'Start import'}
           </button>
         </form>
@@ -211,7 +211,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
         {job && (
           <div className={`rounded-xl border p-4 space-y-2 ${job.status === 'failed' ? 'border-red-300 dark:border-red-800' : 'border-[#E0E2E7] dark:border-[#333538]'}`}>
             <div className="flex items-center gap-2 text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
-              {job.status === 'failed' ? <AlertTriangle className="w-4 h-4 stroke-[1.5] text-red-600 dark:text-red-400" /> : <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />}
+              {job.status === 'failed' ? <AlertTriangle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-600 dark:text-red-400" /> : <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />}
               {job.status === 'completed' ? 'Import complete' : job.status}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[#444746] dark:text-[#C4C7C5]">

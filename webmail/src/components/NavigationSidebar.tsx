@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Inbox,
   Star,
@@ -82,6 +82,25 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   const [newFolderName, setNewFolderName] = useState('');
   const [showNewFolder, setShowNewFolder] = useState(false);
 
+  // Mobile drawer a11y: Escape closes, focus returns to opener on close.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpenMobile) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile?.();
+    };
+    document.addEventListener('keydown', onKey);
+    const first = dialogRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    first?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, [isOpenMobile, onCloseMobile]);
+
   const primaryFolders = [
     { id: 'inbox' as MailboxFolderId, name: 'Inbox', icon: Inbox, count: unreadCount },
     { id: 'starred' as MailboxFolderId, name: 'Starred', icon: Star },
@@ -117,7 +136,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           }`}
           title={`${folder.name}${folder.count ? ` (${folder.count})` : ''}`}
         >
-          <Icon className="w-5 h-5 stroke-[1.5]" />
+          <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           {folder.count !== undefined && folder.count > 0 && (
             <span className="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-gmail-blue dark:bg-gmail-dark-blue-text"></span>
           )}
@@ -138,7 +157,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         }`}
       >
         <div className="flex items-center gap-4">
-          <Icon className="w-5 h-5 stroke-[1.5]" />
+          <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           <span className="truncate">{folder.name}</span>
         </div>
         {folder.count !== undefined && folder.count > 0 && (
@@ -157,7 +176,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         {isOpenMobile && (
           <div className="flex items-center justify-between pb-3 px-4 mb-2 border-b border-gmail-border dark:border-gmail-dark-border">
             <div className="flex items-center gap-2">
-              <Mail className="w-5 h-5 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
+              <Mail aria-hidden="true" className="w-5 h-5 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
               <span className="font-medium text-sm text-[#1F1F1F] dark:text-[#E3E3E3]">Mailbox</span>
             </div>
             <button
@@ -166,7 +185,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
               title="Close"
               aria-label="Close navigation"
             >
-              <X className="w-4 h-4 stroke-[1.5]" />
+              <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
         )}
@@ -180,7 +199,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
               title="Compose"
               aria-label="Compose"
             >
-              <Pencil className="w-6 h-6 stroke-[1.5]" />
+              <Pencil aria-hidden="true" className="w-6 h-6 stroke-[1.5]" />
             </button>
           ) : (
             <button
@@ -191,7 +210,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
               className="h-14 pl-6 pr-4 rounded-xl bg-gmail-blue-light dark:bg-gmail-dark-blue-light text-[#001D35] dark:text-gmail-dark-blue-text hover:bg-[#A8D8FF] dark:hover:bg-[#0B57D0] flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <Pencil className="w-5 h-5 stroke-[1.5]" />
+                <Pencil aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 <span className="font-medium text-sm">Compose</span>
               </div>
               <kbd className="kbd kbd-xs h-5 min-h-5 bg-black/10 dark:bg-white/10 text-[#001D35] dark:text-gmail-dark-blue-text font-mono text-xs border-none px-2">
@@ -215,12 +234,12 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
               >
                 {isMoreExpanded ? (
                   <>
-                    <ChevronUp className="w-5 h-5 stroke-[1.5]" />
+                    <ChevronUp aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                     <span>Less</span>
                   </>
                 ) : (
                   <>
-                    <ChevronDown className="w-5 h-5 stroke-[1.5]" />
+                    <ChevronDown aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                     <span>More</span>
                   </>
                 )}
@@ -248,7 +267,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   className={`w-12 h-10 rounded-full mx-auto flex items-center justify-center ${IDLE_ROW} transition-colors`}
                   title={app.name}
                 >
-                  <Icon className="w-5 h-5 stroke-[1.5]" />
+                  <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 </button>
               );
             }
@@ -261,7 +280,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                 }}
                 className={`w-full flex items-center gap-4 pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${IDLE_ROW}`}
               >
-                <Icon className="w-5 h-5 stroke-[1.5]" />
+                <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 <span className="truncate">{app.name}</span>
               </button>
             );
@@ -279,7 +298,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                 title="Create new folder"
                 aria-label="Create new folder"
               >
-                <Plus className="w-4 h-4 stroke-[1.5]" />
+                <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
 
@@ -330,7 +349,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <Folder className="w-4 h-4 stroke-[1.5] shrink-0" />
+                        <Folder aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
                         <span className="truncate">{folder.name}</span>
                       </div>
                       {folder.unreadEmails > 0 && (
@@ -345,7 +364,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                           title="Folder actions"
                           aria-label="Folder actions"
                         >
-                          <MoreHorizontal className="w-4 h-4 stroke-[1.5]" />
+                          <MoreHorizontal aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                         </button>
                         {menuOpen && (
                           <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-[#1E1F20] rounded-lg shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1 z-40 text-xs">
@@ -416,9 +435,17 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
       </aside>
 
       {isOpenMobile && (
-        <div className="fixed inset-0 z-50 md:hidden flex h-dvh" role="dialog" aria-modal="true">
+        <div ref={dialogRef} className="fixed inset-0 z-50 md:hidden flex h-dvh" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <div
             className="absolute inset-0 bg-black/40 transition-opacity"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onCloseMobile?.()
+              }
+            }}
             onClick={onCloseMobile}
           />
           <aside className="relative w-[min(320px,85vw)] bg-gmail-canvas dark:bg-gmail-dark-canvas h-full max-h-dvh shadow-gmail-modal z-10 flex flex-col justify-between overflow-y-auto">

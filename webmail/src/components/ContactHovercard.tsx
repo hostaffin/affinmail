@@ -99,9 +99,9 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                   title="Copy email address" aria-label="Copy email address"
                 >
                   {copied ? (
-                    <Check className="w-3.5 h-3.5 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />
+                    <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />
                   ) : (
-                    <Copy className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <Copy aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                   )}
                 </button>
               </div>
@@ -113,7 +113,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                 </span>
                 {contact && (
                   <span className="text-xs text-[#137333] dark:text-[#81C995] flex items-center gap-1">
-                    <BadgeCheck className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <BadgeCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Saved contact
                   </span>
                 )}
@@ -132,7 +132,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
               )}
               {contact.phones.map((phone) => (
                 <div key={phone} className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5" />
+                  <Phone aria-hidden="true" className="w-3.5 h-3.5" />
                   <span className="truncate">{phone}</span>
                 </div>
               ))}
@@ -149,7 +149,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
               className="flex-1 flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium transition-colors"
               title="Send email" aria-label="Send email"
             >
-              <Mail className="w-3.5 h-3.5 stroke-[1.5]" />
+              <Mail aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Send message</span>
             </button>
 
@@ -162,7 +162,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Start video meeting" aria-label="Start video meeting"
               >
-                <Video className="w-4 h-4 stroke-[1.5]" />
+                <Video aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               <button
@@ -173,7 +173,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Schedule event" aria-label="Schedule event"
               >
-                <Calendar className="w-4 h-4 stroke-[1.5]" />
+                <Calendar aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               <button
@@ -184,7 +184,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Open chat" aria-label="Open chat"
               >
-                <MessageSquare className="w-4 h-4 stroke-[1.5]" />
+                <MessageSquare aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
           </div>

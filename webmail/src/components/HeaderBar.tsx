@@ -123,12 +123,20 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           title="Main menu"
           aria-label="Main menu"
         >
-          <Menu className="w-5 h-5 stroke-[1.5]" />
+          <Menu aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
         </button>
 
         <div
           className="flex items-center cursor-pointer"
           onClick={() => window.location.reload()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              window.location.reload()
+            }
+          }}
           title="AffinMail home"
         >
           {/* Mark alone on phones: the wordmark would push the account button off a 320px header */}
@@ -152,7 +160,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             title="Search"
             aria-label="Search"
           >
-            <Search className="w-5 h-5 stroke-[1.5]" />
+            <Search aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           </button>
 
           <input
@@ -170,7 +178,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 rounded-md shrink-0"
               title="Clear search" aria-label="Clear search"
             >
-              <X className="w-4 h-4 stroke-[1.5]" />
+              <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
 
@@ -183,7 +191,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             }`}
             title="Search options" aria-label="Search options"
           >
-            <SlidersHorizontal className="w-4 h-4 stroke-[1.5]" />
+            <SlidersHorizontal aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
@@ -265,14 +273,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           title="Search"
           aria-label="Search"
         >
-          <Search className="w-5 h-5 stroke-[1.5]" />
+          <Search aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
         </button>
 
         <button
           className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
           title="Support and help" aria-label="Support and help"
         >
-          <HelpCircle className="w-5 h-5 stroke-[1.5]" />
+          <HelpCircle aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
         </button>
 
         <button
@@ -281,7 +289,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           title="Settings"
           aria-label="Settings"
         >
-          <Settings className="w-5 h-5 stroke-[1.5]" />
+          <Settings aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
         </button>
 
         {/* Workspace launcher: the sidebar already carries Calendar, Contacts and Admin on phones */}
@@ -297,7 +305,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             title="Workspace and tools"
             aria-label="Workspace"
           >
-            <Grid className="w-5 h-5 stroke-[1.5]" />
+            <Grid aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           </button>
 
           {showAppsMenu && (
@@ -310,7 +318,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   onClick={() => setShowAppsMenu(false)}
                   className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
-                  <Mail className="w-5 h-5 stroke-[1.5]" />
+                  <Mail aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                   <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Mail</span>
                 </button>
 
@@ -321,7 +329,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   }}
                   className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
-                  <CalendarDays className="w-5 h-5 stroke-[1.5]" />
+                  <CalendarDays aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                   <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Calendar</span>
                 </button>
 
@@ -332,7 +340,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   }}
                   className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
-                  <BookUser className="w-5 h-5 stroke-[1.5]" />
+                  <BookUser aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                   <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Contacts</span>
                 </button>
 
@@ -344,7 +352,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     }}
                     className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   >
-                    <Server className="w-5 h-5 stroke-[1.5]" />
+                    <Server aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                     <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Admin</span>
                   </button>
                 )}
@@ -357,7 +365,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     }}
                     className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   >
-                    <Globe className="w-5 h-5 stroke-[1.5]" />
+                    <Globe aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                     <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Domain panel</span>
                   </button>
                 )}
@@ -377,9 +385,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
         >
           {theme === 'light' ? (
-            <Moon className="w-5 h-5 stroke-[1.5]" />
+            <Moon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           ) : (
-            <Sun className="w-5 h-5 stroke-[1.5]" />
+            <Sun aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
           )}
         </button>
 
@@ -431,9 +439,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="w-full h-9 px-3 rounded-lg text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center gap-1.5 transition-colors sm:hidden"
               >
                 {theme === 'light' ? (
-                  <Moon className="w-4 h-4 stroke-[1.5]" />
+                  <Moon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 ) : (
-                  <Sun className="w-4 h-4 stroke-[1.5]" />
+                  <Sun aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 )}
                 <span>Switch to {theme === 'light' ? 'dark' : 'light'} mode</span>
               </button>

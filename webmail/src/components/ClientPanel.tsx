@@ -219,7 +219,7 @@ function CopyBtn({ text, onNotify }: { text: string; onNotify: ClientPanelProps[
       }}
       className="btn btn-ghost btn-xs h-10 w-10"
     >
-      {done ? <Check className="w-4 h-4 stroke-[1.5]" /> : <Copy className="w-4 h-4 stroke-[1.5]" />}
+      {done ? <Check aria-hidden="true" className="w-4 h-4 stroke-[1.5]" /> : <Copy aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />}
     </button>
   );
 }
@@ -227,7 +227,7 @@ function CopyBtn({ text, onNotify }: { text: string; onNotify: ClientPanelProps[
 function Loading({ text = 'Loading…' }: { text?: string }) {
   return (
     <div className="flex items-center gap-2 py-6 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
-      <RefreshCw className="w-3.5 h-3.5 stroke-[1.5] animate-spin" />
+      <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] animate-spin" />
       {text}
     </div>
   );
@@ -309,7 +309,7 @@ function KpiCard({
     <div className={card}>
       <div className="flex items-start gap-3">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint}`}>
-          <Icon className={`h-5 w-5 stroke-[1.5] ${iconColor}`} />
+          <Icon aria-hidden="true" className={`h-5 w-5 stroke-[1.5] ${iconColor}`} />
         </span>
         <div className="min-w-0">
           <div className={label}>{lbl}</div>
@@ -410,7 +410,7 @@ const DashboardSection: React.FC<{
           </p>
         </div>
         <button onClick={() => void load()} className={btnGhost}>
-          <RefreshCw className={`h-4 w-4 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
@@ -529,7 +529,7 @@ const DashboardSection: React.FC<{
                 {domains.map((d) => (
                   <div key={d.domain} className="flex flex-wrap items-center gap-3 py-3.5">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F0FE] dark:bg-[#173A6B]">
-                      <Globe className="h-5 w-5 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA]" />
+                      <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA]" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium text-[#101828] dark:text-[#E6EAF2]">{d.domain}</div>
@@ -746,7 +746,7 @@ const MailboxSection: React.FC<{
         </div>
         <div className="mt-3 flex items-center gap-2">
           <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
-            {editing ? <Check className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus className="w-3.5 h-3.5 stroke-[1.5]" />}
+            {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save changes' : 'Create mailbox'}
           </button>
           {editing && (
@@ -805,7 +805,7 @@ const MailboxSection: React.FC<{
                   <td className="text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
                       <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
-                        <Pencil className="w-4 h-4 stroke-[1.5]" />
+                        <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                       </button>
                       <button
                         onClick={() => {
@@ -815,7 +815,7 @@ const MailboxSection: React.FC<{
                         className="btn btn-ghost btn-xs h-10 w-10"
                         title="Reset password" aria-label="Reset password"
                       >
-                        <KeyRound className="w-4 h-4 stroke-[1.5]" />
+                        <KeyRound aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                       </button>
                       <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                         <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -837,11 +837,11 @@ const MailboxSection: React.FC<{
                           placeholder="Must satisfy the domain policy"
                         />
                         <button onClick={() => void doResetPassword(m)} disabled={busy} className={btnPrimary}>
-                          <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Save password
                         </button>
                         <button onClick={() => setResetId(null)} className={btnGhost}>
-                          <X className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <X aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Cancel
                         </button>
                       </div>
@@ -979,7 +979,7 @@ const AliasSection: React.FC<{
         </div>
         <div className="mt-3 flex items-center gap-2">
           <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
-            {editing ? <Check className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus className="w-3.5 h-3.5 stroke-[1.5]" />}
+            {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save targets' : 'Create alias'}
           </button>
           {editing && (
@@ -1025,7 +1025,7 @@ const AliasSection: React.FC<{
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
                     <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets" aria-label="Edit targets">
-                      <Pencil className="w-4 h-4 stroke-[1.5]" />
+                      <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
                     <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -1197,7 +1197,7 @@ const ListSection: React.FC<{
         </div>
         <div className="mt-3 flex items-center gap-2">
           <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
-            {editing ? <Check className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus className="w-3.5 h-3.5 stroke-[1.5]" />}
+            {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save changes' : 'Create list'}
           </button>
           {editing && (
@@ -1245,7 +1245,7 @@ const ListSection: React.FC<{
                 <td className="text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1">
                     <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
-                      <Pencil className="w-4 h-4 stroke-[1.5]" />
+                      <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
                     <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -1387,7 +1387,7 @@ const SettingsSection: React.FC<{
               </label>
             </div>
             <button onClick={() => void save()} disabled={busy || !domain} className={`${btnPrimary} mt-4`}>
-              <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+              <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               Save policy
             </button>
           </>
@@ -1475,7 +1475,7 @@ const ReportsSection: React.FC<{
         <div className="flex items-center gap-2">
           <DomainSelect domains={domains} value={domain} onChange={setDomain} />
           <button onClick={() => void load()} className={btnGhost}>
-            <RefreshCw className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
         </div>
@@ -1669,7 +1669,7 @@ const TwoFaCard: React.FC<{
       {phase === 'idle' && !enabled && (
         <div className="mt-2 flex items-center gap-2">
           <button onClick={() => void setup()} disabled={busy} className={btnPrimary}>
-            <ShieldCheck className="w-3.5 h-3.5 stroke-[1.5]" />
+            <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
             Set up 2FA
           </button>
           <span className={label}>Works with any TOTP app (Google Authenticator, Authy…).</span>
@@ -1702,7 +1702,7 @@ const TwoFaCard: React.FC<{
               inputMode="numeric"
             />
             <button onClick={() => void enable()} disabled={busy} className={btnPrimary}>
-              <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+              <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               Verify and enable
             </button>
             <button
@@ -1756,7 +1756,7 @@ const TwoFaCard: React.FC<{
             placeholder="TOTP or recovery code"
           />
           <button onClick={() => void disable()} disabled={busy} className={btnDanger}>
-            <X className="w-3.5 h-3.5 stroke-[1.5]" />
+            <X aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
             Disable 2FA
           </button>
         </div>
@@ -1836,7 +1836,7 @@ const ListEditor: React.FC<{
           placeholder="sender@example.com or example.com"
         />
         <button onClick={() => void add()} disabled={busy} className={btnPrimary}>
-          <Plus className="w-3.5 h-3.5 stroke-[1.5]" />
+          <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
           Add
         </button>
       </div>
@@ -2073,7 +2073,7 @@ const SecuritySection: React.FC<{
                 <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">Active sessions</h4>
                 {sessions.length > 0 && (
                   <button onClick={() => void revokeAll()} disabled={busy} className={btnGhost}>
-                    <LogOut className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <LogOut aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Revoke all
                   </button>
                 )}
@@ -2098,7 +2098,7 @@ const SecuritySection: React.FC<{
                         </div>
                       </div>
                       <button onClick={() => void revoke(s.id)} disabled={busy} className={btnDanger}>
-                        <LogOut className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <LogOut aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                         Revoke
                       </button>
                     </div>
@@ -2126,7 +2126,7 @@ const SecuritySection: React.FC<{
                       </div>
                       <div className="flex items-center gap-1">
                         <button onClick={() => void release(q.id)} disabled={busy} className={btnGhost}>
-                          <MailCheck className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Release
                         </button>
                         <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently" aria-label="Delete permanently">
@@ -2227,7 +2227,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
       <nav className="adm-sidebar hidden w-[248px] shrink-0 flex-col p-4 text-white md:flex">
         <div className="flex items-center gap-3 px-1 py-2">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B57D0]">
-            <Globe className="h-5 w-5 stroke-[1.5] text-white" />
+            <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-white" />
           </span>
           <div className="min-w-0">
             <div className="truncate text-[15px] font-semibold leading-5">Domain panel</div>
@@ -2251,7 +2251,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
               {section === id && (
                 <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#4C8DFF]" />
               )}
-              <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.5]" />
+              <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0 stroke-[1.5]" />
               {lbl}
             </button>
           ))}
@@ -2268,7 +2268,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             onClick={onBack}
             className="mt-3 flex w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/5 hover:text-white"
           >
-            <ArrowLeft className="h-4 w-4 stroke-[1.5]" />
+            <ArrowLeft aria-hidden="true" className="h-4 w-4 stroke-[1.5]" />
             Back to webmail
           </button>
         </div>
@@ -2278,11 +2278,11 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
         {/* Mobile top bar */}
         <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 border-b border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
           <div className="flex items-center gap-2 min-w-0">
-            <Globe className="w-4 h-4 stroke-[1.5] text-[#0B57D0] shrink-0" />
+            <Globe aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#0B57D0] shrink-0" />
             <span className="text-sm font-semibold truncate">Domain panel</span>
           </div>
           <button onClick={onBack} className={btnGhost}>
-            <ArrowLeft className="w-3.5 h-3.5 stroke-[1.5]" />
+            <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
             Back
           </button>
         </div>
@@ -2298,7 +2298,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
                   : 'text-[#444746] dark:text-[#C4C7C5]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5 stroke-[1.5]" />
+              <Icon aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               {lbl}
             </button>
           ))}

@@ -21,9 +21,9 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => 
           className="w-full max-w-md bg-[#1F1F1F] dark:bg-[#E3E3E3] text-white dark:text-[#1F1F1F] border border-white/10 dark:border-black/10 shadow-md text-xs py-2 px-3 rounded-lg flex items-center justify-between gap-3 pointer-events-auto transition-opacity"
         >
           <div className="flex items-center gap-2 min-w-0">
-            {toast.type === 'error' && <AlertCircle className="w-4 h-4 stroke-[1.5] text-red-400 dark:text-red-600 shrink-0" />}
-            {toast.type === 'success' && <CheckCircle className="w-4 h-4 stroke-[1.5] text-green-400 dark:text-green-700 shrink-0" />}
-            {toast.type === 'info' && <Info className="w-4 h-4 stroke-[1.5] opacity-70 shrink-0" />}
+            {toast.type === 'error' && <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-400 dark:text-red-600 shrink-0" />}
+            {toast.type === 'success' && <CheckCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-green-400 dark:text-green-700 shrink-0" />}
+            {toast.type === 'info' && <Info aria-hidden="true" className="w-4 h-4 stroke-[1.5] opacity-70 shrink-0" />}
             <span className="font-normal text-xs break-words min-w-0">{toast.message}</span>
           </div>
           <button
@@ -31,7 +31,7 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => 
             className="opacity-50 hover:opacity-100 h-10 w-10 min-h-10 flex items-center justify-center rounded transition-opacity shrink-0"
             aria-label="Dismiss notification"
           >
-            <X className="w-4 h-4 stroke-[1.5]" />
+            <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
       ))}

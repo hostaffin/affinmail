@@ -49,7 +49,7 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
     <div className="max-w-md w-full space-y-5">
       <div>
         <div className="flex items-center gap-2">
-          <CornerUpRight className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <CornerUpRight aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
             Email Forwarding
           </h3>
@@ -114,7 +114,7 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
 
         {/* Tip */}
         <div className="rounded-lg bg-[#F6F8FC] dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] p-3 text-xs text-[#5E5E5E] dark:text-[#8E918F] flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 text-gmail-blue shrink-0 mt-0.5" />
+          <AlertCircle aria-hidden="true" className="w-4 h-4 text-gmail-blue shrink-0 mt-0.5" />
           <span>
             Forwarding rules are powered by server-side RFC 5228 Sieve scripts, guaranteeing zero-latency redirection before mail hits local storage.
           </span>
@@ -125,7 +125,7 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
           disabled={saving}
           className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
         >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
           {saving ? 'Saving…' : 'Save Forwarding Settings'}
         </button>
       </form>

@@ -118,7 +118,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           onClick={() => void load()}
           className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
         >
-          <RefreshCw className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
@@ -139,14 +139,14 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <ArrowUpFromLine className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
+                <ArrowUpFromLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
                 <span className={label}>Sent · 7 days</span>
               </div>
               <div className={value}>{stats.totals.sent}</div>
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <MailCheck className="w-3.5 h-3.5 stroke-[1.5] text-[#137333]" />
+                <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#137333]" />
                 <span className={label}>Delivered</span>
               </div>
               <div className={value}>{stats.totals.delivered}</div>
@@ -159,14 +159,14 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <ArrowDownToLine className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
+                <ArrowDownToLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
                 <span className={label}>Received · 7 days</span>
               </div>
               <div className={value}>{stats.totals.received}</div>
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <Ban className="w-3.5 h-3.5 stroke-[1.5] text-[#B3261E]" />
+                <Ban aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#B3261E]" />
                 <span className={label}>Spam blocked</span>
               </div>
               <div className={value}>{stats.totals.spam}</div>
@@ -256,7 +256,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           <div className={card}>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#444746] dark:text-[#C4C7C5]">
               <span className="flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 stroke-[1.5]" />
+                <Activity aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 {stats.mailboxes} mailbox{stats.mailboxes === 1 ? '' : 'es'} on this domain
               </span>
               <span>
@@ -268,12 +268,12 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
               {stats.reputation &&
                 (stats.reputation.blacklisted ? (
                   <span className="flex items-center gap-1.5 text-[#B3261E] dark:text-[#F28B82]">
-                    <ShieldAlert className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <ShieldAlert aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Sending IP is on a blocklist — contact support
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5 text-[#137333] dark:text-[#81C995]">
-                    <ShieldCheck className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Sending IP reputation {stats.reputation.score.toFixed(1)} / 99.9 — not listed
                   </span>
                 ))}

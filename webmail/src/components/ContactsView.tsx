@@ -111,7 +111,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
         <div className="px-3 py-3 border-b border-[#F2F4F7] dark:border-[#333538] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <BookUser className="w-5 h-5 stroke-[1.5] shrink-0 text-[#444746] dark:text-[#C4C7C5]" />
+              <BookUser aria-hidden="true" className="w-5 h-5 stroke-[1.5] shrink-0 text-[#444746] dark:text-[#C4C7C5]" />
               <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">Contacts</h2>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -120,19 +120,19 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                 title="Reload" aria-label="Reload"
               >
-                <RefreshCw className={`w-4 h-4 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw aria-hidden="true" className={`w-4 h-4 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button
                 onClick={() => setDraft({ ...EMPTY_DRAFT })}
                 className="flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium transition-colors whitespace-nowrap"
               >
-                <Plus className="w-4 h-4 stroke-[1.5]" />
+                <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 New contact
               </button>
             </div>
           </div>
           <div className="flex items-center h-9 px-2.5 rounded-lg bg-[#F2F6FC] dark:bg-[#282A2C]">
-            <Search className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F] shrink-0" />
+            <Search aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F] shrink-0" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -176,7 +176,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                 {draft.id ? 'Edit contact' : 'New contact'}
               </h3>
               <button type="button" onClick={() => setDraft(null)} className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10" aria-label="Close">
-                <X className="w-4 h-4 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
+                <X aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
               </button>
             </div>
             {(
@@ -245,7 +245,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                   title="Back to contacts"
                   aria-label="Back to contacts"
                 >
-                  <ArrowLeft className="w-5 h-5 stroke-[1.5]" />
+                  <ArrowLeft aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 </button>
                 <div className="w-12 h-12 rounded-full bg-[#0B57D0] dark:bg-[#A8C7FA] text-white dark:text-[#042B5C] text-lg font-medium flex items-center justify-center shrink-0">
                   {selected.fullName.charAt(0).toUpperCase()}
@@ -282,13 +282,13 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
             <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] divide-y divide-[#F2F4F7] dark:divide-[#333538]">
               {selected.emails.map((email) => (
                 <div key={email} className="flex items-center gap-2 px-3 py-2 min-h-12 text-xs text-[#1F1F1F] dark:text-[#E3E3E3] min-w-0">
-                  <Mail className="w-3.5 h-3.5 stroke-[1.5] shrink-0 text-[#5E5E5E] dark:text-[#8E918F]" />
+                  <Mail aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] shrink-0 text-[#5E5E5E] dark:text-[#8E918F]" />
                   <a href={`mailto:${email}`} className="hover:underline truncate">{email}</a>
                 </div>
               ))}
               {selected.phones.map((phone) => (
                 <div key={phone} className="flex items-center gap-2 px-3 py-2 min-h-12 text-xs text-[#1F1F1F] dark:text-[#E3E3E3] min-w-0">
-                  <Phone className="w-3.5 h-3.5 stroke-[1.5] shrink-0 text-[#5E5E5E] dark:text-[#8E918F]" />
+                  <Phone aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] shrink-0 text-[#5E5E5E] dark:text-[#8E918F]" />
                   <span className="truncate">{phone}</span>
                 </div>
               ))}

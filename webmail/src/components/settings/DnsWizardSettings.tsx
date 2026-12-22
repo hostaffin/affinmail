@@ -91,7 +91,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Globe className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+            <Globe aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
             <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
               DNS Setup & Verification Wizard
             </h3>
@@ -107,7 +107,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
             disabled={verifying}
             className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
             {verifying ? 'Verifying…' : 'Verify DNS Now'}
           </button>
         </div>
@@ -124,7 +124,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
         {allVerified ? (
           <CheckCircle2 className="w-5 h-5 text-[#137333] dark:text-[#81C995] shrink-0 mt-0.5" />
         ) : (
-          <Clock className="w-5 h-5 text-[#B06000] dark:text-[#FDD663] shrink-0 mt-0.5" />
+          <Clock aria-hidden="true" className="w-5 h-5 text-[#B06000] dark:text-[#FDD663] shrink-0 mt-0.5" />
         )}
         <div className="text-xs space-y-1">
           <p className="font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
@@ -148,7 +148,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
       {/* DNS Records Table / Cards */}
       <div className="space-y-3">
         <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+          <ShieldCheck aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
           Required DNS Records ({records.length})
         </h4>
 
@@ -181,7 +181,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#FEF7E0] dark:bg-[#B06000]/20 text-[#B06000] dark:text-[#FDD663]">
-                        <Clock className="w-3 h-3" />
+                        <Clock aria-hidden="true" className="w-3 h-3" />
                         Pending
                       </span>
                     )}
@@ -190,7 +190,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
 
                 {/* Purpose text */}
                 <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F] flex items-center gap-1">
-                  <Info className="w-3.5 h-3.5 shrink-0" />
+                  <Info aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                   {rec.purpose}
                 </p>
 
@@ -204,7 +204,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                         onClick={() => copyText(rec.name, hostKey, 'Host copied')}
                         className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                       >
-                        {copiedKey === hostKey ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedKey === hostKey ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                         {copiedKey === hostKey ? 'Copied' : 'Copy'}
                       </button>
                     </div>
@@ -231,7 +231,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                         onClick={() => copyText(rec.value, valKey, 'Value copied')}
                         className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                       >
-                        {copiedKey === valKey ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedKey === valKey ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                         {copiedKey === valKey ? 'Copied' : 'Copy'}
                       </button>
                     </div>

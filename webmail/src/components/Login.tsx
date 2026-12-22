@@ -54,7 +54,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           <label className="block">
             <span className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5] mb-1 block">Email</span>
             <div className={fieldClass}>
-              <Mail className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
+              <Mail aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
               <input
                 type="email"
                 autoComplete="username"
@@ -69,7 +69,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           <label className="block">
             <span className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5] mb-1 block">Password</span>
             <div className={fieldClass}>
-              <Lock className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
+              <Lock aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
@@ -86,9 +86,9 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                 className="shrink-0 text-[#5E5E5E] hover:text-[#1F1F1F] dark:text-[#8E918F] dark:hover:text-[#E3E3E3]"
               >
                 {showPassword ? (
-                  <EyeOff className="w-4 h-4 stroke-[1.5]" />
+                  <EyeOff aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 ) : (
-                  <Eye className="w-4 h-4 stroke-[1.5]" />
+                  <Eye aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 )}
               </button>
             </div>
@@ -106,7 +106,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
 
           {error && (
             <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 rounded-none px-3 py-2">
-              <AlertCircle className="w-4 h-4 stroke-[1.5] shrink-0" />
+              <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span>{error}</span>
             </div>
           )}

@@ -75,7 +75,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
       {/* Header */}
       <div>
         <div className="flex items-center gap-2">
-          <Smartphone className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <Smartphone aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
             App Passwords
           </h3>
@@ -90,7 +90,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
         <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EAF1FB] dark:bg-[#002744] p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-[#001D35] dark:text-[#C2E7FF]">
-              <Sparkles className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
+              <Sparkles aria-hidden="true" className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
               New 16-Character App Password
             </span>
             <button
@@ -111,7 +111,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
               onClick={copyPassword}
               className="h-10 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors"
             >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
               {copied ? 'Copied' : 'Copy Password'}
             </button>
           </div>
@@ -121,7 +121,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
       {/* Generate Form */}
       <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
         <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-          <Key className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+          <Key aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
           Create an App Password
         </h4>
         <form onSubmit={handleGenerate} className="space-y-3">
@@ -139,7 +139,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
             type="submit"
             className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <Plus aria-hidden="true" className="w-4 h-4" />
             Generate Password
           </button>
         </form>
@@ -153,7 +153,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
 
         {passwords.length === 0 ? (
           <div className="py-6 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F] flex flex-col items-center gap-1.5">
-            <AlertCircle className="w-5 h-5 opacity-40" />
+            <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
             No app passwords generated. Generate one above to connect third-party mail apps.
           </div>
         ) : (

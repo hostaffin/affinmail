@@ -59,7 +59,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
       {/* Header */}
       <div>
         <div className="flex items-center gap-2">
-          <Mail className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <Mail aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
             Email Client Auto-Configuration
           </h3>
@@ -79,7 +79,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
-          <Smartphone className="w-3.5 h-3.5" />
+          <Smartphone aria-hidden="true" className="w-3.5 h-3.5" />
           <span>iOS / macOS (Apple Mail)</span>
         </button>
 
@@ -91,7 +91,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
-          <Laptop className="w-3.5 h-3.5" />
+          <Laptop aria-hidden="true" className="w-3.5 h-3.5" />
           <span>Mozilla Thunderbird</span>
         </button>
 
@@ -103,7 +103,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
-          <Layers className="w-3.5 h-3.5" />
+          <Layers aria-hidden="true" className="w-3.5 h-3.5" />
           <span>Microsoft Outlook</span>
         </button>
       </div>
@@ -124,7 +124,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               onClick={handleDownloadMobileConfig}
               className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors"
             >
-              <Download className="w-4 h-4" />
+              <Download aria-hidden="true" className="w-4 h-4" />
               Download .mobileconfig
             </button>
           </div>
@@ -179,7 +179,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
       <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between border-b border-[#F2F4F7] dark:border-[#333538] pb-3">
           <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-            <Server className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+            <Server aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
             Standard Connection Parameters
           </h4>
           <span className="text-[11px] font-mono text-[#5E5E5E] dark:text-[#8E918F]">TLS Encrypted</span>
@@ -199,7 +199,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                   onClick={() => copyVal(mailHost, 'imap-host', 'IMAP server copied')}
                   className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'imap-host' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedKey === 'imap-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                   {mailHost}
                 </button>
               </div>
@@ -213,7 +213,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                   onClick={() => copyVal(userEmail, 'imap-user', 'Username copied')}
                   className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'imap-user' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedKey === 'imap-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                   {userEmail}
                 </button>
               </div>
@@ -237,7 +237,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                   onClick={() => copyVal(mailHost, 'smtp-host', 'SMTP server copied')}
                   className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'smtp-host' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedKey === 'smtp-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                   {mailHost}
                 </button>
               </div>
@@ -251,7 +251,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                   onClick={() => copyVal(userEmail, 'smtp-user', 'Username copied')}
                   className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'smtp-user' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedKey === 'smtp-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                   {userEmail}
                 </button>
               </div>

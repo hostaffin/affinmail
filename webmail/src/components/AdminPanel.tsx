@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Globe,
   Users,
@@ -360,7 +360,7 @@ const LineChart: React.FC<{
   const y = (v: number) => PADT + (1 - (v - min) / (max - min || 1)) * (H - PADT - PADB);
   const gridVals = [min, min + (max - min) / 2, max];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img">
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Mail quota chart">
       {gridVals.map((gv, i) => (
         <g key={i}>
           <line x1={PADL} x2={W - PADR} y1={y(gv)} y2={y(gv)} strokeWidth="1" className="stroke-[#EAECF0] dark:stroke-[#1B2740]" />
@@ -505,6 +505,9 @@ const AdminModal: React.FC<{
     role="dialog"
     aria-modal="true"
     aria-label={title}
+    onKeyDown={(e) => {
+      if (e.key === 'Escape') onClose();
+    }}
   >
     <div
       className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded-[18px] border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828]`}
@@ -651,6 +654,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const { locale, setLocale, t } = useI18n();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+
+  // Mobile nav drawer a11y: Escape closes, initial focus moves inside,
+  // focus returns to opener on close.
+  const mobileNavDialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileNavOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    const first = mobileNavDialogRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    first?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, [isMobileNavOpen]);
 
   // Auth gate
   const [authed, setAuthed] = useState(() => !!getToken());
@@ -2140,11 +2163,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* Mobile sidebar overlay */}
       {isMobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div ref={mobileNavDialogRef} className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <div
             className="absolute inset-0 bg-[#0A0F1A]/50"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setIsMobileNavOpen(false)
+              }
+            }}
             onClick={() => setIsMobileNavOpen(false)}
-            aria-hidden="true"
           />
           <aside className="adm-sidebar absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col">
             {sidebar}

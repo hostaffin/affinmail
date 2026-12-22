@@ -153,7 +153,7 @@ const RecipientRow: React.FC<RecipientRowProps> = ({
               className="text-gmail-blue dark:text-gmail-dark-blue-text hover:text-red-600 ml-0.5"
               aria-label={`Remove ${chip}`}
             >
-              <XIcon className="w-3 h-3 stroke-[1.5]" />
+              <XIcon aria-hidden="true" className="w-3 h-3 stroke-[1.5]" />
             </button>
           </span>
         ))}
@@ -457,6 +457,32 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     onClose();
   };
 
+  // Modal a11y: Escape closes, initial focus moves inside, focus returns to opener.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<() => void>(() => {});
+  closeRef.current = () => handleClose();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const first = dialogRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    first?.focus();
+  }, [isOpen]);
+
   const handleScheduleSend = async (sendAt: Date) => {
     if (!onScheduleSend) {
       onErrorToast('Scheduling is unavailable.');
@@ -502,6 +528,10 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={subject ? subject : 'New message'}
       className={`fixed z-50 transition-[transform,opacity] duration-150 border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20] flex flex-col shadow-gmail-modal select-none ${
         isMaximized
           ? 'inset-0 sm:inset-4 rounded-none sm:rounded-xl'
@@ -522,7 +552,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
             title={isMinimized ? 'Expand' : 'Minimize'}
             aria-label={isMinimized ? 'Expand' : 'Minimize'}
           >
-            <Minus className="w-3.5 h-3.5 stroke-[1.5]" />
+            <Minus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
           </button>
           <button
             onClick={() => {
@@ -544,7 +574,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
             className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] hover:bg-[#E0E2E7] dark:hover:bg-[#333538] rounded-full transition-colors"
             title="Save & close" aria-label="Save & close"
           >
-            <XIcon className="w-4 h-4 stroke-[1.5]" />
+            <XIcon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
       </div>
@@ -624,7 +654,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-2 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('bold') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Bold" aria-label="Bold"
               >
-                <Bold className="w-3.5 h-3.5 stroke-[1.5]" />
+                <Bold aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
               <button
                 type="button"
@@ -633,7 +663,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-1.5 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('italic') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Italic" aria-label="Italic"
               >
-                <Italic className="w-3.5 h-3.5 stroke-[1.5]" />
+                <Italic aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
               <button
                 type="button"
@@ -642,7 +672,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-1.5 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('underline') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Underline" aria-label="Underline"
               >
-                <UnderlineIcon className="w-3.5 h-3.5 stroke-[1.5]" />
+                <UnderlineIcon aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
               <div className="h-4 w-px bg-[#E0E2E7] dark:bg-[#333538] mx-1 shrink-0"></div>
               <button
@@ -652,7 +682,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-1.5 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('bulletList') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Bulleted list" aria-label="Bulleted list"
               >
-                <List className="w-3.5 h-3.5 stroke-[1.5]" />
+                <List aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
               <button
                 type="button"
@@ -661,7 +691,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-1.5 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('orderedList') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Numbered list" aria-label="Numbered list"
               >
-                <ListOrdered className="w-3.5 h-3.5 stroke-[1.5]" />
+                <ListOrdered aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
               <button
                 type="button"
@@ -670,7 +700,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className={`p-1.5 hover:bg-white dark:hover:bg-[#1E1F20] rounded ${editor.isActive('code') ? 'bg-[#C2E7FF] dark:bg-[#004A77] text-gmail-blue dark:text-gmail-dark-blue-text' : ''}`}
                 title="Code" aria-label="Code"
               >
-                <Code className="w-3.5 h-3.5 stroke-[1.5]" />
+                <Code aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
             </div>
           )}
@@ -687,7 +717,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                     key={idx}
                     className="flex items-center gap-1.5 px-3 py-1 bg-[#F2F6FC] dark:bg-[#282A2C] rounded-lg text-xs border border-[#E0E2E7] dark:border-[#333538] text-[#1F1F1F] dark:text-[#E3E3E3]"
                   >
-                    <Paperclip className="w-3.5 h-3.5 stroke-[1.5] text-gmail-blue" />
+                    <Paperclip aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-gmail-blue" />
                     <span className="truncate max-w-[140px] font-medium">{file.name}</span>
                     <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F] tabular-nums">
                       ({formatFileSize(file.size)})
@@ -697,7 +727,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                       className="text-[#5E5E5E] dark:text-[#8E918F] hover:text-red-600 ml-1"
                       aria-label={`Remove ${file.name}`}
                     >
-                      <XIcon className="w-3 h-3 stroke-[1.5]" />
+                      <XIcon aria-hidden="true" className="w-3 h-3 stroke-[1.5]" />
                     </button>
                   </div>
                 ))}
@@ -719,7 +749,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                   disabled={isSending}
                   className="bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-60 text-white text-xs font-medium px-3 sm:px-4 h-10 sm:h-9 rounded-l-lg flex items-center gap-1.5 transition-colors"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send aria-hidden="true" className="w-3.5 h-3.5" />
                   <span>{isSending ? 'Sending…' : 'Send'}</span>
                 </button>
                 <button
@@ -728,7 +758,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                   className="bg-gmail-blue hover:bg-gmail-blue-hover text-white h-10 sm:h-9 px-2 rounded-r-lg border-l border-white/20 flex items-center justify-center transition-colors"
                   title="Schedule send" aria-label="Schedule send"
                 >
-                  <ChevronDown className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <ChevronDown aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 </button>
 
                 {/* Schedule Send Popup Menu */}
@@ -782,7 +812,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 }`}
                 title="Formatting options" aria-label="Formatting options"
               >
-                <UnderlineIcon className="w-4 h-4 stroke-[1.5]" />
+                <UnderlineIcon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {/* Attach File */}
@@ -791,7 +821,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title={`Attach files (Max ${planLimitMb}MB)`}
               >
-                <Paperclip className="w-4 h-4 stroke-[1.5]" />
+                <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {/* Insert Link */}
@@ -807,7 +837,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors hidden sm:flex"
                 title="Insert emoji" aria-label="Insert emoji"
               >
-                <Smile className="w-4 h-4 stroke-[1.5]" />
+                <Smile aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {/* Insert Files using Drive */}
@@ -815,7 +845,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors hidden sm:flex"
                 title="Insert files from Storage Box" aria-label="Insert files from Storage Box"
               >
-                <HardDrive className="w-4 h-4 stroke-[1.5]" />
+                <HardDrive aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {/* Insert Photo */}
@@ -823,7 +853,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors hidden md:flex"
                 title="Insert photo" aria-label="Insert photo"
               >
-                <Image className="w-4 h-4 stroke-[1.5]" />
+                <Image aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {/* Confidential Mode */}
@@ -831,7 +861,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors hidden md:flex"
                 title="Toggle confidential mode" aria-label="Toggle confidential mode"
               >
-                <Lock className="w-4 h-4 stroke-[1.5]" />
+                <Lock aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
 

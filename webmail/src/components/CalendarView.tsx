@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Plus, Trash2, Users, X } from 'lucide-react';
 import {
   CalCalendar,
@@ -99,6 +99,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
   const [cursor, setCursor] = useState(() => new Date());
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Calendar event dialog a11y: Escape closes, initial focus moves inside,
+  // focus returns to opener on close.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!form) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setForm(null);
+    };
+    document.addEventListener('keydown', onKey);
+    const first = dialogRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    first?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, [form]);
 
   const load = useCallback(async () => {
     try {
@@ -218,7 +238,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
     <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#1E1F20]">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2 sm:py-3 border-b border-[#F2F4F7] dark:border-[#333538] shrink-0">
         <div className="flex flex-wrap items-center gap-1 sm:gap-2 min-w-0">
-          <CalendarDays className="w-5 h-5 stroke-[1.5] shrink-0 text-[#444746] dark:text-[#C4C7C5]" />
+          <CalendarDays aria-hidden="true" className="w-5 h-5 stroke-[1.5] shrink-0 text-[#444746] dark:text-[#C4C7C5]" />
           <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">Calendar</h2>
           <div className="flex items-center gap-0.5 sm:gap-1 sm:ml-2">
             <button
@@ -226,7 +246,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               title="Previous month" aria-label="Previous month"
             >
-              <ChevronLeft className="w-4 h-4 stroke-[1.5]" />
+              <ChevronLeft aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
             <span className="text-xs sm:text-sm font-medium min-w-[7.5rem] text-center tabular-nums text-[#1F1F1F] dark:text-[#E3E3E3]">
               {monthLabel}
@@ -236,7 +256,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
               className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               title="Next month" aria-label="Next month"
             >
-              <ChevronRight className="w-4 h-4 stroke-[1.5]" />
+              <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
         </div>
@@ -259,7 +279,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
             onClick={() => openCreate()}
             className="flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium"
           >
-            <Plus className="w-4 h-4 stroke-[1.5]" />
+            <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             <span>New event</span>
           </button>
         </div>
@@ -270,7 +290,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
     events.length === 0 ? (
       <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[#444746] dark:text-[#C4C7C5] bg-white dark:bg-[#1E1F20]">
         <div className="w-16 h-16 rounded-full bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center mb-4 text-[#444746] dark:text-[#C4C7C5]">
-          <CalendarDays className="w-8 h-8 stroke-[1.5]" />
+          <CalendarDays aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
         </div>
         <h3 className="font-medium text-base text-[#1F1F1F] dark:text-[#E3E3E3]">No events scheduled</h3>
         <p className="text-sm text-[#5E5E5E] dark:text-[#8E918F] mt-2 max-w-sm">
@@ -354,7 +374,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 stroke-[1.5]" />
+                      <Clock aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                       {event.allDay
                         ? eventDate(event).toLocaleDateString()
                         : `${eventDate(event).toLocaleDateString()} ${pad(eventDate(event).getHours())}:${pad(eventDate(event).getMinutes())}`}
@@ -363,13 +383,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                     </span>
                     {event.location && (
                       <span className="flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <MapPin aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                         {event.location}
                       </span>
                     )}
                     {event.participants.length > 0 && (
                       <span className="flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <Users aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                         {event.participants.map((p) => p.email).join(', ')}
                       </span>
                     )}
@@ -400,7 +420,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
       </div>
 
       {form && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={form.id ? 'Edit event' : 'New event'}>
           <form
             onSubmit={submit}
             className="w-full max-w-lg bg-white dark:bg-[#1E1F20] rounded-xl border border-[#E0E2E7] dark:border-[#333538] shadow-gmail-modal p-5 space-y-3 max-h-[90vh] overflow-y-auto"
@@ -410,7 +430,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 {form.id ? 'Edit event' : 'New event'}
               </h3>
               <button type="button" onClick={() => setForm(null)} className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10" aria-label="Close">
-                <X className="w-4 h-4 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
+                <X aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
               </button>
             </div>
 

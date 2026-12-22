@@ -130,7 +130,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
     <div className="max-w-md w-full space-y-5">
       <div>
         <div className="flex items-center gap-2">
-          <Shield className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <Shield aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">Spam Filtering</h3>
         </div>
         <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
@@ -141,7 +141,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
 
       {loadFailed && (
         <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 p-3 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
           <span className="flex items-center gap-2">
             Could not load saved spam settings.
             <button type="button" onClick={() => void load()} className="underline font-medium">
@@ -253,7 +253,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
           disabled={saving || !mailboxId}
           className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
         >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
           {saving ? 'Saving…' : 'Save Spam Settings'}
         </button>
       </form>

@@ -130,7 +130,7 @@ const AttachmentCard: React.FC<{ att: Attachment }> = ({ att }) => {
         {previewUrl ? (
           <img src={previewUrl} alt={att.name} className="h-full w-full object-contain" />
         ) : (
-          <FileText className="w-10 h-10 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
+          <FileText aria-hidden="true" className="w-10 h-10 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
         )}
       </div>
       <div className="p-3 border-t border-[#E0E2E7] dark:border-[#333538]">
@@ -144,7 +144,7 @@ const AttachmentCard: React.FC<{ att: Attachment }> = ({ att }) => {
           onClick={() => downloadBlob(att.blobId ?? att.id, att.name)}
           className="mt-2 w-full flex items-center justify-center gap-1.5 border border-[#C4C7C5] dark:border-[#5F6368] px-3 py-1.5 text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
         >
-          <Download className="w-3.5 h-3.5 stroke-[1.5]" />
+          <Download aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
           <span>Download</span>
         </button>
       </div>
@@ -237,13 +237,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             className={`${ICON_BTN} hidden sm:inline-flex`}
             title="Print all" aria-label="Print all"
           >
-            <Printer className="w-4 h-4 stroke-[1.5]" />
+            <Printer aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
           <button
             className={`${ICON_BTN} hidden sm:inline-flex`}
             title="Open in new window" aria-label="Open in new window"
           >
-            <ExternalLink className="w-4 h-4 stroke-[1.5]" />
+            <ExternalLink aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
           {onCompare && !compact && (
             <button
@@ -260,7 +260,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               className={ICON_BTN}
               title="Close this pane" aria-label="Close this pane"
             >
-              <X className="w-4 h-4 stroke-[1.5]" />
+              <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
           <button
@@ -319,7 +319,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   className="flex items-center gap-1 text-xs text-[#5E5E5E] dark:text-[#8E918F] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors py-1 px-1 rounded-md hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
                 >
                   <span>to me</span>
-                  <ChevronDown className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <ChevronDown aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 </button>
 
                 {showDetailsDropdown && (
@@ -410,7 +410,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 className={ICON_BTN}
                 title="Reply" aria-label="Reply"
               >
-                <Reply className="w-4 h-4 stroke-[1.5]" />
+                <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
             )}
 
@@ -420,7 +420,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 className={ICON_BTN}
                 title="More options" aria-label="More options"
               >
-                <MoreVertical className="w-4 h-4 stroke-[1.5]" />
+                <MoreVertical aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               {showMoreMenu && (
@@ -496,7 +496,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         {attachmentCount > 0 && (
           <div className="p-5 bg-[#F6F8FC] dark:bg-[#131314] border-t border-[#E0E2E7] dark:border-[#333538] space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">
-              <Paperclip className="w-4 h-4 stroke-[1.5]" />
+              <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>
                 {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'}
               </span>
@@ -516,17 +516,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         {!compact && !showReplyBox && (
           <div className="p-4 bg-white dark:bg-[#1E1F20] border-t border-[#E0E2E7] dark:border-[#333538] flex flex-wrap items-center gap-2 sm:gap-3">
             <button onClick={() => setShowReplyBox(true)} className={OUTLINED_BUTTON}>
-              <Reply className="w-4 h-4 stroke-[1.5]" />
+              <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Reply</span>
             </button>
 
             <button onClick={() => setShowReplyBox(true)} className={OUTLINED_BUTTON}>
-              <ReplyAll className="w-4 h-4 stroke-[1.5]" />
+              <ReplyAll aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Reply all</span>
             </button>
 
             <button onClick={() => onForward?.(thread)} className={OUTLINED_BUTTON}>
-              <Forward className="w-4 h-4 stroke-[1.5]" />
+              <Forward aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Forward</span>
             </button>
           </div>
@@ -538,7 +538,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         <div className="border border-[#E0E2E7] dark:border-[#333538] rounded-xl bg-white dark:bg-[#1E1F20] overflow-hidden space-y-3 p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-[#5E5E5E] dark:text-[#8E918F] border-b border-[#F2F4F7] dark:border-[#333538] pb-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Reply className="w-4 h-4 stroke-[1.5] shrink-0" />
+              <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span className="truncate">
                 Reply to <strong className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">{thread.senderName}</strong> &lt;
                 {thread.senderEmail}&gt;
@@ -550,7 +550,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               title="Close reply"
               aria-label="Close reply"
             >
-              <X className="w-4 h-4 stroke-[1.5]" />
+              <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
 
@@ -575,7 +575,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 className={ICON_BTN}
                 title="Attach files" aria-label="Attach files"
               >
-                <Paperclip className="w-4 h-4 stroke-[1.5]" />
+                <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
               <button
                 className={ICON_BTN}

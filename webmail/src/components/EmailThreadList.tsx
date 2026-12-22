@@ -68,11 +68,11 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
       <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[#444746] dark:text-[#C4C7C5] bg-white dark:bg-[#1E1F20]">
         <div className="w-16 h-16 rounded-full bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center mb-4 text-[#444746] dark:text-[#C4C7C5]">
           {currentFolder === 'promotions' ? (
-            <Tag className="w-8 h-8 stroke-[1.5]" />
+            <Tag aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           ) : currentFolder === 'social' ? (
-            <Users className="w-8 h-8 stroke-[1.5]" />
+            <Users aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           ) : (
-            <Inbox className="w-8 h-8 stroke-[1.5]" />
+            <Inbox aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           )}
         </div>
         <h3 className="font-medium text-base text-[#1F1F1F] dark:text-[#E3E3E3]">No conversations here</h3>
@@ -92,7 +92,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             onClick={() => onTabChange?.('primary')}
             className={`${TAB_BASE} ${activeTab === 'primary' ? TAB_ACTIVE : TAB_IDLE}`}
           >
-            <Inbox className="w-4 h-4 stroke-[1.5]" />
+            <Inbox aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             <span>Primary</span>
           </button>
 
@@ -100,7 +100,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             onClick={() => onTabChange?.('promotions')}
             className={`${TAB_BASE} ${activeTab === 'promotions' ? TAB_ACTIVE : TAB_IDLE}`}
           >
-            <Tag className="w-4 h-4 stroke-[1.5]" />
+            <Tag aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             <span>Promotions</span>
           </button>
 
@@ -108,7 +108,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             onClick={() => onTabChange?.('social')}
             className={`${TAB_BASE} ${activeTab === 'social' ? TAB_ACTIVE : TAB_IDLE}`}
           >
-            <Users className="w-4 h-4 stroke-[1.5]" />
+            <Users aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             <span>Social</span>
           </button>
         </div>
@@ -125,7 +125,15 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
           return (
             <div
               key={thread.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectThread(thread)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onSelectThread(thread)
+                }
+              }}
               className={`gmail-row group cursor-pointer text-xs transition-colors flex flex-wrap items-center px-3 sm:px-4 min-h-12 sm:min-h-10 py-2 relative border-l-2 ${
                 isPicked
                   ? 'bg-[#C2E7FF]/60 dark:bg-[#004A77]/40 border-l-gmail-blue dark:border-l-gmail-dark-blue-text'
@@ -140,9 +148,18 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             >
               <div
                 className="flex items-center mr-2 shrink-0 p-1"
+                role="button"
+                tabIndex={0}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleSelectCheckbox(thread.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    onToggleSelectCheckbox(thread.id);
+                  }
                 }}
               >
                 <GmailCheckbox
@@ -174,7 +191,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-1 md:mr-2 text-[#8E918F] hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-md transition-colors shrink-0 hidden sm:flex"
                 title="Mark as important" aria-label="Mark as important"
               >
-                <ChevronRight className="w-4 h-4 stroke-[1.5]" />
+                <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
 
               <SenderAvatar
@@ -239,7 +256,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   className="shrink-0 text-[#5E5E5E] dark:text-[#8E918F] mr-3 hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-[#F2F6FC] dark:bg-[#282A2C] border border-[#E0E2E7] dark:border-[#333538]"
                   title="Attachment included"
                 >
-                  <Paperclip className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <Paperclip aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                   <span className="text-xs font-normal hidden lg:inline">Attachment</span>
                 </div>
               )}
@@ -264,7 +281,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                     title="Archive" aria-label="Archive"
                     className={ROW_ACTION}
                   >
-                    <Archive className="w-4 h-4 stroke-[1.5]" />
+                    <Archive aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                   </button>
 
                   <button
@@ -287,9 +304,9 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                     className={ROW_ACTION}
                   >
                     {isUnread ? (
-                      <MailCheck className="w-4 h-4 stroke-[1.5]" />
+                      <MailCheck aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     ) : (
-                      <Mail className="w-4 h-4 stroke-[1.5]" />
+                      <Mail aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     )}
                   </button>
 
@@ -301,7 +318,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                     title="Snooze" aria-label="Snooze"
                     className={ROW_ACTION}
                   >
-                    <Clock className="w-4 h-4 stroke-[1.5]" />
+                    <Clock aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                   </button>
                 </div>
               </div>

@@ -206,7 +206,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       {/* Header */}
       <div>
         <div className="flex items-center gap-2">
-          <Bot className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+          <Bot aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
             AI & Model Context Protocol (MCP) Integration
           </h3>
@@ -221,7 +221,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
         <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EAF1FB] dark:bg-[#002744] p-4 space-y-2">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-[#001D35] dark:text-[#C2E7FF]">
-              <Sparkles className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
+              <Sparkles aria-hidden="true" className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
               New MCP Token Generated
             </span>
             <button
@@ -242,7 +242,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               onClick={() => copyToClipboard(createdSecret, 'raw-new-secret', 'Token copied!')}
               className="h-9 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors"
             >
-              {copiedId === 'raw-new-secret' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedId === 'raw-new-secret' ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
               {copiedId === 'raw-new-secret' ? 'Copied' : 'Copy Token'}
             </button>
           </div>
@@ -252,7 +252,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       {/* 1. Generate MCP Token Form */}
       <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
         <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-          <Key className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+          <Key aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
           Generate New MCP Token
         </h4>
         <form onSubmit={handleGenerate} className="space-y-3">
@@ -317,7 +317,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               disabled={isGenerating}
               className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
             >
-              <Plus className="w-4 h-4" />
+              <Plus aria-hidden="true" className="w-4 h-4" />
               {isGenerating ? 'Generating…' : 'Generate MCP Token'}
             </button>
           </div>
@@ -337,7 +337,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
 
         {tokens.length === 0 ? (
           <div className="py-6 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F] flex flex-col items-center gap-1.5">
-            <AlertCircle className="w-5 h-5 opacity-40" />
+            <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
             No active MCP tokens. Generate one above to connect an AI client.
           </div>
         ) : (
@@ -374,7 +374,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                     className="h-8 px-2.5 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1 transition-colors"
                     title="Copy token" aria-label="Copy token"
                   >
-                    {copiedId === `copy-${token.id}` ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === `copy-${token.id}` ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
                     <span>{copiedId === `copy-${token.id}` ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
@@ -396,7 +396,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+            <Terminal aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
             AI Assistant Setup
           </h4>
           <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">1-Click Copy Config</span>
@@ -446,7 +446,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               onClick={() => copyToClipboard(currentSnippet.snippet, 'snippet-box', 'Configuration copied')}
               className="flex items-center gap-1 hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors"
             >
-              {copiedId === 'snippet-box' ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedId === 'snippet-box' ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
               <span>{copiedId === 'snippet-box' ? 'Copied' : 'Copy JSON'}</span>
             </button>
           </div>
@@ -468,7 +468,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+            <Clock aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
             <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
               MCP Activity Log
             </h4>
@@ -478,7 +478,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               onClick={handleSimulateLog}
               className="text-xs text-gmail-blue dark:text-gmail-dark-blue-text hover:underline flex items-center gap-1"
             >
-              <RefreshCw className="w-3 h-3" />
+              <RefreshCw aria-hidden="true" className="w-3 h-3" />
               Test Call
             </button>
             {logs.length > 0 && (
