@@ -1558,10 +1558,10 @@ const ReportsSection: React.FC<{
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
               <th>Mailbox</th>
               <th>Sent today</th>
-              <th>This week</th>
-              <th>This month</th>
-              <th>Bounces today</th>
-              <th>Bounce rate</th>
+              <th className="hidden sm:table-cell">This week</th>
+              <th className="hidden sm:table-cell">This month</th>
+              <th className="hidden sm:table-cell">Bounces today</th>
+              <th className="hidden sm:table-cell">Bounce rate</th>
               <th>Delivery rate</th>
             </tr>
           </thead>
@@ -1584,18 +1584,22 @@ const ReportsSection: React.FC<{
               <tr key={`${r.email ?? i}`} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
                 <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{r.email ?? '—'}</td>
                 <td className="tabular-nums">{r.sent_today ?? 0}</td>
-                <td className="tabular-nums">{r.sent_this_week ?? 0}</td>
-                <td className="tabular-nums">{r.sent_this_month ?? 0}</td>
-                <td className="tabular-nums">{r.bounces_today ?? 0}</td>
-                <td className="tabular-nums">{r.bounce_rate_pct ?? 0}%</td>
+                <td className="hidden sm:table-cell tabular-nums">{r.sent_this_week ?? 0}</td>
+                <td className="hidden sm:table-cell tabular-nums">{r.sent_this_month ?? 0}</td>
+                <td className="hidden sm:table-cell tabular-nums">{r.bounces_today ?? 0}</td>
+                <td className="hidden sm:table-cell tabular-nums">{r.bounce_rate_pct ?? 0}%</td>
                 <td className="tabular-nums">{r.delivery_success_pct ?? 0}%</td>
               </tr>
             ))}
             {rows.length > 0 && (
               <tr className="border-t-2 border-[#E0E2E7] dark:border-[#333538] text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
                 <td>Totals</td>
-                <td colSpan={3} className="tabular-nums">{totals.sent ?? 0} sent</td>
-                <td colSpan={3} className="tabular-nums">
+                <td className="tabular-nums sm:hidden">{totals.sent ?? 0} sent</td>
+                <td colSpan={3} className="hidden tabular-nums sm:table-cell">{totals.sent ?? 0} sent</td>
+                <td className="tabular-nums sm:hidden">
+                  {totals.successRatePct !== null && totals.successRatePct !== undefined ? `${totals.successRatePct}% success` : '—'}
+                </td>
+                <td colSpan={3} className="hidden tabular-nums sm:table-cell">
                   {totals.bounced ?? 0} bounced
                   {totals.successRatePct !== null && totals.successRatePct !== undefined ? ` · ${totals.successRatePct}% success` : ''}
                 </td>

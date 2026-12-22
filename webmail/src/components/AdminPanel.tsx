@@ -3660,7 +3660,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           value={p.strategy}
                           onChange={(e) => void handleSetStrategy(p.pool, e.target.value)}
                           aria-label={`Rotation strategy for ${p.poolName}`}
-                          className={`${INPUT} h-9 w-auto min-w-[180px]`}
+                          className={`${INPUT} h-9 w-full sm:w-auto sm:min-w-[180px]`}
                         >
                           <option value="hash-based">Hash-based (default)</option>
                           <option value="round-robin">Round-robin</option>
@@ -4599,7 +4599,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Domain</SectionTitle>
                   <div className="flex flex-wrap items-end gap-3 p-5">
-                    <div className="min-w-[220px]">
+                    <div className="w-full sm:w-auto sm:min-w-[220px]">
                       <label className={LABEL} htmlFor="sec-domain">
                         Per-domain records apply to
                       </label>
