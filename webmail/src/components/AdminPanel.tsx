@@ -2931,7 +2931,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               )}
                             </td>
                             <td className={T.actions}>
-                              <div className="flex items-center justify-end gap-1">
+                              <div className="flex flex-wrap items-center justify-end gap-1">
                                 <button
                                   onClick={() => void handleOpenDomainPanel(dom.name)}
                                   className={`${btn('primary', 'xs')} gap-1`}
@@ -3049,7 +3049,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <StatusBadge active={mb.status === 'active'} />
                             </td>
                             <td className={T.actions}>
-                              <div className="flex items-center justify-end gap-0.5">
+                              <div className="flex flex-wrap items-center justify-end gap-0.5">
                                 <button
                                   onClick={() => void handleOpenMailbox(mb)}
                                   className={`${btn('primary', 'xs')} gap-1`}
@@ -3440,7 +3440,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {qStr(item.nextRetry) || qStr(item.nextDelivery) || qStr(item.scheduledAt) || '—'}
                             </td>
                             <td className={T.actions}>
-                              <div className="flex items-center justify-end gap-0.5">
+                              <div className="flex flex-wrap items-center justify-end gap-0.5">
                                 <button
                                   onClick={() => void handleQueueRetry(item)}
                                   className={btnIcon('ghost')}
@@ -3599,7 +3599,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {ipPools.map((pool) => (
                           <tr key={pool.id} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium`}>{pool.ip}</td>
+                            <td className={`${TD} ${CODE} font-medium break-all`}>{pool.ip}</td>
                             <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>{pool.rdns}</td>
                             <td className={`${TD} hidden sm:table-cell`}>
                               <span className={`${BADGE_NEUTRAL} capitalize`}>{pool.type}</span>
@@ -3898,7 +3898,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tbody>
                         {blIps.map((b) => (
                           <tr key={b.ip} className={T.row}>
-                            <td className={`${TD} ${CODE} font-medium`}>{b.ip}</td>
+                            <td className={`${TD} ${CODE} font-medium break-all`}>{b.ip}</td>
                             <td className={TD}>
                               {b.listed ? (
                                 <span className={BADGE_BAD}>
@@ -3936,7 +3936,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         .map((e, i) => (
                           <div key={i} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[12.5px]">
                             <span className="min-w-0">
-                              <span className={`${CODE} font-medium text-[#101828] dark:text-[#E6EAF2]`}>{e.ip}</span>{' '}
+                              <span className={`${CODE} font-medium break-all text-[#101828] dark:text-[#E6EAF2]`}>{e.ip}</span>{' '}
                               <span className={MUTED}>listed on {e.provider}</span>
                             </span>
                             <span className={`${MUTED} whitespace-nowrap tabular-nums`}>{fmtWhen(e.at)}</span>
@@ -4312,7 +4312,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {rateLimits ? (
                   <>
                     <div className={`${PANEL} p-5`}>
-                      <div className="flex items-baseline justify-between">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-[13px] font-medium text-[#101828] dark:text-white">Server total</p>
                         <span className={`${CODE} text-[12.5px] tabular-nums ${MUTED}`}>
                           {rateLimits.server.sentToday} sent today · limit {rateLimits.server.limitPerHour}/h

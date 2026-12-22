@@ -548,7 +548,7 @@ const DashboardSection: React.FC<{
                     ) : (
                       <Badge tone="muted">DNS unknown</Badge>
                     )}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button onClick={() => onNavigate('mailboxes')} className={btnGhost}>
                         Mailboxes
                       </button>
@@ -798,7 +798,7 @@ const MailboxSection: React.FC<{
                   </td>
                   <td className="hidden sm:table-cell">{m.totp_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="muted">Off</Badge>}</td>
                   <td className="text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
+                    <div className="inline-flex flex-wrap items-center gap-1">
                       <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                         <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                       </button>
@@ -1034,7 +1034,7 @@ const AliasSection: React.FC<{
                 </td>
                 <td className="hidden sm:table-cell text-xs">{fmtWhen(a.created_at)}</td>
                 <td className="text-right whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1">
+                  <div className="inline-flex flex-wrap items-center gap-1">
                     <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets" aria-label="Edit targets">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
@@ -1270,7 +1270,7 @@ const ListSection: React.FC<{
                   <Badge tone="muted">{l.post_policy || 'members'}</Badge>
                 </td>
                 <td className="text-right whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1">
+                  <div className="inline-flex flex-wrap items-center gap-1">
                     <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
@@ -1720,7 +1720,7 @@ const TwoFaCard: React.FC<{
       </div>
 
       {phase === 'idle' && !enabled && (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button onClick={() => void setup()} disabled={busy} className={btnPrimary}>
             <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
             Set up 2FA
@@ -2159,7 +2159,7 @@ const SecuritySection: React.FC<{
                           {q.sender || '—'} · score {q.spam_score ?? '—'} · {fmtWhen(q.received_at)} · {fmtBytes(q.size_bytes)}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <button onClick={() => void release(q.id)} disabled={busy} className={btnGhost}>
                           <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Release
