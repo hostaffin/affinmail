@@ -430,7 +430,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               aria-label="Populate with token"
               value={selectedTokenId}
               onChange={(e) => setSelectedTokenId(e.target.value)}
-              className="h-8 px-2 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none"
+              className="h-8 px-2 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none min-w-0 max-w-xs"
             >
               {tokens.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -516,9 +516,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                     <td className="py-2 px-3 font-mono text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
                       {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
-                    <td className="py-2 px-3 font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text">
-                      {log.tool}
-                    </td>
+                    <td className="py-2 px-3 font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text break-all min-w-0">{log.tool}</td>
                     <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F]">
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
