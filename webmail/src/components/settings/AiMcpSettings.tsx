@@ -513,13 +513,13 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               <tbody className="divide-y divide-[#F2F4F7] dark:divide-[#333538] text-[#1F1F1F] dark:text-[#E3E3E3]">
                 {logs.map((log) => (
                   <tr key={log.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                    <td className="py-2 px-3 font-mono text-[11px] whitespace-nowrap text-[#5E5E5E] dark:text-[#8E918F]">
+                    <td className="py-2 px-3 font-mono text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
                       {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
-                    <td className="py-2 px-3 font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text whitespace-nowrap">
+                    <td className="py-2 px-3 font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text">
                       {log.tool}
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
+                    <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F]">
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
                           log.status === 'success'

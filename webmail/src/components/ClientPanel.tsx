@@ -2210,7 +2210,7 @@ const SecuritySection: React.FC<{
                         {a.ip ? ` · ${a.ip}` : ''}
                       </div>
                     </div>
-                    <span className="text-[#5E5E5E] dark:text-[#8E918F] whitespace-nowrap">{fmtWhen(a.created_at)}</span>
+                    <span className="text-[#5E5E5E] dark:text-[#8E918F]">{fmtWhen(a.created_at)}</span>
                   </div>
                 ))}
               </div>
