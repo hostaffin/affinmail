@@ -2773,7 +2773,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{m.email}</span>{' '}
                                 <span className={MUTED}>mailbox created</span>
                               </span>
-                              <span className={`${MUTED} tabular-nums whitespace-nowrap`}>{fmtWhen(m.createdAt)}</span>
+                              <span className={`${MUTED} tabular-nums min-w-0 break-all`}>{fmtWhen(m.createdAt)}</span>
                             </div>
                           ))}
                           {stats.recentDomains.map((d) => (
@@ -2782,7 +2782,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{d.domain}</span>{' '}
                                 <span className={MUTED}>domain added</span>
                               </span>
-                              <span className={`${MUTED} tabular-nums whitespace-nowrap`}>{fmtWhen(d.createdAt)}</span>
+                              <span className={`${MUTED} tabular-nums min-w-0 break-all`}>{fmtWhen(d.createdAt)}</span>
                             </div>
                           ))}
                           {stats.recentMailboxes.length === 0 && stats.recentDomains.length === 0 && (
@@ -3783,7 +3783,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <div className="w-24">
                                   <Bar value={Math.min(100, (w.day / 30) * 100)} />
                                 </div>
-                                <span className={`${CODE} ${MUTED} whitespace-nowrap hidden sm:inline`}>
+                                <span className={`${CODE} ${MUTED} min-w-0 break-all hidden sm:inline`}>
                                   day {w.day} · cap {w.dailyLimit}
                                 </span>
                               </div>
@@ -3939,7 +3939,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <span className={`${CODE} font-medium break-all text-[#101828] dark:text-[#E6EAF2]`}>{e.ip}</span>{' '}
                               <span className={MUTED}>listed on {e.provider}</span>
                             </span>
-                            <span className={`${MUTED} whitespace-nowrap tabular-nums`}>{fmtWhen(e.at)}</span>
+                            <span className={`${MUTED} min-w-0 break-all tabular-nums`}>{fmtWhen(e.at)}</span>
                           </div>
                         ))}
                     </div>
