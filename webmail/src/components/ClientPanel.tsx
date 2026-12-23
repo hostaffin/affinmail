@@ -1264,7 +1264,7 @@ const ListSection: React.FC<{
             {rows.map((l) => (
               <tr key={l.id} className="text-sm text-[#444746] dark:text-[#C4C7C5]">
                 <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{l.address}</td>
-                <td className="hidden sm:table-cell">{l.name || '—'}</td>
+                <td className="hidden sm:table-cell break-all">{l.name || '—'}</td>
                 <td className="hidden sm:table-cell tabular-nums">{(l.members ?? []).length}</td>
                 <td className="hidden sm:table-cell">
                   <Badge tone="muted">{l.post_policy || 'members'}</Badge>
@@ -2369,7 +2369,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             <button
               key={id}
               onClick={() => setSection(id)}
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs ${
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs ${
                 section === id
                   ? 'bg-[#E8F0FE] dark:bg-[#1E3329] text-[#0B57D0] dark:text-[#A8C7FA] font-medium'
                   : 'text-[#444746] dark:text-[#C4C7C5]'
