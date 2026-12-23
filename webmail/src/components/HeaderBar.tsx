@@ -169,6 +169,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search mail"
+            aria-label="Search mail"
             className="w-full mx-2 bg-transparent border-none outline-none text-[#1F1F1F] dark:text-[#E3E3E3] placeholder-[#5E5E5E] dark:placeholder-[#8E918F] text-sm"
           />
 
@@ -206,6 +207,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   placeholder="Sender name or address"
                   value={searchFrom}
                   onChange={(e) => onSearchFromChange?.(e.target.value)}
+                  aria-label="From"
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>
@@ -216,19 +218,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   placeholder="Recipient"
                   value={searchTo}
                   onChange={(e) => onSearchToChange?.(e.target.value)}
+                  aria-label="To"
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>
             </div>
             <div>
-              <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">Subject</label>
-              <input
-                type="text"
-                placeholder="Subject keywords"
-                value={searchSubject}
-                onChange={(e) => onSearchSubjectChange?.(e.target.value)}
-                className="input input-sm input-bordered w-full rounded-lg text-xs"
-              />
+                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">Subject</label>
+                <input
+                  type="text"
+                  placeholder="Subject keywords"
+                  value={searchSubject}
+                  onChange={(e) => onSearchSubjectChange?.(e.target.value)}
+                  aria-label="Subject"
+                  className="input input-sm input-bordered w-full rounded-lg text-xs"
+                />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -237,6 +241,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   type="date"
                   value={searchAfter}
                   onChange={(e) => onSearchAfterChange?.(e.target.value)}
+                  aria-label="After"
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>
@@ -246,6 +251,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   type="date"
                   value={searchBefore}
                   onChange={(e) => onSearchBeforeChange?.(e.target.value)}
+                  aria-label="Before"
                   className="input input-sm input-bordered w-full rounded-lg text-xs"
                 />
               </div>

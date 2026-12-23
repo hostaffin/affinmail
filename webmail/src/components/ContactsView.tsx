@@ -125,6 +125,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search contacts"
+              aria-label="Search contacts"
               className="w-full ml-2 bg-transparent border-none outline-none text-xs text-[#1F1F1F] dark:text-[#E3E3E3]"
             />
           </div>

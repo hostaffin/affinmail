@@ -133,6 +133,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             value={editValue}
                             min={minDateTimeLocalValue()}
                             onChange={(e) => setEditValue(e.target.value)}
+                            aria-label="Scheduled time"
                             className="px-2 py-1 rounded border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#282A2C] text-xs text-[#1F1F1F] dark:text-[#E3E3E3]"
                           />
                           <button

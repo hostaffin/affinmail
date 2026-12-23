@@ -319,6 +319,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Folder name"
+                  aria-label="Folder name"
                   className="flex-1 h-8 px-2 rounded-md border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue"
                 />
                 <button

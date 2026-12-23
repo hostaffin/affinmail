@@ -177,6 +177,7 @@ const RecipientRow: React.FC<RecipientRowProps> = ({
             setShowSuggestions(false);
           }}
           placeholder={placeholder}
+          aria-label={placeholder || undefined}
           className="flex-1 bg-transparent border-none outline-none text-[#1F1F1F] dark:text-[#E3E3E3] text-xs min-w-[100px] placeholder:text-[#5E5E5E]"
           data-field={field}
         />
@@ -641,6 +642,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Subject"
+                aria-label="Subject"
                 className="w-full bg-transparent border-none outline-none text-[#1F1F1F] dark:text-[#E3E3E3] text-xs font-medium placeholder:text-[#5E5E5E]"
               />
             </div>
@@ -782,8 +784,9 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                       </button>
                     ))}
                     <div className="border-t border-[#E0E2E7] dark:border-[#333538] mt-1 pt-2 px-4">
-                      <label className="block text-[#5E5E5E] dark:text-[#8E918F] pb-1">Pick a date &amp; time</label>
+                      <label htmlFor="custom-schedule" className="block text-[#5E5E5E] dark:text-[#8E918F] pb-1">Pick a date &amp; time</label>
                       <input
+                        id="custom-schedule"
                         type="datetime-local"
                         value={customSchedule}
                         min={minDateTimeLocalValue()}
