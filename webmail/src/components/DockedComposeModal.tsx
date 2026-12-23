@@ -765,7 +765,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
 
                 {/* Schedule Send Popup Menu */}
                 {showScheduleMenu && (
-                  <div className="absolute bottom-full right-0 mb-2 w-64 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
+                  <div className="absolute bottom-full left-0 mb-2 w-64 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-50 text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">
                     <div className="px-4 py-1.5 text-xs font-medium text-[#5E5E5E] dark:text-[#8E918F]">
                       Schedule send
                     </div>
