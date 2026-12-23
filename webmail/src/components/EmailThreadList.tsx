@@ -228,9 +228,9 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   .filter((l) => l !== 'inbox' && l !== 'sent' && l !== 'drafts')
                   .slice(0, 2)
                   .map((lbl) => (
-                    <span
-                      key={lbl}
-                      className="px-2 py-1 rounded bg-[#F2F6FC] dark:bg-[#282A2C] text-xs font-normal text-[#444746] dark:text-[#C4C7C5] shrink-0 border border-[#E0E2E7] dark:border-[#333538]"
+                      <span
+                        key={lbl}
+                        className="max-w-[8rem] truncate px-2 py-1 rounded bg-[#F2F6FC] dark:bg-[#282A2C] text-xs font-normal text-[#444746] dark:text-[#C4C7C5] shrink-0 border border-[#E0E2E7] dark:border-[#333538]"
                     >
                       {lbl}
                     </span>
