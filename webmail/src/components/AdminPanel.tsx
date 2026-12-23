@@ -642,7 +642,7 @@ const TABLE =
 /* For small tables inside half-width panels: fit the panel, never clip. */
 const TABLE_FIT =
   'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
-const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82] sm:whitespace-nowrap';
+const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82]';
 const TD = 'px-4 py-3 align-middle';
 const CODE = 'font-mono text-[12.5px] tabular-nums';
 
@@ -4330,7 +4330,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <th className={TH}>Destination</th>
                             <th className={TH}>Limit / hour</th>
                             <th className={TH}>Sent today</th>
-                            <th className={`${TH} w-24 sm:w-48`}>Utilization</th>
+                            <th className={TH}>Utilization</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -4759,7 +4759,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="space-y-1.5">
                           {Object.entries(secDmarc.wizard).map(([policy, rec]) => (
                             <div key={policy} className="flex items-center gap-2">
-                              <span className={`${BADGE_NEUTRAL} w-[86px] justify-center`}>
+                              <span className={BADGE_NEUTRAL}>
                                 p={policy}
                               </span>
                               <code className={`${CODE} flex-1 break-all`}>{rec}</code>
@@ -5090,7 +5090,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <table className={TABLE_FIT}>
                     <tbody>
                       <tr className={T.row}>
-                        <td className={`${TD} w-48 font-medium`}>Backend</td>
+                        <td className={`${TD} font-medium`}>Backend</td>
                         <td className={`${TD} ${CODE} ${MUTED}`}>{storage?.storage_type ?? '—'}</td>
                       </tr>
                       <tr className={T.row}>
@@ -5170,7 +5170,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </SectionTitle>
                     <div className={`${CODE} space-y-0.5 border-t border-[#EEF1F5] bg-[#F8FAFC] p-4 dark:border-[#1B2740] dark:bg-[#0A0F1A]`}>
                       {['status', 'restart', 'update', 'backup', 'logs stalwart'].map((cmd) => (
-                        <p key={cmd} className="whitespace-nowrap text-gray-700 dark:text-gray-300">
+                        <p key={cmd} className="text-gray-700 dark:text-gray-300">
                           <span className="select-none text-gray-400">$ </span>
                           affinmail {cmd}
                         </p>
@@ -5659,7 +5659,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <th className={TH}>Host</th>
                         <th className={TH}>Value</th>
                         <th className={TH}>Status</th>
-                        <th className={`${TH} w-8`} />
+                        <th className={TH} />
                       </tr>
                     </thead>
                     <tbody>
