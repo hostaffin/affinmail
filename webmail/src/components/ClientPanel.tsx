@@ -797,7 +797,7 @@ const MailboxSection: React.FC<{
                     )}
                   </td>
                   <td className="hidden sm:table-cell">{m.totp_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="muted">Off</Badge>}</td>
-                  <td className="text-right whitespace-nowrap">
+                  <td className="text-right">
                     <div className="inline-flex flex-wrap items-center gap-1">
                       <button onClick={() => startEdit(m)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                         <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -1033,7 +1033,7 @@ const AliasSection: React.FC<{
                   {(a.destinations && a.destinations.length > 0 ? a.destinations : [a.destination_email]).join(', ')}
                 </td>
                 <td className="hidden sm:table-cell text-xs">{fmtWhen(a.created_at)}</td>
-                <td className="text-right whitespace-nowrap">
+                <td className="text-right">
                   <div className="inline-flex flex-wrap items-center gap-1">
                     <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets" aria-label="Edit targets">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -1269,7 +1269,7 @@ const ListSection: React.FC<{
                 <td className="hidden sm:table-cell">
                   <Badge tone="muted">{l.post_policy || 'members'}</Badge>
                 </td>
-                <td className="text-right whitespace-nowrap">
+                <td className="text-right">
                   <div className="inline-flex flex-wrap items-center gap-1">
                     <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
