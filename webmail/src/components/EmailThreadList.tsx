@@ -223,7 +223,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 )}
               </div>
 
-              <div className="flex-1 min-w-0 flex items-center gap-2 mr-3 max-sm:order-5 max-sm:basis-full max-sm:pl-[108px]">
+              <div className="flex-1 min-w-0 flex items-center gap-2 mr-3 max-sm:order-5 max-sm:basis-full">
                 {thread.labels
                   .filter((l) => l !== 'inbox' && l !== 'sent' && l !== 'drafts')
                   .slice(0, 2)
@@ -261,7 +261,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 </div>
               )}
 
-              <div className="relative shrink-0 flex items-center justify-end min-w-0 sm:min-w-[120px]">
+              <div className="relative flex items-center justify-end min-w-0 sm:min-w-[120px]">
                 <span
                   className={`gmail-date font-sans text-xs tabular-nums text-right ${
                     isUnread
