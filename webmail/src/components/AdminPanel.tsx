@@ -500,37 +500,80 @@ const AdminModal: React.FC<{
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
-}> = ({ title, description, onClose, children, wide = false }) => (
-  <div
-    className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0A0F1A]/50 p-4 backdrop-blur-[3px] sm:items-center"
-    role="dialog"
-    aria-modal="true"
-    aria-label={title}
-    onKeyDown={(e) => {
-      if (e.key === 'Escape') onClose();
-    }}
-  >
+}> = ({ title, description, onClose, children, wide = false }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+    const first =
+      focusables().find((el) => el.getAttribute('aria-label') !== 'Close dialog') ??
+      focusables()[0];
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const items = focusables();
+        if (items.length === 0) return;
+        const firstEl = items[0];
+        const lastEl = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
+  return (
     <div
-      className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded-[18px] border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828]`}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0A0F1A]/50 p-4 backdrop-blur-[3px] sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
     >
-      <div className="flex items-start justify-between gap-3 px-6 pt-5">
-        <div className="min-w-0">
-          <h3 className="text-[16px] font-semibold tracking-[-0.01em] break-words text-[#101828] dark:text-white">{title}</h3>
-          {description && <p className={`text-[12.5px] mt-1 break-words ${MUTED}`}>{description}</p>}
+      <div
+        ref={dialogRef}
+        className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded-[18px] border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828]`}
+      >
+        <div className="flex items-start justify-between gap-3 px-6 pt-5">
+          <div className="min-w-0">
+            <h3 className="text-[16px] font-semibold tracking-[-0.01em] break-words text-[#101828] dark:text-white">{title}</h3>
+            {description && <p className={`text-[12.5px] mt-1 break-words ${MUTED}`}>{description}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className={btnIcon('ghost')}
+            aria-label="Close dialog"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className={btnIcon('ghost')}
-          aria-label="Close dialog"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="max-h-[80dvh] overflow-y-auto p-6 pt-4">{children}</div>
       </div>
-      <div className="max-h-[80dvh] overflow-y-auto p-6 pt-4">{children}</div>
     </div>
-  </div>
-);
+  );
+};
 
 const StatusBadge: React.FC<{ active: boolean }> = ({ active }) => (
   <span className={active ? BADGE_OK : BADGE_BAD}>{active ? 'Active' : 'Suspended'}</span>
@@ -643,7 +686,7 @@ const TABLE =
 const TABLE_FIT =
   'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
 const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82]';
-const TD = 'px-4 py-3 align-middle';
+const TD = 'px-4 py-3 align-middle break-words';
 const CODE = 'font-mono text-[12.5px] tabular-nums';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
