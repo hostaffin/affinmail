@@ -436,29 +436,58 @@ pub async fn change_mailbox_password(
     Path(id): Path<String>,
     Json(payload): Json<ChangePasswordPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    // F-084: enforce the mailbox domain's password policy.
-    let domain = {
-        if crate::provision_db::database_configured() {
-            let client = match crate::provision_db::connect_db().await {
-                Ok(c) => c,
-                Err(e) => {
-                    return Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
-                    ));
-                }
-            };
-            let db_id = id.strip_prefix("mb_").and_then(|s| s.parse::<i32>().ok());
-            if let Some(did) = db_id {
-                if let Err(e) = crate::provision_db::set_mailbox_password(&client, did, &payload.password).await {
-                    return Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
-                    ));
-                }
-                return Ok(Json(json!({ "status": "success", "message": "Password changed successfully" })));
+    // F-084: enforce the mailbox domain's password policy before writing.
+    let domain = if crate::provision_db::database_configured() {
+        let client = match crate::provision_db::connect_db().await {
+            Ok(c) => c,
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                ));
             }
+        };
+        let did = id
+            .strip_prefix("mb_")
+            .and_then(|s| s.parse::<i32>().ok())
+            .ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(ErrorResponse::new(400, "Expected database mailbox id")),
+                )
+            })?;
+        let mailbox = match crate::provision_db::get_mailbox(&client, did).await {
+            Ok(Some(m)) => m,
+            Ok(None) => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(ErrorResponse::new(404, "Mailbox not found")),
+                ));
+            }
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                ));
+            }
+        };
+        let domain = mailbox
+            .email
+            .rsplit_once('@')
+            .map(|(_, d)| d.to_string())
+            .unwrap_or_default();
+        let policy = effective_password_policy(&state, &domain);
+        if let Err(msg) = validate_password(&policy, &payload.password) {
+            return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, msg))));
         }
+        if let Err(e) = crate::provision_db::set_mailbox_password(&client, did, &payload.password).await {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+            ));
+        }
+        return Ok(Json(json!({ "status": "success", "message": "Password changed successfully" })));
+    } else {
         let mailboxes = state.mailboxes.read().unwrap();
         match mailboxes.get(&id) {
             Some(m) => m.domain_name.clone(),
@@ -1081,21 +1110,18 @@ pub async fn revoke_mcp_token(
     Path((id, tid)): Path<(String, String)>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let mut tokens = state.mcp_tokens.write().unwrap();
-    let mine = tokens.values().any(|t| t.mailbox_id == id);
-    if !mine {
+    let owns = tokens
+        .get(&tid)
+        .map(|t| t.mailbox_id == id)
+        .unwrap_or(false);
+    if !owns {
         return Err((
             StatusCode::NOT_FOUND,
             Json(ErrorResponse::new(404, "Token not found for this mailbox")),
         ));
     }
-    if tokens.remove(&tid).is_some() {
-        Ok(Json(json!({ "revoked": tid })))
-    } else {
-        Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Token not found")),
-        ))
-    }
+    tokens.remove(&tid);
+    Ok(Json(json!({ "revoked": tid })))
 }
 
 // GET /api/v1/client/mailboxes/:id/mcp/activity
@@ -1155,21 +1181,18 @@ pub async fn delete_app_password(
     Path((id, pid)): Path<(String, String)>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let mut list = state.app_passwords.write().unwrap();
-    let mine = list.values().any(|p| p.mailbox_id == id);
-    if !mine {
+    let owns = list
+        .get(&pid)
+        .map(|p| p.mailbox_id == id)
+        .unwrap_or(false);
+    if !owns {
         return Err((
             StatusCode::NOT_FOUND,
             Json(ErrorResponse::new(404, "App password not found for this mailbox")),
         ));
     }
-    if list.remove(&pid).is_some() {
-        Ok(Json(json!({ "deleted": pid })))
-    } else {
-        Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "App password not found")),
-        ))
-    }
+    list.remove(&pid);
+    Ok(Json(json!({ "deleted": pid })))
 }
 
 /// Self-service domain activity: mail flow, delivery and reputation
@@ -2499,6 +2522,68 @@ mod quarantine_tests {
         assert_eq!(spam_score_value(" 12 "), Some(12.0));
         assert_eq!(spam_score_value(""), None);
         assert_eq!(spam_score_value("n/a"), None);
+    }
+
+    #[tokio::test]
+    async fn scoped_token_and_app_password_removal_rejects_foreign_mailbox() {
+        let state = AppState::new_for_tests();
+        state.mcp_tokens.write().unwrap().insert(
+            "tid_1".to_string(),
+            McpToken {
+                id: "tid_1".to_string(),
+                mailbox_id: "mb_owner".to_string(),
+                token_hash: "h".to_string(),
+                token_prefix: "aff_mcp_".to_string(),
+                name: "n".to_string(),
+                scopes: vec![],
+                created_at: String::new(),
+                expires_at: None,
+                last_used_at: None,
+            },
+        );
+        state.app_passwords.write().unwrap().insert(
+            "ap_1".to_string(),
+            AppPassword {
+                id: "ap_1".to_string(),
+                mailbox_id: "mb_owner".to_string(),
+                label: "l".to_string(),
+                password_hash: "h".to_string(),
+                created_at: String::new(),
+                last_used_at: None,
+            },
+        );
+
+        let res = revoke_mcp_token(
+            State(state.clone()),
+            Path(("mb_other".to_string(), "tid_1".to_string())),
+        )
+        .await;
+        assert!(matches!(res, Err((StatusCode::NOT_FOUND, _))));
+        assert!(state.mcp_tokens.read().unwrap().contains_key("tid_1"));
+
+        let res = delete_app_password(
+            State(state.clone()),
+            Path(("mb_other".to_string(), "ap_1".to_string())),
+        )
+        .await;
+        assert!(matches!(res, Err((StatusCode::NOT_FOUND, _))));
+        assert!(state.app_passwords.read().unwrap().contains_key("ap_1"));
+
+        let res = revoke_mcp_token(
+            State(state.clone()),
+            Path(("mb_owner".to_string(), "tid_1".to_string())),
+        )
+        .await;
+        assert!(res.is_ok());
+        assert!(!state.mcp_tokens.read().unwrap().contains_key("tid_1"));
+
+        let res = delete_app_password(
+            State(state.clone()),
+            Path(("mb_owner".to_string(), "ap_1".to_string())),
+        )
+        .await;
+        assert!(res.is_ok());
+        assert!(!state.app_passwords.read().unwrap().contains_key("ap_1"));
     }
 }
 
