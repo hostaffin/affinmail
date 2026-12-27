@@ -210,6 +210,9 @@ pub async fn create_mailbox(
         .await
         .map_err(|e| e.into_response())?;
     let email = payload.email.trim().to_lowercase();
+    if !crate::routes::valid_email_address(&email) {
+        return Err(err(400, "invalid mailbox address").into_response());
+    }
     if !email.ends_with(&format!("@{}", c.domain)) {
         return Err(err(403, "mailbox must be inside your domain").into_response());
     }
@@ -313,6 +316,13 @@ pub async fn create_alias(
 ) -> Result<impl IntoResponse, ApiErr> {
     let c = ctx(&state, &headers, false).await?;
     let source = payload.source.trim().to_lowercase();
+    let destination = payload.destination.trim().to_lowercase();
+    if !crate::routes::valid_email_address(&source) {
+        return Err(err(400, "invalid alias source address"));
+    }
+    if !crate::routes::valid_email_address(&destination) {
+        return Err(err(400, "invalid alias destination address"));
+    }
     if !source.ends_with(&format!("@{}", c.domain)) {
         return Err(err(403, "alias source must be inside your domain"));
     }
@@ -321,7 +331,7 @@ pub async fn create_alias(
         &client,
         Some(c.domain_id),
         &source,
-        payload.destination.trim(),
+        &destination,
     )
     .await
     .map_err(|e| {

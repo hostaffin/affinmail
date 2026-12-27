@@ -217,7 +217,14 @@ pub async fn create_domain_mailbox(
     Path(domain): Path<String>,
     Json(payload): Json<CreateMailboxPayload>,
 ) -> Result<Response, Response> {
-    let email = payload.email.to_lowercase();
+    let email = payload.email.trim().to_lowercase();
+    let domain = domain.trim().trim_end_matches('.').to_lowercase();
+    if !crate::routes::valid_domain_name(&domain)
+        || !crate::routes::valid_email_address(&email)
+        || !email.ends_with(&format!("@{domain}"))
+    {
+        return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, "Provide a valid email inside the domain"))).into_response());
+    }
     if crate::provision_db::database_configured() {
         // F-084: enforce the domain's password policy on creation.
         if let Some(pw) = &payload.password {
@@ -574,6 +581,22 @@ pub(crate) async fn create_alias_for_domain(
     domain: String,
     payload: CreateAliasPayload,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<ErrorResponse>)> {
+    let source = payload.source.trim().to_lowercase();
+    let domain = domain.trim().trim_end_matches('.').to_lowercase();
+    if !crate::routes::valid_email_address(&source) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse::new(400, "invalid alias source address")),
+        ));
+    }
+    if !crate::routes::valid_domain_name(&domain)
+        || !source.ends_with(&format!("@{domain}"))
+    {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(ErrorResponse::new(403, "alias source must be inside the domain")),
+        ));
+    }
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
             Ok(c) => c,
@@ -601,6 +624,14 @@ pub(crate) async fn create_alias_for_domain(
                 Json(ErrorResponse::new(400, "At least one destination is required")),
             ));
         }
+        if !crate::routes::valid_email_address(&first)
+            || destinations.iter().any(|d| !crate::routes::valid_email_address(d))
+        {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse::new(400, "invalid alias destination address")),
+            ));
+        }
         let is_list = payload.is_list.unwrap_or(false) || destinations.len() > 1;
         let domain_row = match crate::provision_db::get_domain_by_name(&client, &domain).await {
             Ok(r) => r,
@@ -612,7 +643,7 @@ pub(crate) async fn create_alias_for_domain(
             }
         };
         let domain_id = domain_row.map(|d| d.id);
-        let created = match crate::provision_db::create_alias(&client, domain_id, &payload.source, &first).await {
+        let created = match crate::provision_db::create_alias(&client, domain_id, &source, &first).await {
             Ok(a) => a,
             Err(e) => {
                 return Err((
@@ -652,6 +683,14 @@ pub(crate) async fn create_alias_for_domain(
             Json(ErrorResponse::new(400, "At least one destination is required")),
         ));
     }
+    if !crate::routes::valid_email_address(&first)
+        || destinations.iter().any(|d| !crate::routes::valid_email_address(d))
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse::new(400, "invalid alias destination address")),
+        ));
+    }
     let is_list = payload.is_list.unwrap_or(false) || destinations.len() > 1;
     let domain_key = {
         let domains = state.domains.read().unwrap();
@@ -665,7 +704,7 @@ pub(crate) async fn create_alias_for_domain(
     let alias = Alias {
         id: al_id.clone(),
         domain_id: domain_key,
-        source_email: payload.source.to_lowercase(),
+        source_email: source.clone(),
         destination_email: first.clone(),
         is_list,
         destinations: if is_list { destinations.clone() } else { vec![first] },
@@ -894,6 +933,13 @@ pub async fn check_domain_dns(
     Path(domain): Path<String>,
 ) -> impl IntoResponse {
     let dm = domain.trim_end_matches('.').to_lowercase();
+    if !crate::routes::valid_domain_name(&dm) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
 
     let mx = crate::routes::security::dns_query_pub(&format!("{}.", dm), "MX").await;
     let our_host = format!("mail.{}", dm);
@@ -931,12 +977,20 @@ pub async fn check_domain_dns(
         },
         "dnsReachable": mx.is_some(),
     }))
+    .into_response()
 }
 
 // GET /api/v1/client/domains/:domain/autoconfig
 pub async fn client_autoconfig(
     Path(domain): Path<String>,
 ) -> impl IntoResponse {
+    if !crate::routes::valid_domain_name(&domain) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <clientConfig version="1.1">
@@ -964,13 +1018,20 @@ pub async fn client_autoconfig(
 
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, "application/xml; charset=utf-8".parse().unwrap());
-    (headers, xml)
+    (headers, xml).into_response()
 }
 
 // GET /api/v1/client/domains/:domain/autodiscover
 pub async fn client_autodiscover(
     Path(domain): Path<String>,
 ) -> impl IntoResponse {
+    if !crate::routes::valid_domain_name(&domain) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
     let xml = format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <Autodiscover xmlns="http://schemas.microsoft.com/exchange/autodiscover/responseschema/2006">
@@ -1000,13 +1061,20 @@ pub async fn client_autodiscover(
 
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, "application/xml; charset=utf-8".parse().unwrap());
-    (headers, xml)
+    (headers, xml).into_response()
 }
 
 // GET /api/v1/client/domains/:domain/mobileconfig
 pub async fn client_mobileconfig(
     Path(domain): Path<String>,
 ) -> impl IntoResponse {
+    if !crate::routes::valid_domain_name(&domain) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1057,7 +1125,7 @@ pub async fn client_mobileconfig(
             .parse()
             .unwrap(),
     );
-    (headers, xml)
+    (headers, xml).into_response()
 }
 
 // POST /api/v1/client/mailboxes/:id/mcp/tokens
@@ -1198,7 +1266,14 @@ pub async fn delete_app_password(
 /// Self-service domain activity: mail flow, delivery and reputation
 /// for the signed-in customer's own domain.
 pub async fn domain_stats(Path(domain): Path<String>) -> impl IntoResponse {
-    Json(crate::stats::domain_stats(&domain).await)
+    if !crate::routes::valid_domain_name(&domain) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
+    Json(crate::stats::domain_stats(&domain).await).into_response()
 }
 
 /* ================================================================== */
@@ -1519,12 +1594,20 @@ pub async fn delete_user_blacklist(
 /// GET /api/v1/client/domains/{domain}/sent-report — F-093: per-mailbox send report.
 pub async fn domain_sent_report(Path(domain): Path<String>) -> impl IntoResponse {
     let domain = domain.trim_end_matches('.').to_lowercase();
+    if !crate::routes::valid_domain_name(&domain) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": {"code": 400, "message": "invalid domain name"}})),
+        )
+            .into_response();
+    }
     Json(json!({
         "domain": domain,
         "note": "Per-mailbox outbound send/bounce report. Live per-mailbox delivery events come from the Stalwart collector (stats_domain_events); this endpoint aggregates them per mailbox for the signed-in client admin.",
         "mailboxes": [],
         "totals": { "sent": 0, "bounced": 0, "successRatePct": null }
     }))
+    .into_response()
 }
 
 /// GET /api/v1/client/audit-log — F-095: client admin action trail.

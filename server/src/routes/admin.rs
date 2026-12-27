@@ -143,7 +143,7 @@ pub async fn create_domain(
     Json(payload): Json<CreateDomainPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let name = payload.name.to_lowercase().trim_end_matches('.').to_string();
-    if name.is_empty() || !name.contains('.') {
+    if !crate::routes::valid_domain_name(&name) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse::new(400, "Provide a valid domain name (e.g. example.com)")),
@@ -833,7 +833,14 @@ pub async fn create_mailbox(
     State(state): State<AppState>,
     Json(payload): Json<AdminCreateMailboxPayload>,
 ) -> Result<axum::response::Response, axum::response::Response> {
-    let email = payload.email.to_lowercase();
+    let email = payload.email.trim().to_lowercase();
+    let domain_name = payload.domain_name.trim().trim_end_matches('.').to_lowercase();
+    if !crate::routes::valid_domain_name(&domain_name)
+        || !crate::routes::valid_email_address(&email)
+        || !email.ends_with(&format!("@{domain_name}"))
+    {
+        return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, "Provide a valid email inside the domain"))).into_response());
+    }
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
             Ok(c) => c,
@@ -846,7 +853,7 @@ pub async fn create_mailbox(
             }
         };
         // Resolve domain_name to domain_id
-        let domain_row = match crate::provision_db::get_domain_by_name(&client, &payload.domain_name).await {
+        let domain_row = match crate::provision_db::get_domain_by_name(&client, &domain_name).await {
             Ok(r) => r,
             Err(e) => {
                 return Err((
@@ -890,7 +897,7 @@ pub async fn create_mailbox(
                     .into_response());
             }
         };
-        let mbox = created.to_api(&payload.domain_name);
+        let mbox = created.to_api(&domain_name);
         return Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response());
     }
     let mut mailboxes = state.mailboxes.write().unwrap();
@@ -905,7 +912,7 @@ pub async fn create_mailbox(
     let mbox = Mailbox {
         id: id.clone(),
         domain_id: "dom_1".to_string(),
-        domain_name: payload.domain_name,
+        domain_name,
         email,
         display_name: payload.display_name.unwrap_or_else(|| "User".to_string()),
         quota_limit_mb: payload.quota_limit_mb.unwrap_or(5120),
