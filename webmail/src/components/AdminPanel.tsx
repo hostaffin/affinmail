@@ -2221,6 +2221,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div
             className="absolute inset-0 bg-[#0A0F1A]/50"
             role="button"
+            aria-label="Close mobile navigation"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

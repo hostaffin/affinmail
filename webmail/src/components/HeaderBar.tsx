@@ -138,6 +138,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             }
           }}
           title="AffinMail home"
+          aria-label="AffinMail home"
         >
           {/* Mark alone on phones: the wordmark would push the account button off a 320px header */}
           <AffinMailLogo variant="icon" size="md" className="sm:hidden" />

@@ -440,6 +440,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           <div
             className="absolute inset-0 bg-black/40 transition-opacity"
             role="button"
+            aria-label="Close mobile navigation"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

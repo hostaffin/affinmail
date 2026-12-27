@@ -558,6 +558,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Write your reply"
+            aria-label="Reply message"
             className="w-full h-32 text-sm bg-transparent border-none outline-none resize-none text-[#1F1F1F] dark:text-[#E3E3E3] placeholder:text-[#5E5E5E] dark:placeholder:text-[#8E918F] leading-relaxed"
             autoFocus
           ></textarea>

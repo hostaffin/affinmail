@@ -14,10 +14,15 @@ interface ToastAlertProps {
 
 export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => {
   return (
-    <div className="fixed z-[70] bottom-0 inset-x-0 flex flex-col items-end gap-2 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed z-[70] bottom-0 inset-x-0 flex flex-col items-end gap-2 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          role={toast.type === 'error' ? 'alert' : 'status'}
           className="w-full max-w-md bg-[#1F1F1F] dark:bg-[#E3E3E3] text-white dark:text-[#1F1F1F] border border-white/10 dark:border-black/10 shadow-md text-xs py-2 px-3 rounded-lg flex items-center justify-between gap-3 pointer-events-auto transition-opacity"
         >
           <div className="flex items-center gap-2 min-w-0">

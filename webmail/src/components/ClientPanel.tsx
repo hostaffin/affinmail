@@ -752,7 +752,7 @@ const MailboxSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
@@ -1001,7 +1001,7 @@ const AliasSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
@@ -1235,7 +1235,7 @@ const ListSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
@@ -1552,7 +1552,7 @@ const ReportsSection: React.FC<{
         </div>
       )}
 
-      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <div className="rounded-2xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
           <thead>
             <tr className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
