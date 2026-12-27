@@ -1195,10 +1195,15 @@ pub async fn revoke_mcp_token(
 // GET /api/v1/client/mailboxes/:id/mcp/activity
 pub async fn list_mcp_activity(
     State(state): State<AppState>,
-    Path(_id): Path<String>,
+    Path(id): Path<String>,
 ) -> impl IntoResponse {
     let audit = state.mcp_audit.read().unwrap();
-    Json(json!({ "activity": *audit, "count": audit.len() }))
+    let list: Vec<crate::types::McpAuditEntry> = audit
+        .iter()
+        .filter(|e| e.mailbox_id == id)
+        .cloned()
+        .collect();
+    Json(json!({ "activity": list, "count": list.len() }))
 }
 
 // POST /api/v1/client/mailboxes/:id/app-passwords
@@ -1359,6 +1364,60 @@ fn extract_basic_auth(headers: &HeaderMap) -> Option<(String, String)> {
     Some((email.to_string(), password.to_string()))
 }
 
+fn admin_bearer_ok(state: &AppState, headers: &HeaderMap) -> bool {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or("");
+    !token.is_empty()
+        && (token == state.admin_token
+            || state
+                .admin_sessions
+                .read()
+                .unwrap()
+                .get(token)
+                .map(|s| s.expires_at > chrono::Utc::now().timestamp())
+                .unwrap_or(false))
+}
+
+async fn vault_credentials_for_mailbox(id: &str) -> Option<(String, String)> {
+    let db_id = id.strip_prefix("mb_")?.parse::<i32>().ok()?;
+    let client = crate::provision_db::connect_db().await.ok()?;
+    let row = client
+        .query_opt(
+            "SELECT email, secret_vault FROM mail_users WHERE id = $1",
+            &[&db_id],
+        )
+        .await
+        .ok()??;
+    let email: String = row.get(0);
+    let blob: String = row.try_get::<_, Option<String>>(1).ok().flatten()?;
+    let key = crate::provision_db::vault_key_from_env()?;
+    let password = crate::routes::import_mail::decrypt_with_key(&key, &blob).ok()?;
+    Some((email, password))
+}
+
+async fn quarantine_credentials(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: &str,
+) -> Result<(String, String), (StatusCode, Json<Value>)> {
+    if let Some(creds) = extract_basic_auth(headers) {
+        return Ok(creds);
+    }
+    if admin_bearer_ok(state, headers) {
+        if let Some(creds) = vault_credentials_for_mailbox(id).await {
+            return Ok(creds);
+        }
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({"error": {"code": 404, "message": "Mailbox credentials unavailable"}})),
+        ));
+    }
+    Err(basic_auth_err())
+}
+
 fn find_folder_role(folders: &[crate::mail_imap::FolderEntry], role: &str) -> Option<String> {
     folders.iter().find(|f| f.role == role).map(|f| f.name.clone())
 }
@@ -1385,14 +1444,11 @@ fn basic_auth_err() -> (StatusCode, Json<Value>) {
 
 /// GET /api/v1/client/mailboxes/{id}/quarantine — F-091: list Junk folder messages.
 pub async fn list_quarantine(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let (email, password) = match extract_basic_auth(&headers) {
-        Some(c) => c,
-        None => return Err(basic_auth_err()),
-    };
+    let (email, password) = quarantine_credentials(&state, &headers, &id).await?;
 
     let (junk_folder, _inbox) = match get_mailbox_folders(&email, &password).await {
         Ok(f) => f,
@@ -1426,14 +1482,11 @@ pub async fn list_quarantine(
 
 /// POST /api/v1/client/mailboxes/{id}/quarantine/{mid}/release — F-091: real move to INBOX.
 pub async fn release_quarantine(
-    State(_state): State<AppState>,
-    Path((_id, mid)): Path<(String, String)>,
+    State(state): State<AppState>,
+    Path((id, mid)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let (email, password) = match extract_basic_auth(&headers) {
-        Some(c) => c,
-        None => return Err(basic_auth_err()),
-    };
+    let (email, password) = quarantine_credentials(&state, &headers, &id).await?;
 
     let uid: u32 = match mid.parse() {
         Ok(u) => u,
@@ -1464,14 +1517,11 @@ pub async fn release_quarantine(
 
 /// DELETE /api/v1/client/mailboxes/{id}/quarantine/{mid} — F-091: delete from Junk.
 pub async fn delete_quarantine(
-    State(_state): State<AppState>,
-    Path((_id, mid)): Path<(String, String)>,
+    State(state): State<AppState>,
+    Path((id, mid)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let (email, password) = match extract_basic_auth(&headers) {
-        Some(c) => c,
-        None => return Err(basic_auth_err()),
-    };
+    let (email, password) = quarantine_credentials(&state, &headers, &id).await?;
 
     let uid: u32 = match mid.parse() {
         Ok(u) => u,
@@ -1533,7 +1583,7 @@ pub async fn add_user_whitelist(
         value: value.clone(),
         created_at: now,
     });
-    Ok(Json(json!({ "status": "added", "mailboxId": id, "value": value, "whitelist": entries.iter().filter(|e| e.entry_type == "whitelist").cloned().collect::<Vec<_>>() })))
+    Ok(Json(json!({ "status": "added", "mailboxId": id, "value": value, "whitelist": entries.iter().filter(|e| e.entry_type == "whitelist" && e.mailbox_id.as_deref() == Some(id.as_str())).cloned().collect::<Vec<_>>() })))
 }
 
 /// DELETE /api/v1/client/mailboxes/{id}/whitelist/{entry} — F-092.
@@ -1542,7 +1592,9 @@ pub async fn delete_user_whitelist(
     Path((_id, entry)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let mut entries = state.list_entries.write().unwrap();
-    let removed = entries.retain(|e| !(e.entry_type == "whitelist" && e.mailbox_id.as_deref() == Some(_id.as_str()) && e.id == entry));
+    let before = entries.len();
+    entries.retain(|e| !(e.entry_type == "whitelist" && e.mailbox_id.as_deref() == Some(_id.as_str()) && e.id == entry));
+    let removed = before - entries.len();
     Json(json!({ "deleted": entry, "removed": removed }))
 }
 
@@ -1578,7 +1630,7 @@ pub async fn add_user_blacklist(
         value: value.clone(),
         created_at: now,
     });
-    Ok(Json(json!({ "status": "added", "mailboxId": id, "value": value, "blacklist": entries.iter().filter(|e| e.entry_type == "blacklist").cloned().collect::<Vec<_>>() })))
+    Ok(Json(json!({ "status": "added", "mailboxId": id, "value": value, "blacklist": entries.iter().filter(|e| e.entry_type == "blacklist" && e.mailbox_id.as_deref() == Some(id.as_str())).cloned().collect::<Vec<_>>() })))
 }
 
 /// DELETE /api/v1/client/mailboxes/{id}/blacklist/{entry} — F-092.
@@ -1587,7 +1639,9 @@ pub async fn delete_user_blacklist(
     Path((_id, entry)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let mut entries = state.list_entries.write().unwrap();
-    let removed = entries.retain(|e| !(e.entry_type == "blacklist" && e.mailbox_id.as_deref() == Some(_id.as_str()) && e.id == entry));
+    let before = entries.len();
+    entries.retain(|e| !(e.entry_type == "blacklist" && e.mailbox_id.as_deref() == Some(_id.as_str()) && e.id == entry));
+    let removed = before - entries.len();
     Json(json!({ "deleted": entry, "removed": removed }))
 }
 
@@ -2605,6 +2659,20 @@ mod quarantine_tests {
         assert_eq!(spam_score_value(" 12 "), Some(12.0));
         assert_eq!(spam_score_value(""), None);
         assert_eq!(spam_score_value("n/a"), None);
+    }
+
+    #[test]
+    fn admin_bearer_accepts_static_token_and_rejects_bad() {
+        let state = AppState::new_for_tests();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {}", state.admin_token).parse().unwrap(),
+        );
+        assert!(admin_bearer_ok(&state, &headers));
+
+        headers.insert(header::AUTHORIZATION, "Bearer wrong".parse().unwrap());
+        assert!(!admin_bearer_ok(&state, &headers));
     }
 
     #[tokio::test]

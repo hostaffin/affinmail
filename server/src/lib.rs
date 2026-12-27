@@ -214,8 +214,11 @@ pub fn create_app(state: AppState) -> Router {
         .route(
             "/api/v1/client/mailboxes/{id}/sessions",
             get(routes::client::list_client_sessions)
-                .delete(routes::client::revoke_client_session)
                 .post(routes::client::revoke_all_client_sessions),
+        )
+        .route(
+            "/api/v1/client/mailboxes/{id}/sessions/{sid}",
+            delete(routes::client::revoke_client_session),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/quarantine",
@@ -232,14 +235,20 @@ pub fn create_app(state: AppState) -> Router {
         .route(
             "/api/v1/client/mailboxes/{id}/whitelist",
             get(routes::client::list_user_whitelist)
-                .post(routes::client::add_user_whitelist)
-                .delete(routes::client::delete_user_whitelist),
+                .post(routes::client::add_user_whitelist),
+        )
+        .route(
+            "/api/v1/client/mailboxes/{id}/whitelist/{entry}",
+            delete(routes::client::delete_user_whitelist),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/blacklist",
             get(routes::client::list_user_blacklist)
-                .post(routes::client::add_user_blacklist)
-                .delete(routes::client::delete_user_blacklist),
+                .post(routes::client::add_user_blacklist),
+        )
+        .route(
+            "/api/v1/client/mailboxes/{id}/blacklist/{entry}",
+            delete(routes::client::delete_user_blacklist),
         )
         .route(
             "/api/v1/client/domains/{domain}/sent-report",
