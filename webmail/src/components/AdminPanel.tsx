@@ -2136,6 +2136,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClick={() => setIsMobileNavOpen(false)}
           className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-[8px] text-[#A7B2C5] hover:bg-white/5 lg:hidden"
           aria-label="Close navigation"
+          aria-expanded={isMobileNavOpen}
         >
           <X className="w-5 h-5" />
         </button>
@@ -2246,6 +2247,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onClick={() => setIsMobileNavOpen(true)}
               className={navBtn}
               aria-label="Open navigation"
+              aria-expanded={isMobileNavOpen}
             >
               <Menu className="w-5 h-5" />
             </button>

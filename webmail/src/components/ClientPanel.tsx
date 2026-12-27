@@ -2319,6 +2319,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             <button
               key={id}
               onClick={() => setSection(id)}
+              aria-current={section === id ? 'page' : undefined}
               className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                 section === id
                   ? 'bg-white/10 font-medium text-white'
@@ -2369,6 +2370,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             <button
               key={id}
               onClick={() => setSection(id)}
+              aria-current={section === id ? 'page' : undefined}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs ${
                 section === id
                   ? 'bg-[#E8F0FE] dark:bg-[#1E3329] text-[#0B57D0] dark:text-[#A8C7FA] font-medium'
