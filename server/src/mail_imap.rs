@@ -526,7 +526,8 @@ fn build_search_criteria(fields: &[SearchField], keyword: Option<&str>) -> Strin
             }
             continue;
         }
-        let esc = f.value.replace('\\', "\\\\").replace('"', "\\\"");
+        let clean = f.value.replace(['\r', '\n', '\0'], " ");
+        let esc = clean.replace('\\', "\\\\").replace('"', "\\\"");
         parts.push(format!("{} \"{}\"", f.key, esc));
     }
     if let Some(kw) = keyword {
@@ -662,7 +663,8 @@ fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<
 // The caller builds the RFC822 with a Message-ID; we search for it.
 fn find_uid_by_message_id(s: &mut ImapSession, message_id: &str) -> Option<u32> {
     // Escape " as \" and \ as \\ for IMAP quoted-string safety
-    let escaped = message_id.replace('\\', "\\\\").replace('"', "\\\"");
+    let clean = message_id.replace(['\r', '\n', '\0'], "");
+    let escaped = clean.replace('\\', "\\\\").replace('"', "\\\"");
     let criteria = format!("HEADER Message-ID \"{}\"", escaped);
     match s.uid_search(&criteria) {
         Ok(uids) if !uids.is_empty() => uids.into_iter().next(),
@@ -689,6 +691,9 @@ fn extract_message_id(content: &[u8]) -> Option<String> {
 }
 
 fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<u32, String> {
+    if !imap_mailbox_ok(folder) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     let message_id = extract_message_id(content);
     let mut s = SessionGuard::new(connect(email, password)?);
     match append_and_find_uid(&mut s, folder, content, message_id.as_deref()) {
@@ -754,7 +759,9 @@ fn set_flag_b(
     flag: &str,
     add: bool,
 ) -> Result<(), String> {
-    if !flag.chars().all(|c| matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9' | '$' | '-' | '_')) {
+    if flag.is_empty()
+        || !flag.chars().all(|c| matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9' | '$' | '-' | '_'))
+    {
         return Err("imap: invalid flag".to_string());
     }
     let mut s = SessionGuard::new(connect(email, password)?);
@@ -786,9 +793,11 @@ fn move_message_b(
     uid: u32,
     to_folder: &str,
 ) -> Result<(), String> {
+    if !imap_mailbox_ok(from_folder) || !imap_mailbox_ok(to_folder) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(from_folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(from_folder)?;
     s.uid_mv(uid.to_string(), to_folder)
         .map_err(|e| format!("imap move: {e}"))?;
     Ok(())
@@ -1217,6 +1226,12 @@ mod search_tests {
     fn escapes_quotes_and_backslashes() {
         let crit = build_search_criteria(&[f("TEXT", "a\"b\\c")], None);
         assert_eq!(crit, "TEXT \"a\\\"b\\\\c\"");
+    }
+
+    #[test]
+    fn strips_control_characters_from_field_values() {
+        let crit = build_search_criteria(&[f("FROM", "a\r\nB UID 1\0")], None);
+        assert_eq!(crit, "FROM \"a  B UID 1 \"");
     }
 
     #[test]
