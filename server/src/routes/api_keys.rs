@@ -130,16 +130,8 @@ pub async fn rotate_api_key(
     Path(id): Path<String>,
     Json(payload): Json<RotateApiKeyPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let api_keys = state.api_keys.read().unwrap();
-    if api_keys.get(&id).is_none() {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "API key not found")),
-        ));
-    }
-
     let mut api_keys = state.api_keys.write().unwrap();
-    let key = api_keys.get_mut(&id).ok_or_else(|| {
+    let mut key = api_keys.remove(&id).ok_or_else(|| {
         (StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "API key not found")))
     })?;
 
@@ -149,9 +141,12 @@ pub async fn rotate_api_key(
         key.created_at = chrono::Utc::now().to_rfc3339();
         key.is_active = true;
         key.expires_at = None;
+        api_keys.insert(id, key.clone());
     } else {
-        key.id = format!("sk_{}", uuid::Uuid::new_v4().simple());
+        let new_id = format!("sk_{}", uuid::Uuid::new_v4().simple());
+        key.id = new_id.clone();
         key.created_at = chrono::Utc::now().to_rfc3339();
+        api_keys.insert(new_id, key.clone());
     }
 
     Ok((StatusCode::OK, Json(ApiKeyResponse {
@@ -185,5 +180,46 @@ pub async fn get_api_key_usage(
             StatusCode::NOT_FOUND,
             Json(ErrorResponse::new(404, "API key not found")),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn rotate_moves_entry_to_new_key_id() {
+        let state = AppState::new_for_tests();
+        let old_id = "sk_old_test".to_string();
+        state.api_keys.write().unwrap().insert(
+            old_id.clone(),
+            ApiKey {
+                id: old_id.clone(),
+                name: "k".to_string(),
+                scopes: vec!["read".to_string()],
+                created_at: String::new(),
+                expires_at: None,
+                is_active: true,
+                last_used_at: None,
+                ip_restriction: None,
+            },
+        );
+        let res = rotate_api_key(
+            State(state.clone()),
+            Path(old_id.clone()),
+            Json(RotateApiKeyPayload {
+                new_name: None,
+                new_scopes: None,
+            }),
+        )
+        .await;
+        assert!(res.is_ok());
+        let map = state.api_keys.read().unwrap();
+        assert!(!map.contains_key(&old_id));
+        assert_eq!(map.len(), 1);
+        let (new_id, key) = map.iter().next().unwrap();
+        assert_ne!(new_id, &old_id);
+        assert_eq!(&key.id, new_id);
+        assert_eq!(key.name, "k");
     }
 }
