@@ -30,7 +30,10 @@ pub async fn ensure_table(client: &Client) -> Result<(), String> {
             &[],
         )
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| {
+            eprintln!("panel_auth: ensure_table failed: {e}");
+            "database error".to_string()
+        })?;
     Ok(())
 }
 
@@ -79,14 +82,20 @@ pub async fn create_admin(
     role: &str,
 ) -> Result<(), String> {
     ensure_table(client).await?;
-    let hash = bcrypt::hash(password, 10).map_err(|e| e.to_string())?;
+    let hash = bcrypt::hash(password, 10).map_err(|e| {
+        eprintln!("panel_auth: bcrypt hash failed: {e}");
+        "could not create admin".to_string()
+    })?;
     client
         .execute(
             "INSERT INTO panel_admins (username, password_hash, role) VALUES ($1, $2, $3)",
             &[&username, &hash, &role],
         )
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| {
+            eprintln!("panel_auth: could not create admin: {e}");
+            "could not create admin".to_string()
+        })?;
     Ok(())
 }
 
@@ -99,14 +108,20 @@ pub async fn change_password(
     if verify_login(client, username, current).await.is_none() {
         return Err("current password is incorrect".to_string());
     }
-    let hash = bcrypt::hash(new_password, 10).map_err(|e| e.to_string())?;
+    let hash = bcrypt::hash(new_password, 10).map_err(|e| {
+        eprintln!("panel_auth: bcrypt hash failed: {e}");
+        "password update failed".to_string()
+    })?;
     client
         .execute(
             "UPDATE panel_admins SET password_hash = $2 WHERE username = $1",
             &[&username, &hash],
         )
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| {
+            eprintln!("panel_auth: password update failed: {e}");
+            "password update failed".to_string()
+        })?;
     Ok(())
 }
 

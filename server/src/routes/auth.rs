@@ -235,9 +235,10 @@ pub async fn sso_domain_token(
     Json(payload): Json<DomainSsoTokenPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let db_err = |e: String| {
+        eprintln!("sso_domain_token: database error: {e}");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse::new(500, format!("database error: {e}"))),
+            Json(ErrorResponse::new(500, "database error")),
         )
     };
 
@@ -505,9 +506,10 @@ pub async fn create_admin(
         ));
     }
     let client = crate::provision_db::connect_db().await.map_err(|e| {
+        eprintln!("create_admin: database connect failed: {e}");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse::new(500, format!("database error: {e}"))),
+            Json(ErrorResponse::new(500, "database error")),
         )
     })?;
     crate::panel_auth::create_admin(
@@ -518,11 +520,16 @@ pub async fn create_admin(
     )
     .await
     .map_err(|e| {
-        let code = if e.contains("duplicate key") { 409 } else { 500 };
-        (
-            StatusCode::from_u16(code).unwrap(),
-            Json(ErrorResponse::new(code, format!("could not create admin: {e}"))),
-        )
+        if e.contains("duplicate key") {
+            eprintln!("create_admin: duplicate username: {e}");
+            (StatusCode::CONFLICT, Json(ErrorResponse::new(409, "username already exists")))
+        } else {
+            eprintln!("create_admin: could not create admin: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(500, "could not create admin")),
+            )
+        }
     })?;
     Ok(Json(json!({ "status": "success", "username": payload.username.trim() })))
 }
@@ -554,9 +561,10 @@ pub async fn change_password(
         ));
     }
     let client = crate::provision_db::connect_db().await.map_err(|e| {
+        eprintln!("change_password: database connect failed: {e}");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse::new(500, format!("database error: {e}"))),
+            Json(ErrorResponse::new(500, "database error")),
         )
     })?;
     crate::panel_auth::change_password(
