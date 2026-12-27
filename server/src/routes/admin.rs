@@ -114,7 +114,7 @@ pub async fn list_domains(State(state): State<AppState>) -> Result<Json<Value>, 
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(crate::types::ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(crate::types::ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -123,7 +123,7 @@ pub async fn list_domains(State(state): State<AppState>) -> Result<Json<Value>, 
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(crate::types::ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(crate::types::ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -155,7 +155,7 @@ pub async fn create_domain(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -178,7 +178,7 @@ pub async fn create_domain(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -326,7 +326,7 @@ pub async fn get_domain(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -341,7 +341,7 @@ pub async fn get_domain(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -372,7 +372,7 @@ pub async fn delete_domain(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -394,7 +394,7 @@ pub async fn delete_domain(
                 Err(e) => {
                     return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     ));
                 }
             }
@@ -807,7 +807,7 @@ pub async fn list_mailboxes(State(state): State<AppState>) -> Result<Json<Value>
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -816,7 +816,7 @@ pub async fn list_mailboxes(State(state): State<AppState>) -> Result<Json<Value>
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -840,7 +840,7 @@ pub async fn create_mailbox(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 )
                     .into_response());
             }
@@ -851,7 +851,7 @@ pub async fn create_mailbox(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 )
                     .into_response());
             }
@@ -865,7 +865,7 @@ pub async fn create_mailbox(
                 Err(e) => {
                     return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     )
                         .into_response());
                 }
@@ -885,7 +885,7 @@ pub async fn create_mailbox(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 )
                     .into_response());
             }
@@ -940,7 +940,7 @@ pub async fn get_mailbox(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -980,7 +980,7 @@ pub async fn delete_mailbox(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -993,7 +993,7 @@ pub async fn delete_mailbox(
                 Err(e) => {
                     return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     ));
                 }
             }
@@ -1024,7 +1024,7 @@ pub async fn patch_mailbox_quota(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -1041,7 +1041,7 @@ pub async fn patch_mailbox_quota(
                 Err(e) => {
                     return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     ));
                 }
             }
@@ -1077,7 +1077,7 @@ pub async fn put_mailbox_status(
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -1094,7 +1094,7 @@ pub async fn put_mailbox_status(
                 Err(e) => {
                     return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     ));
                 }
             }
@@ -1895,7 +1895,7 @@ pub async fn auto_suspend_evaluate(
 fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, Json<ErrorResponse>) {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse::new(500, format!("database error: {e}"))),
+        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
     )
 }
 
@@ -2141,7 +2141,7 @@ pub async fn list_aliases(State(state): State<AppState>) -> Result<Json<Value>, 
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database connect failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };
@@ -2150,7 +2150,7 @@ pub async fn list_aliases(State(state): State<AppState>) -> Result<Json<Value>, 
             Err(e) => {
                 return Err((
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse::new(500, format!("database query failed: {e}"))),
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                 ));
             }
         };

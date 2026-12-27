@@ -22,7 +22,7 @@ fn err(code: u16, msg: impl Into<String>) -> ApiErr {
     )
 }
 fn db_err<E: std::fmt::Display>(e: E) -> ApiErr {
-    err(500, format!("database error: {e}"))
+    err(500, crate::routes::db_error(e))
 }
 
 pub struct DomainCtx {
