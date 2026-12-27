@@ -189,7 +189,13 @@ pub async fn list_domain_mailboxes(
                 ));
             }
         };
-        let domain_id = domain_row.map(|d| d.id);
+        let Some(domain_row) = domain_row else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            ));
+        };
+        let domain_id = Some(domain_row.id);
         let rows = match crate::provision_db::list_mailboxes(&client, domain_id).await {
             Ok(r) => r,
             Err(e) => {
@@ -253,7 +259,14 @@ pub async fn create_domain_mailbox(
                     .into_response());
             }
         };
-        let domain_id = domain_row.map(|d| d.id);
+        let Some(domain_row) = domain_row else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            )
+                .into_response());
+        };
+        let domain_id = Some(domain_row.id);
         let quota = payload.quota_mb.unwrap_or(5120);
         // Plan limits: check before anything is written.
         if let Some(did) = domain_id {
@@ -517,7 +530,7 @@ pub async fn change_mailbox_password(
 // GET /api/v1/client/domains/:domain/aliases
 pub async fn list_aliases(
     State(state): State<AppState>,
-    Path(_domain): Path<String>,
+    Path(domain): Path<String>,
 ) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
@@ -529,7 +542,22 @@ pub async fn list_aliases(
                 ));
             }
         };
-        let rows = match crate::provision_db::list_aliases(&client, None).await {
+        let domain_row = match crate::provision_db::get_domain_by_name(&client, &domain).await {
+            Ok(Some(d)) => d,
+            Ok(None) => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(ErrorResponse::new(404, "Domain not found")),
+                ));
+            }
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+                ));
+            }
+        };
+        let rows = match crate::provision_db::list_aliases(&client, Some(domain_row.id)).await {
             Ok(r) => r,
             Err(e) => {
                 return Err((
@@ -558,8 +586,25 @@ pub async fn list_aliases(
             .collect();
         return Ok(Json(json!({ "aliases": list, "count": list.len() })));
     }
+    let domain_key = {
+        let domains = state.domains.read().unwrap();
+        domains
+            .iter()
+            .find(|(_, d)| d.domain_name.eq_ignore_ascii_case(&domain))
+            .map(|(k, _)| k.clone())
+    };
+    let Some(domain_key) = domain_key else {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse::new(404, "Domain not found")),
+        ));
+    };
     let aliases = state.aliases.read().unwrap();
-    let list: Vec<Alias> = aliases.values().cloned().collect();
+    let list: Vec<Alias> = aliases
+        .values()
+        .filter(|a| a.domain_id == domain_key)
+        .cloned()
+        .collect();
     Ok(Json(json!({ "aliases": list, "count": list.len() })))
 }
 
@@ -642,7 +687,13 @@ pub(crate) async fn create_alias_for_domain(
                 ));
             }
         };
-        let domain_id = domain_row.map(|d| d.id);
+        let Some(domain_row) = domain_row else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            ));
+        };
+        let domain_id = Some(domain_row.id);
         let created = match crate::provision_db::create_alias(&client, domain_id, &source, &first).await {
             Ok(a) => a,
             Err(e) => {

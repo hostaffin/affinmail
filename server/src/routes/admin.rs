@@ -863,7 +863,14 @@ pub async fn create_mailbox(
                     .into_response());
             }
         };
-        let domain_id = domain_row.map(|d| d.id);
+        let Some(domain_row) = domain_row else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            )
+                .into_response());
+        };
+        let domain_id = Some(domain_row.id);
         let quota = payload.quota_limit_mb.unwrap_or(5120);
         // Plan limits: check before anything is written.
         if let Some(did) = domain_id {
