@@ -1670,7 +1670,14 @@ pub async fn trigger_backup_admin() -> impl IntoResponse {
 
 /// POST /api/v1/admin/backups/{id}/restore-check — F-099: verify restore integrity.
 pub async fn restore_check(Path(id): Path<String>) -> impl IntoResponse {
-    // id here is the backup filename
+    // id here is the backup filename; reject traversal/ separators before
+    // joining it into the backups directory (path traversal + file oracle).
+    if id.is_empty()
+        || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        || id.contains("..")
+    {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": { "code": 404, "message": "Backup file not found" } })));
+    }
     let path = format!("/var/www/affinmail/backups/{}", id);
     let exists = std::path::Path::new(&path).exists();
     if !exists {
