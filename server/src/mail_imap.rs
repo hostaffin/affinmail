@@ -37,6 +37,20 @@ impl SessionGuard {
     fn new(s: ImapSession) -> Self {
         SessionGuard(Some(s))
     }
+    fn select_valid(&mut self, folder: &str) -> Result<(), String> {
+        if !imap_mailbox_ok(folder) {
+            return Err("imap: invalid mailbox name".to_string());
+        }
+        self.0.as_mut().expect("session present").select(folder)
+            .map(|_| ())
+            .map_err(|e| format!("imap select: {e}"))
+    }
+}
+
+fn imap_mailbox_ok(folder: &str) -> bool {
+    !folder.is_empty()
+        && folder.len() <= 255
+        && folder.chars().all(|c| !c.is_control() && c != '\\' && c != '"')
 }
 
 impl std::ops::Deref for SessionGuard {
@@ -418,8 +432,7 @@ fn list_messages_b(
     offset: usize,
 ) -> Result<Vec<MessageSummary>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let mut uids: Vec<u32> = s
         .uid_search("ALL")
         .map_err(|e| format!("imap search: {e}"))?
@@ -468,8 +481,7 @@ fn fetch_message_b(
     uid: u32,
 ) -> Result<Vec<u8>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(UID BODY.PEEK[])")
         .map_err(|e| format!("imap fetch: {e}"))?;
@@ -562,8 +574,7 @@ fn search_fields_b(
     keyword: Option<&str>,
 ) -> Result<Vec<u32>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let criteria = build_search_criteria(fields, keyword);
     let mut uids: Vec<u32> = s
         .uid_search(&criteria)
@@ -593,8 +604,7 @@ fn search_b(
 
 fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u64), String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let total = s
         .uid_search("ALL")
         .map_err(|e| format!("imap search all: {e}"))?
@@ -611,8 +621,7 @@ fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u6
 // 100k cap undercounts big mailboxes.
 fn folder_total_size_b(email: &str, password: &str, folder: &str) -> Result<u64, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let uids: Vec<u32> = s
         .uid_search("ALL")
         .map_err(|e| format!("imap search all: {e}"))?
@@ -638,8 +647,7 @@ fn folder_total_size_b(email: &str, password: &str, folder: &str) -> Result<u64,
 
 fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<Vec<String>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(FLAGS)")
         .map_err(|e| format!("imap fetch: {e}"))?;
@@ -653,7 +661,9 @@ fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<
 // M7: after append, find the new message UID via its unique Message-ID.
 // The caller builds the RFC822 with a Message-ID; we search for it.
 fn find_uid_by_message_id(s: &mut ImapSession, message_id: &str) -> Option<u32> {
-    let criteria = format!("HEADER Message-ID \"{}\"", message_id);
+    // Escape " as \" and \ as \\ for IMAP quoted-string safety
+    let escaped = message_id.replace('\\', "\\\\").replace('"', "\\\"");
+    let criteria = format!("HEADER Message-ID \"{}\"", escaped);
     match s.uid_search(&criteria) {
         Ok(uids) if !uids.is_empty() => uids.into_iter().next(),
         _ => None,
@@ -709,6 +719,9 @@ fn append_and_find_uid(
     content: &[u8],
     message_id: Option<&str>,
 ) -> Result<u32, String> {
+    if !imap_mailbox_ok(folder) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     s.append(folder, content)
         .map_err(|e| format!("imap append: {e}"))?;
     if let Some(mid) = message_id {
@@ -724,6 +737,9 @@ fn append_and_find_uid(
 }
 
 fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
+    if !imap_mailbox_ok(folder) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     let mut s = SessionGuard::new(connect(email, password)?);
     s.create(folder)
         .map_err(|e| format!("imap create: {e}"))?;
@@ -738,9 +754,11 @@ fn set_flag_b(
     flag: &str,
     add: bool,
 ) -> Result<(), String> {
+    if !flag.chars().all(|c| matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9' | '$' | '-' | '_')) {
+        return Err("imap: invalid flag".to_string());
+    }
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let op = if add { "+FLAGS" } else { "-FLAGS" };
     s.uid_store(uid.to_string(), format!("{op} ({flag})"))
         .map_err(|e| format!("imap store: {e}"))?;
@@ -749,8 +767,7 @@ fn set_flag_b(
 
 fn delete_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<(), String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     s.uid_store(uid.to_string(), "+FLAGS (\\Deleted)")
         .map_err(|e| format!("imap store: {e}"))?;
     s.uid_expunge(uid.to_string())
@@ -780,8 +797,7 @@ fn move_message_b(
 // Check whether uid exists in folder without downloading the message.
 fn message_exists_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<bool, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    s.select(folder)
-        .map_err(|e| format!("imap select: {e}"))?;
+    s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(UID)")
         .map_err(|e| format!("imap fetch: {e}"))?;
@@ -855,6 +871,12 @@ impl<S: Read + Write> Smtp<S> {
     }
 }
 
+fn envelope_addr_ok(addr: &str) -> bool {
+    !addr.is_empty()
+        && addr.len() <= 254
+        && addr.chars().all(|c| matches!(c, 'a'..='z' | 'A'..='Z' | '0'..='9' | '.' | '@' | '_' | '-' | '+'))
+}
+
 fn send_b(
     email: &str,
     password: &str,
@@ -862,6 +884,14 @@ fn send_b(
     to: &[String],
     rfc822: &[u8],
 ) -> Result<(), String> {
+    if !envelope_addr_ok(from) {
+        return Err("smtp: invalid mailFrom address".to_string());
+    }
+    for rcpt in to {
+        if !envelope_addr_ok(rcpt) {
+            return Err("smtp: invalid rcptTo address".to_string());
+        }
+    }
     let tcp = TcpStream::connect(("127.0.0.1", 587)).map_err(|e| format!("smtp connect: {e}"))?;
     let mut s = Smtp {
         reader: BufReader::new(tcp),
@@ -1013,12 +1043,18 @@ fn rename_folder_b(
     from: &str,
     to: &str,
 ) -> Result<(), String> {
+    if !imap_mailbox_ok(from) || !imap_mailbox_ok(to) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     let mut s = SessionGuard::new(connect(email, password)?);
     s.rename(from, to).map_err(|e| format!("imap rename: {e}"))?;
     Ok(())
 }
 
 fn delete_folder_b(email: &str, password: &str, folder: &str) -> Result<(), String> {
+    if !imap_mailbox_ok(folder) {
+        return Err("imap: invalid mailbox name".to_string());
+    }
     let mut s = SessionGuard::new(connect(email, password)?);
     s.delete(folder).map_err(|e| format!("imap delete: {e}"))?;
     Ok(())
