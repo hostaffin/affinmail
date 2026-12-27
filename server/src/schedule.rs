@@ -508,7 +508,7 @@ fn parse_future(ts: &str) -> Result<DateTime<Utc>, String> {
 async fn connect_or_500() -> Result<Client, Response> {
     provision_db::connect_db()
         .await
-        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, format!("database unavailable: {e}")))
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, crate::routes::db_error(e)))
 }
 
 /// POST /jmap/scheduled — create a scheduled message.
@@ -561,7 +561,7 @@ pub async fn create_scheduled(
         .await
     {
         Ok(r) => r,
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("could not schedule: {e}")),
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, crate::routes::db_error(e)),
     };
     (StatusCode::CREATED, Json(json!({ "scheduled": row_from(&row).to_json() }))).into_response()
 }
@@ -589,7 +589,7 @@ pub async fn list_scheduled(State(state): State<AppState>, headers: HeaderMap) -
         .await
     {
         Ok(r) => r,
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("could not list: {e}")),
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, crate::routes::db_error(e)),
     };
     let list: Vec<Value> = rows.iter().map(|r| row_from(r).to_json()).collect();
     Json(json!({ "list": list })).into_response()
@@ -662,7 +662,7 @@ pub async fn update_scheduled(
     {
         Ok(Some(r)) => r,
         Ok(None) => return err(StatusCode::NOT_FOUND, "scheduled message not found"),
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("could not update: {e}")),
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, crate::routes::db_error(e)),
     };
     Json(json!({ "scheduled": row_from(&row).to_json() })).into_response()
 }
@@ -694,7 +694,7 @@ pub async fn cancel_scheduled(
         .await
     {
         Ok(n) => n,
-        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("could not cancel: {e}")),
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, crate::routes::db_error(e)),
     };
     if changed == 0 {
         return err(StatusCode::NOT_FOUND, "scheduled message not found");
