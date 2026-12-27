@@ -1078,9 +1078,16 @@ pub async fn list_mcp_tokens(
 // DELETE /api/v1/client/mailboxes/:id/mcp/tokens/:tid
 pub async fn revoke_mcp_token(
     State(state): State<AppState>,
-    Path((_id, tid)): Path<(String, String)>,
+    Path((id, tid)): Path<(String, String)>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let mut tokens = state.mcp_tokens.write().unwrap();
+    let mine = tokens.values().any(|t| t.mailbox_id == id);
+    if !mine {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse::new(404, "Token not found for this mailbox")),
+        ));
+    }
     if tokens.remove(&tid).is_some() {
         Ok(Json(json!({ "revoked": tid })))
     } else {
@@ -1145,9 +1152,16 @@ pub async fn list_app_passwords(
 // DELETE /api/v1/client/mailboxes/:id/app-passwords/:pid
 pub async fn delete_app_password(
     State(state): State<AppState>,
-    Path((_id, pid)): Path<(String, String)>,
+    Path((id, pid)): Path<(String, String)>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let mut list = state.app_passwords.write().unwrap();
+    let mine = list.values().any(|p| p.mailbox_id == id);
+    if !mine {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse::new(404, "App password not found for this mailbox")),
+        ));
+    }
     if list.remove(&pid).is_some() {
         Ok(Json(json!({ "deleted": pid })))
     } else {
@@ -1871,31 +1885,36 @@ mod export_tests {
 /// GET /api/v1/client/mailboxes/{id}/export/{job_id} — F-096: job status + download.
 pub async fn get_export_job(
     State(state): State<AppState>,
-    Path((_id, job_id)): Path<(String, String)>,
+    Path((id, job_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
-    let job = state.export_jobs.read().unwrap().get(&job_id).cloned();
-    match job {
-        Some(j) => {
-            if let Some(path) = j.file_path {
-                if tokio::fs::metadata(&path).await.is_ok() {
-                    let content = tokio::fs::read(&path).await.unwrap_or_default();
-                    Response::builder()
-                        .status(StatusCode::OK)
-                        .header(axum::http::header::CONTENT_TYPE, "application/octet-stream")
-                        .body(axum::body::Body::from(content))
-                        .unwrap()
-                } else {
-                    Response::builder()
-                        .status(StatusCode::NOT_FOUND)
-                        .header(axum::http::header::CONTENT_TYPE, "application/json")
-                        .body(axum::body::Body::from(serde_json::to_vec(&json!({ "error": { "code": 404, "message": "Export file not found" } })).unwrap()))
-                        .unwrap()
-                }
+    let job = {
+        let jobs = state.export_jobs.read().unwrap();
+        jobs.get(&job_id).and_then(|j| if j.mailbox_id == id { Some(j.clone()) } else { None })
+    };
+    let job = match job {
+        Some(j) => j,
+        None => {
+            return Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .body(axum::body::Body::from(serde_json::to_vec(&json!({ "error": { "code": 404, "message": "Export job not found" } })).unwrap()))
+                .unwrap()
+        }
+    };
+    match job.file_path {
+        Some(path) => {
+            if tokio::fs::metadata(&path).await.is_ok() {
+                let content = tokio::fs::read(&path).await.unwrap_or_default();
+                Response::builder()
+                    .status(StatusCode::OK)
+                    .header(axum::http::header::CONTENT_TYPE, "application/octet-stream")
+                    .body(axum::body::Body::from(content))
+                    .unwrap()
             } else {
                 Response::builder()
                     .status(StatusCode::NOT_FOUND)
                     .header(axum::http::header::CONTENT_TYPE, "application/json")
-                    .body(axum::body::Body::from(serde_json::to_vec(&json!({ "error": { "code": 404, "message": "Export job not found" } })).unwrap()))
+                    .body(axum::body::Body::from(serde_json::to_vec(&json!({ "error": { "code": 404, "message": "Export file not found" } })).unwrap()))
                     .unwrap()
             }
         }
