@@ -3348,12 +3348,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <td className={T.actions}>
                               <button
                                 className={btn('outline', 'xs')}
+                                aria-label="Rotate API key"
                                 onClick={() => void handleRotateApiKey(k.id)}
                               >
                                 <RotateCw className="w-3 h-3" />
                               </button>
                               <button
                                 className={btn('danger', 'xs')}
+                                aria-label="Delete API key"
                                 onClick={() => void handleDeleteApiKey(k.id)}
                               >
                                 <Trash2 className="w-3 h-3" />

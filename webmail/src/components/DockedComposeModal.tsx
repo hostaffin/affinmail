@@ -614,6 +614,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
             {showCc && (
               <RecipientRow
                 label="Cc"
+                placeholder="Cc"
                 field="cc"
                 chips={ccChips}
                 onRemoveChip={(idx) => setCcChips((prev) => prev.filter((_, i) => i !== idx))}
@@ -626,6 +627,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
             {showBcc && (
               <RecipientRow
                 label="Bcc"
+                placeholder="Bcc"
                 field="bcc"
                 chips={bccChips}
                 onRemoveChip={(idx) => setBccChips((prev) => prev.filter((_, i) => i !== idx))}

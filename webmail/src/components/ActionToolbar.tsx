@@ -139,10 +139,20 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <div className="relative flex items-center mr-0.5 sm:mr-1 shrink-0" ref={selectMenuRef}>
             <div className="flex items-center rounded-lg hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] p-1 transition-colors">
               <div
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center cursor-pointer [&>div]:pointer-events-none"
+                role="button"
+                tabIndex={0}
+                aria-label="Select all conversations"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center cursor-pointer [&>div]:pointer-events-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmail-blue"
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleSelectAll();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onToggleSelectAll();
+                  }
                 }}
               >
                 <GmailCheckbox
