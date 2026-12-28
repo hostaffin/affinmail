@@ -14,10 +14,10 @@
 //! dependency tree and none is worth adding for a prototype — the PHP
 //! implementation is the reference if a real port is ever needed.
 
-use crate::state::AppState;
+use crate::{login_guard, state::AppState};
 use axum::{
     extract::{Multipart, Path, Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
 };
@@ -31,6 +31,22 @@ const MAX_UPLOAD_BYTES: usize = 50 * 1024 * 1024; // IMPORT_MAX_BYTES in PHP
 const MAX_MESSAGE_BYTES: usize = 25 * 1024 * 1024;
 const MAX_MESSAGES: usize = 10_000;
 const STALWART_URL: &str = "http://127.0.0.1:8080";
+
+/// Best-effort client IP for the import throttle.
+fn client_ip(headers: &HeaderMap) -> String {
+    headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|s| s.trim().to_string())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
 
 #[derive(Clone, Serialize)]
 pub struct ImportJob {
@@ -638,9 +654,25 @@ async fn read_upload(mut mp: Multipart) -> Result<(Vec<u8>, Option<String>, Opti
 
 pub async fn import_mbox(
     State(state): State<AppState>,
+    headers: HeaderMap,
     mp: Multipart,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
     let (file, email, folder, pass) = read_upload(mp).await?;
+    // F-092: brute-force throttle on import login attempts (same IP+email shape
+    // as the panel/domain login endpoints). A locked key still returns 429.
+    let throttle_key = format!("import|{}|{}", client_ip(&headers), email.as_deref().unwrap_or(""));
+    match state.login_throttle.check(&throttle_key) {
+        login_guard::Gate::Locked { .. } => {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"status":"error","error":"Too many import attempts; retry after 15m"})),
+            ));
+        }
+        login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
     let raw = String::from_utf8_lossy(&file).to_string();
     let messages = parse_mbox(&raw);
     run_import(&state, "mbox", &email.unwrap_or_default(), &folder.unwrap_or_default(), pass, messages).await
@@ -648,9 +680,25 @@ pub async fn import_mbox(
 
 pub async fn import_eml(
     State(state): State<AppState>,
+    headers: HeaderMap,
     mp: Multipart,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
     let (file, email, folder, pass) = read_upload(mp).await?;
+    // F-092: brute-force throttle on import login attempts (same IP+email shape
+    // as the panel/domain login endpoints).
+    let throttle_key = format!("import|{}|{}", client_ip(&headers), email.as_deref().unwrap_or(""));
+    match state.login_throttle.check(&throttle_key) {
+        login_guard::Gate::Locked { .. } => {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"status":"error","error":"Too many import attempts; retry after 15m"})),
+            ));
+        }
+        login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
     let raw = String::from_utf8_lossy(&file).to_string();
     let messages = parse_eml(&raw);
     run_import(&state, "eml", &email.unwrap_or_default(), &folder.unwrap_or_default(), pass, messages).await
