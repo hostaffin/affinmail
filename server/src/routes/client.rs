@@ -168,7 +168,27 @@ pub async fn client_dashboard(State(state): State<AppState>) -> impl IntoRespons
 pub async fn list_domain_mailboxes(
     State(state): State<AppState>,
     Path(domain): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    // F-034 IDOR: domain-session callers are scoped to their own domain only;
+    // admin sessions and API keys pass through unchanged.
+    let domain = domain.trim_end_matches('.').to_lowercase();
+    if let Some(auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        if let Some(session) = state.domain_sessions.read().unwrap().get(auth) {
+            if session.domain != domain {
+                return Err((
+                    StatusCode::FORBIDDEN,
+                    Json(ErrorResponse::new(403, "Domain scope mismatch")),
+                ));
+            }
+        }
+    }
+    if !crate::routes::valid_domain_name(&domain) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse::new(400, "invalid domain name")),
+        ));
+    }
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
             Ok(c) => c,
@@ -531,7 +551,27 @@ pub async fn change_mailbox_password(
 pub async fn list_aliases(
     State(state): State<AppState>,
     Path(domain): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    // F-034 IDOR: domain-session callers are scoped to their own domain only;
+    // admin sessions and API keys pass through unchanged.
+    let domain = domain.trim_end_matches('.').to_lowercase();
+    if let Some(auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        if let Some(session) = state.domain_sessions.read().unwrap().get(auth) {
+            if session.domain != domain {
+                return Err((
+                    StatusCode::FORBIDDEN,
+                    Json(ErrorResponse::new(403, "Domain scope mismatch")),
+                ));
+            }
+        }
+    }
+    if !crate::routes::valid_domain_name(&domain) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse::new(400, "invalid domain name")),
+        ));
+    }
     if crate::provision_db::database_configured() {
         let client = match crate::provision_db::connect_db().await {
             Ok(c) => c,
