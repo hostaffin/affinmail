@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use tokio_postgres::Client;
 use uuid::Uuid;
 
-use crate::{mail_imap, provision_db, state::AppState};
+use crate::{login_guard, mail_imap, provision_db, state::AppState};
 
 
 /// Parse `Authorization: Basic base64(email:password)`.
@@ -33,6 +33,29 @@ fn parse_basic(headers: &HeaderMap) -> Option<(String, String)> {
     let text = String::from_utf8(bytes).ok()?;
     let (email, password) = text.split_once(':')?;
     Some((email.to_string(), password.to_string()))
+}
+
+/// Best-effort client IP for the JMAP login throttle (same extraction as the
+/// panel/domain login routes: first x-forwarded-for hop, then x-real-ip).
+fn client_ip(headers: &HeaderMap) -> String {
+    headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|s| s.trim().to_string())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+/// Throttle key for a JMAP mailbox login attempt (IP + email, same shape as
+/// the panel/domain keys). Split out so the key format is testable.
+fn jmap_throttle_key(ip: &str, email: &str) -> String {
+    format!("jmap|{ip}|{}", email.trim().to_lowercase())
 }
 
 /// True when the email is a real mailbox in mail_users (DATABASE_URL path).
@@ -124,12 +147,25 @@ pub async fn authenticate_credentials_with_state(
         let real = resolve_vault_password(&email).await?;
         return Some((email, real));
     }
-    // Normal path: verify against Dovecot, keeping the always-run checks (F2).
+    // Normal path: this is the webmail mailbox login (HTTP Basic). Throttle by
+    // IP + email before touching Dovecot, same semantics as panel/domain login
+    // (F1). A locked key still answers 401 rather than leaking the lock state.
+    let throttle_key = jmap_throttle_key(&client_ip(headers), &email);
+    match state.login_throttle.check(&throttle_key) {
+        login_guard::Gate::Locked { .. } => return None,
+        login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
+    // Verify against Dovecot, keeping the always-run checks (F2).
     let existed = mailbox_exists(&email).await;
     let creds_ok = verify_credentials(&email, &password).await;
     if !existed || !creds_ok {
+        state.login_throttle.record_failure(&throttle_key);
         return None;
     }
+    state.login_throttle.record_success(&throttle_key);
     Some((email, password))
 }
 
@@ -2789,6 +2825,44 @@ fn eval_path(base: &Value, path: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jmap_throttle_key_is_ip_and_lowercased_email() {
+        assert_eq!(
+            jmap_throttle_key("203.0.113.9", "  Bob@Example.COM "),
+            "jmap|203.0.113.9|bob@example.com"
+        );
+    }
+
+    #[test]
+    fn client_ip_prefers_first_x_forwarded_for_hop() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("203.0.113.9, 10.0.0.1"),
+        );
+        assert_eq!(client_ip(&headers), "203.0.113.9");
+    }
+
+    #[test]
+    fn client_ip_falls_back_to_x_real_ip_then_unknown() {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-real-ip", HeaderValue::from_static("198.51.100.7"));
+        assert_eq!(client_ip(&headers), "198.51.100.7");
+        assert_eq!(client_ip(&HeaderMap::new()), "unknown");
+    }
+
+    #[test]
+    fn jmap_locks_the_throttle_key_like_other_logins() {
+        use crate::login_guard::{Gate, LoginThrottle};
+        let t = LoginThrottle::new();
+        let key = jmap_throttle_key("203.0.113.9", "bob@example.com");
+        for _ in 0..crate::login_guard::MAX_FAILURES {
+            assert!(matches!(t.check(&key), Gate::Allow { .. }));
+            t.record_failure(&key);
+        }
+        assert!(matches!(t.check(&key), Gate::Locked { .. }));
+    }
 
     #[test]
     fn submission_target_reads_the_true_mailbox() {
