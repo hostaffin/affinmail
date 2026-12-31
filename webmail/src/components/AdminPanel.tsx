@@ -1953,7 +1953,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         topRight={
           <button
             onClick={onToggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition-colors duration-150 hover:bg-[#FAFAFA] dark:border-white/[0.12] dark:bg-transparent dark:text-[#A1A1AA] dark:hover:bg-white/[0.06]"
+            className="auth-icon-button inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition-[background-color,border-color,box-shadow] duration-150 hover:border-[#D4D4D8] hover:bg-[#FAFAFA] dark:border-white/[0.12] dark:bg-transparent dark:text-[#A1A1AA] dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
             title="Toggle theme"
             aria-label="Toggle theme"
           >
@@ -1977,7 +1977,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <label className={authLabelClass} htmlFor="admin-username">
               Username
             </label>
-            <div className={`${authFieldClass} ${authError ? 'border-[#FCA5A5] dark:border-[#7F1D1D]' : ''}`}>
+            <div className={`${authFieldClass} ${authError ? 'auth-field-error' : ''}`}>
               <input
                 id="admin-username"
                 type="text"
@@ -1996,7 +1996,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <label className={authLabelClass} htmlFor="admin-password">
               Password
             </label>
-            <div className={`${authFieldClass} ${authError ? 'border-[#FCA5A5] dark:border-[#7F1D1D]' : ''}`}>
+            <div className={`${authFieldClass} ${authError ? 'auth-field-error' : ''}`}>
               <input
                 id="admin-password"
                 type="password"
@@ -2034,7 +2034,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             onClick={onSwitchToWebmail}
-            className="font-medium text-[#09090B] underline-offset-4 transition-colors duration-150 hover:underline dark:text-white"
+            className="auth-link rounded-sm font-medium text-[#09090B] underline-offset-4 transition-[color,box-shadow] duration-150 hover:underline dark:text-white"
           >
             Back to webmail
           </button>

@@ -60,7 +60,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <div>
           <label className={authLabelClass} htmlFor="webmail-email">Email</label>
-          <div className={authFieldClass}>
+          <div className={`${authFieldClass} ${error ? 'auth-field-error' : ''}`}>
             <input
               id="webmail-email"
               type="email"
@@ -76,7 +76,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
 
         <div>
           <label className={authLabelClass} htmlFor="webmail-password">Password</label>
-          <div className={authFieldClass}>
+          <div className={`${authFieldClass} ${error ? 'auth-field-error' : ''}`}>
             <input
               id="webmail-password"
               type={showPassword ? 'text' : 'password'}
@@ -91,7 +91,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               title={showPassword ? 'Hide password' : 'Show password'}
-              className="shrink-0 rounded-md p-1 text-[#71717A] transition-colors duration-150 hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-white"
+              className="auth-icon-button shrink-0 rounded-md p-1 text-[#71717A] transition-[color,box-shadow] duration-150 hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-white"
             >
               {showPassword ? (
                 <EyeOff aria-hidden="true" className="h-4 w-4 stroke-[1.5]" />
@@ -112,7 +112,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           />
           <span
             aria-hidden="true"
-            className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-150 peer-focus-visible:ring-4 peer-focus-visible:ring-[#09090B]/15 dark:peer-focus-visible:ring-white/25 ${
+            className={`auth-checkbox-box grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-[border-color,background-color,box-shadow] duration-150 ${
               remember
                 ? 'border-[#18181B] bg-[#18181B] dark:border-[#FAFAFA] dark:bg-[#FAFAFA]'
                 : 'border-[#D4D4D8] bg-white group-hover:border-[#A1A1AA] dark:border-white/25 dark:bg-transparent dark:group-hover:border-white/50'

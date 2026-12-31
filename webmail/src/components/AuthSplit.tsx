@@ -33,7 +33,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
   topRight,
   children,
 }) => (
-  <div className="adm-root grid min-h-dvh w-full grid-cols-1 bg-white font-[system-ui,-apple-system,'Segoe_UI',Roboto,sans-serif] text-[#09090B] dark:bg-[#09090B] dark:text-[#FAFAFA] lg:grid-cols-2">
+  <div className="auth-split adm-root grid min-h-dvh w-full grid-cols-1 bg-white font-[system-ui,-apple-system,'Segoe_UI',Roboto,sans-serif] text-[#09090B] dark:bg-[#09090B] dark:text-[#FAFAFA] lg:grid-cols-2">
     {/* ------------------------------------------------ form pane */}
     <section className="relative flex min-h-dvh flex-col px-6 py-6 sm:px-10 lg:px-14">
       <header className="flex items-center justify-between gap-4">
@@ -53,9 +53,9 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
 
       <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-[#71717A] dark:text-[#A1A1AA]">
         <span>© 2026 AffinMail</span>
-        <a href="#" className="transition-colors duration-150 hover:text-[#09090B] dark:hover:text-white">Privacy</a>
-        <a href="#" className="transition-colors duration-150 hover:text-[#09090B] dark:hover:text-white">Terms</a>
-        <a href="#" className="transition-colors duration-150 hover:text-[#09090B] dark:hover:text-white">Help</a>
+        <a href="#" className="auth-link rounded-sm transition-[color,box-shadow] duration-150 hover:text-[#09090B] dark:hover:text-white">Privacy</a>
+        <a href="#" className="auth-link rounded-sm transition-[color,box-shadow] duration-150 hover:text-[#09090B] dark:hover:text-white">Terms</a>
+        <a href="#" className="auth-link rounded-sm transition-[color,box-shadow] duration-150 hover:text-[#09090B] dark:hover:text-white">Help</a>
       </footer>
     </section>
 
@@ -130,13 +130,13 @@ export const authLabelClass =
   'mb-1.5 block text-[11.5px] font-medium text-[#3F3F46] dark:text-[#D4D4D8]';
 
 export const authFieldClass =
-  'flex h-10 items-center gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 transition-[border-color,box-shadow] duration-150 focus-within:border-[#A1A1AA] focus-within:ring-4 focus-within:ring-[#09090B]/[0.06] dark:border-white/[0.12] dark:bg-white/[0.03] dark:focus-within:border-white/40 dark:focus-within:ring-white/[0.08]';
+  'auth-field flex h-10 items-center gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 transition-[border-color,box-shadow] duration-150 dark:border-white/[0.12] dark:bg-white/[0.03]';
 
 export const authInputClass =
-  'min-w-0 flex-1 bg-transparent text-[14px] text-[#09090B] outline-none placeholder:text-[#A1A1AA] dark:text-[#FAFAFA] dark:placeholder:text-[#71717A]';
+  'auth-input min-w-0 flex-1 appearance-none border-0 bg-transparent text-[14px] text-[#09090B] shadow-none outline-none ring-0 placeholder:text-[#A1A1AA] focus:border-0 focus:shadow-none focus:outline-none focus:ring-0 dark:text-[#FAFAFA] dark:placeholder:text-[#71717A]';
 
 export const authButtonClass =
-  'flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#18181B] text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#09090B]/15 dark:bg-[#FAFAFA] dark:text-[#09090B] dark:hover:bg-white dark:focus-visible:ring-white/25';
+  'auth-primary flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#18181B] text-[14px] font-medium text-white transition-[background-color,box-shadow] duration-150 hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-0 dark:bg-[#FAFAFA] dark:text-[#09090B] dark:hover:bg-white';
 
 export const authErrorClass =
   'flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13px] leading-relaxed text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#450A0A]/40 dark:text-[#FCA5A5]';

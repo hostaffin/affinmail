@@ -77,6 +77,74 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
+/* Auth split pages: suppress the global blue outline / DaisyUI-style rings.
+   The field wrapper (or the control itself) shows exactly one indicator. */
+.auth-split :where(button, a, input, select, textarea):focus,
+.auth-split :where(button, a, input, select, textarea):focus-visible,
+.auth-split .input:focus,
+.auth-split .input:focus-visible {
+  outline: none !important;
+  box-shadow: none;
+}
+.auth-split .auth-field { box-shadow: none; }
+.auth-split .auth-field:hover { border-color: #D4D4D8; }
+.dark .auth-split .auth-field:hover { border-color: rgba(255, 255, 255, 0.25); }
+.auth-split .auth-field:focus-within {
+  border-color: #18181B;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+}
+.dark .auth-split .auth-field:focus-within {
+  border-color: #FAFAFA;
+  box-shadow: 0 0 0 3px rgba(250, 250, 250, 0.14);
+}
+.auth-split .auth-field.auth-field-error { border-color: #DC2626; }
+.dark .auth-split .auth-field.auth-field-error { border-color: #F87171; }
+.auth-split .auth-field.auth-field-error:focus-within {
+  border-color: #DC2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.10);
+}
+.dark .auth-split .auth-field.auth-field-error:focus-within {
+  border-color: #F87171;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16);
+}
+.auth-split .auth-input,
+.auth-split .auth-input:focus,
+.auth-split .auth-input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.auth-split .auth-input:-webkit-autofill,
+.auth-split .auth-input:-webkit-autofill:hover,
+.auth-split .auth-input:-webkit-autofill:focus,
+.auth-split .auth-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #09090B;
+  caret-color: #09090B;
+  box-shadow: inset 0 0 0 1000px #FFFFFF !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+.dark .auth-split .auth-input:-webkit-autofill,
+.dark .auth-split .auth-input:-webkit-autofill:hover,
+.dark .auth-split .auth-input:-webkit-autofill:focus,
+.dark .auth-split .auth-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #FAFAFA;
+  caret-color: #FAFAFA;
+  box-shadow: inset 0 0 0 1000px #09090B !important;
+}
+.auth-split .auth-primary:focus-visible,
+.auth-split .auth-icon-button:focus-visible,
+.auth-split .auth-link:focus-visible,
+.auth-split input[type="checkbox"]:focus-visible + .auth-checkbox-box {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.12);
+}
+.dark .auth-split .auth-primary:focus-visible,
+.dark .auth-split .auth-icon-button:focus-visible,
+.dark .auth-split .auth-link:focus-visible,
+.dark .auth-split input[type="checkbox"]:focus-visible + .auth-checkbox-box {
+  box-shadow: 0 0 0 3px rgba(250, 250, 250, 0.22);
+}
+
 /* Initial Splash Screen */
 #initial-splash {
   position: fixed;
