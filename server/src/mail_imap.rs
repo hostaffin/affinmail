@@ -751,6 +751,17 @@ fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), Stri
     Ok(())
 }
 
+/// IMAP flag atom: system flags carry a leading backslash (\\Seen, \\Flagged,
+/// \\Draft); custom keywords are plain atoms. Rejecting the backslash made
+/// every keyword update (star/snooze/read) fail server-side.
+fn imap_flag_ok(flag: &str) -> bool {
+    let atom = flag.strip_prefix('\\').unwrap_or(flag);
+    !atom.is_empty()
+        && atom
+            .chars()
+            .all(|c| matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9' | '$' | '-' | '_'))
+}
+
 fn set_flag_b(
     email: &str,
     password: &str,
@@ -759,9 +770,7 @@ fn set_flag_b(
     flag: &str,
     add: bool,
 ) -> Result<(), String> {
-    if flag.is_empty()
-        || !flag.chars().all(|c| matches!(c, 'A'..='Z' | 'a'..='z' | '0'..='9' | '$' | '-' | '_'))
-    {
+    if !imap_flag_ok(flag) {
         return Err("imap: invalid flag".to_string());
     }
     let mut s = SessionGuard::new(connect(email, password)?);
@@ -1253,5 +1262,15 @@ mod search_tests {
         assert_eq!(crit, "KEYWORD $snoozed");
         let crit = build_search_criteria(&[], Some("bad) UID 1"));
         assert_eq!(crit, "KEYWORD badUID1");
+    }
+    #[test]
+    fn system_flags_with_backslash_are_valid() {
+        for flag in [r"\Seen", r"\Flagged", r"\Draft", r"\Answered", r"\Deleted"] {
+            assert!(imap_flag_ok(flag), "{flag}");
+        }
+        assert!(imap_flag_ok("$snoozed"));
+        assert!(!imap_flag_ok(""));
+        assert!(!imap_flag_ok(r"\"));
+        assert!(!imap_flag_ok(r"Seen) (\Deleted"));
     }
 }

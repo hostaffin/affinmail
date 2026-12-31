@@ -53,6 +53,7 @@ import {
 } from './lib/scheduled';
 import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
 import { apiErrorMessage } from './lib/adminApi';
+import { folderQueryScope, LatestRequest } from './lib/threadQuery';
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
@@ -345,6 +346,7 @@ export const App: React.FC = () => {
   const [composeInitialBody, setComposeInitialBody] = useState<string | undefined>(undefined);
   const [composeInitialHtml, setComposeInitialHtml] = useState<string | undefined>(undefined);
   const [composeDraftId, setComposeDraftId] = useState<string | undefined>(undefined);
+  const isComposeOpenRef = useRef(false);
 
   // Scheduled send view state
   const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
@@ -433,12 +435,29 @@ export const App: React.FC = () => {
     };
   }, [authEmail, addToast, loadMailboxes]);
 
+  // Refreshes are slow and overlap (folder switches, search debounce, SSE).
+  // Only the latest one may apply, or a stale Drafts result lands in Starred.
+  const refreshGuardRef = useRef(new LatestRequest());
+
   const refreshThreads = useCallback(async () => {
     if (!authEmail) return;
+    const token = refreshGuardRef.current.begin();
     try {
       const list = await loadMailboxes();
       const byId = folderIdMap(list);
-
+      const searching = Boolean(
+        debouncedSearch || searchFrom.trim() || searchTo.trim() ||
+        searchSubject.trim() || searchAfter.trim() || searchBefore.trim()
+      );
+      const scope = folderQueryScope(list, currentFolder, currentCustomFolder, searching);
+      if (scope.missingMailbox) {
+        if (refreshGuardRef.current.isLatest(token)) {
+          setThreads([]);
+          setTotalThreads(0);
+          setSelectedThreadIds(new Set());
+        }
+        return;
+      }
       const page = await queryEmailsPage({
         text: debouncedSearch || undefined,
         from: searchFrom.trim() || undefined,
@@ -446,17 +465,20 @@ export const App: React.FC = () => {
         subject: searchSubject.trim() || undefined,
         after: searchAfter.trim() || undefined,
         before: searchBefore.trim() || undefined,
-        // A custom folder is addressed directly by its IMAP name; role folders
-        // resolve through the mailbox list.
-        mailboxId: currentCustomFolder ?? mailboxForFolder(list, currentFolder),
-        keyword: currentCustomFolder ? undefined : keywordForFolder(currentFolder),
+        mailboxId: scope.mailboxId,
+        keyword: scope.keyword,
         limit: PAGE_SIZE,
         position: pagePosition,
       });
+      if (!refreshGuardRef.current.isLatest(token)) return;
       setThreads(page.emails.map((e) => toThread(e, byId)));
       setTotalThreads(page.total);
       setSelectedThreadIds(new Set());
     } catch (err) {
+      if (!refreshGuardRef.current.isLatest(token)) return;
+      // Never leave the previous folder's rows under this folder's name.
+      setThreads([]);
+      setTotalThreads(0);
       addToast(err instanceof Error ? err.message : 'Sync failed', 'error');
     }
   }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore, pagePosition, loadMailboxes, addToast]);
@@ -480,6 +502,10 @@ export const App: React.FC = () => {
     setComparePicking(false);
     setCursorIndex(0);
     setPagePosition(0);
+    // Drop the previous folder/search rows immediately; the refresh refills.
+    setThreads([]);
+    setTotalThreads(0);
+    setSelectedThreadIds(new Set());
   }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore]);
 
   useEffect(() => {
@@ -926,10 +952,11 @@ export const App: React.FC = () => {
       attachments: msg.attachments,
     });
     addToast('Message sent', 'success');
-    // Sending a resumed draft must not leave the original behind in Drafts.
-    if (composeDraftId) {
+    // Sending a resumed/autosaved draft must not leave it behind in Drafts.
+    const sentDraftId = msg.draftId ?? composeDraftId;
+    if (sentDraftId) {
       try {
-        await discardDraft(composeDraftId);
+        await discardDraft(sentDraftId);
       } catch {
         // Best-effort: the server also removes the submitted draft.
       }
@@ -957,8 +984,9 @@ export const App: React.FC = () => {
     addToast(`Scheduled for ${formatScheduleLabel(sendAt)}`, 'success');
     setScheduledMessages((prev) => [...prev, created].sort((a, b) => a.sendAt.localeCompare(b.sendAt)));
     // A scheduled message is no longer a draft.
-    if (composeDraftId) {
-      discardDraft(composeDraftId).catch(() => undefined);
+    const scheduledDraftId = msg.draftId ?? composeDraftId;
+    if (scheduledDraftId) {
+      discardDraft(scheduledDraftId).catch(() => undefined);
       setComposeDraftId(undefined);
     }
     if (currentFolder === 'scheduled') await refreshScheduled();
@@ -1005,7 +1033,9 @@ export const App: React.FC = () => {
         { to, cc, bcc, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody, attachments: msg.attachments },
         draftId
       );
-      setComposeDraftId(id);
+      // A save finishing after Save & close must not resurrect the draft id,
+      // or the next new compose would replace that saved draft.
+      if (isComposeOpenRef.current) setComposeDraftId(id);
       if (!options?.silent) addToast('Draft saved', 'info');
       // Keep the Drafts count truthful; refresh the list only when viewing it.
       if (currentFolder === 'drafts') await refreshThreads();
@@ -1114,7 +1144,7 @@ export const App: React.FC = () => {
     try {
       await renameMailbox(id, trimmed);
       await loadMailboxes();
-      if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
+      if (currentCustomFolder === id) navigate({ kind: 'mail', folder: 'inbox', customFolder: trimmed });
       addToast(`Folder renamed to "${trimmed}"`, 'success');
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not rename folder', 'error');
@@ -1133,7 +1163,7 @@ export const App: React.FC = () => {
         try {
           await deleteMailbox(id);
           await loadMailboxes();
-          if (currentFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
+          if (currentCustomFolder === id) navigate({ kind: 'mail', folder: 'inbox' });
           addToast(`Folder "${id}" deleted`, 'info');
         } catch (err) {
           addToast(err instanceof Error ? err.message : 'Could not delete folder', 'error');
@@ -1292,6 +1322,11 @@ export const App: React.FC = () => {
           setPagePosition(0);
           refreshThreads();
         }}
+        onSearchSubmit={() => {
+          setDebouncedSearch(searchQuery.trim());
+          setPagePosition(0);
+          if (view !== 'mail') navigate({ kind: 'mail', folder: currentFolder, customFolder: currentCustomFolder ?? undefined });
+        }}
         searchInputRef={searchInputRef}
         user={currentUser}
         quota={quota}
@@ -1312,6 +1347,7 @@ export const App: React.FC = () => {
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Navigation Sidebar */}
         <NavigationSidebar
+          activeView={view}
           currentFolder={currentFolder}
           onSelectFolder={(folder) => {
             navigate({ kind: 'mail', folder });
@@ -1322,7 +1358,7 @@ export const App: React.FC = () => {
             setActiveThread(null);
             setView('mail');
           }}
-          onOpenCompose={() => setIsComposeOpen(true)}
+          onOpenCompose={() => { isComposeOpenRef.current = true; setIsComposeOpen(true); }}
           unreadCount={unreadCount}
           draftCount={mailboxes.find((m) => m.role === 'drafts')?.totalEmails}
           sentCount={mailboxes.find((m) => m.role === 'sent')?.totalEmails}
@@ -1344,7 +1380,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
-        <main className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E0E2E7] dark:border-[#333538]">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E0E2E7] dark:border-[#333538]">
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />
           ) : view === 'contacts' ? (
@@ -1526,6 +1562,7 @@ export const App: React.FC = () => {
       <DockedComposeModal
         isOpen={isComposeOpen}
         onClose={() => {
+          isComposeOpenRef.current = false;
           setIsComposeOpen(false);
           setComposeInitialTo(undefined);
           setComposeInitialCc(undefined);
@@ -1582,32 +1619,3 @@ export const App: React.FC = () => {
     </div>
   );
 };
-
-/** Maps a sidebar folder to a JMAP mailbox id for server-side filtering. */
-function mailboxForFolder(mailboxes: JmapMailbox[], folder: MailboxFolderId): string | undefined {
-  const role: Partial<Record<MailboxFolderId, string>> = {
-    inbox: 'inbox',
-    sent: 'sent',
-    drafts: 'drafts',
-    trash: 'trash',
-    spam: 'junk',
-    archive: 'archive',
-  };
-  const wanted = role[folder];
-  return wanted ? mailboxes.find((m) => m.role === wanted)?.id : undefined;
-}
-
-function keywordForFolder(folder: MailboxFolderId): string | undefined {
-  switch (folder) {
-    case 'starred':
-      return '$flagged';
-    case 'snoozed':
-      return '$snoozed';
-    case 'important':
-      return '$important';
-    case 'scheduled':
-      return '$scheduled';
-    default:
-      return undefined;
-  }
-}

@@ -26,6 +26,7 @@ import { MailboxFolderId, PlanQuota } from '../types';
 import type { JmapMailbox } from '../lib/jmap';
 
 interface NavigationSidebarProps {
+  activeView?: string;
   currentFolder: MailboxFolderId;
   onSelectFolder: (folder: MailboxFolderId) => void;
   selectedLabel: string | null;
@@ -55,6 +56,7 @@ const ACTIVE_ROW = 'bg-[#D3E3FD] dark:bg-[#004A77] font-medium text-[#001D35] da
 const IDLE_ROW = 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 font-normal';
 
 export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
+  activeView = 'mail',
   currentFolder,
   onSelectFolder,
   selectedLabel,
@@ -119,7 +121,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
   const renderFolderButton = (folder: { id: MailboxFolderId; name: string; icon: React.ComponentType<{ className?: string }>; count?: number }, isMini = false) => {
     const Icon = folder.icon;
-    const isActive = currentFolder === folder.id && selectedLabel === null;
+    const isActive = activeView === 'mail' && !currentCustomFolder && currentFolder === folder.id && selectedLabel === null;
 
     if (isMini) {
       return (
@@ -251,10 +253,11 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         {/* Workspace apps */}
         <div className={`mt-4 pt-2 border-t border-gmail-border dark:border-gmail-dark-border ${isMini ? 'pr-0' : 'pr-3'}`}>
           {[
-            { name: 'Calendar', icon: CalendarDays, action: onOpenCalendar },
-            { name: 'Contacts', icon: Users, action: onOpenContacts },
-            { name: 'Import', icon: Upload, action: onOpenImport },
+            { name: 'Calendar', view: 'calendar', icon: CalendarDays, action: onOpenCalendar },
+            { name: 'Contacts', view: 'contacts', icon: Users, action: onOpenContacts },
+            { name: 'Import', view: 'import', icon: Upload, action: onOpenImport },
           ].map((app) => {
+            const isAppActive = activeView === app.view;
             const Icon = app.icon;
             if (isMini) {
               return (
@@ -264,7 +267,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                     app.action?.();
                     if (isOpenMobile) onCloseMobile?.();
                   }}
-                  className={`w-12 h-10 rounded-full mx-auto flex items-center justify-center ${IDLE_ROW} transition-colors`}
+                  className={`w-12 h-10 rounded-full mx-auto flex items-center justify-center ${isAppActive ? ACTIVE_ROW : IDLE_ROW} transition-colors`}
                   title={app.name}
                 >
                   <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -278,7 +281,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   app.action?.();
                   if (isOpenMobile) onCloseMobile?.();
                 }}
-                className={`w-full flex items-center gap-4 pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${IDLE_ROW}`}
+                className={`w-full flex items-center gap-4 pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${isAppActive ? ACTIVE_ROW : IDLE_ROW}`}
               >
                 <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 <span className="truncate">{app.name}</span>
@@ -336,7 +339,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                 <span className="pl-6 pr-4 text-xs text-[#8E918F]">No folders yet</span>
               )}
               {customFolders.map((folder) => {
-                const isActive = currentCustomFolder === folder.name;
+                const isActive = activeView === 'mail' && currentCustomFolder === folder.name;
                 const menuOpen = folderMenu === folder.id;
                 return (
                   <div key={folder.id} className="relative group">

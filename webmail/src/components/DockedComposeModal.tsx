@@ -26,6 +26,7 @@ import Underline from '@tiptap/extension-underline';
 import { ConfirmDialog } from './ConfirmDialog';
 import { validateAttachment, formatFileSize } from '../utils/attachmentValidator';
 import { Contact, searchContacts } from '../lib/collab';
+import { DraftSaveQueue } from '../lib/draftSaveQueue';
 import {
   formatScheduleLabel,
   isFuture,
@@ -41,6 +42,8 @@ export interface ComposePayload {
   body: string;
   htmlBody?: string;
   attachments: File[];
+  /** Autosaved/resumed draft backing this compose, so send can discard it. */
+  draftId?: string;
 }
 
 interface DockedComposeModalProps {
@@ -251,6 +254,8 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const draftIdRef = useRef<string | undefined>(undefined);
   const isSendingRef = useRef(false);
   const lastSavedSigRef = useRef<string>('');
+  const saveQueueRef = useRef(new DraftSaveQueue<ComposePayload>());
+  const sessionRef = useRef(0);
 
   const editor = useEditor({
     extensions: [StarterKit, Underline],
@@ -276,6 +281,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     }
     if (wasOpenRef.current) return;
     wasOpenRef.current = true;
+    sessionRef.current = saveQueueRef.current.beginSession();
 
     setToChips(splitAddressList(initialTo));
     setToInput('');
@@ -383,6 +389,8 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     setBody('');
     setAttachments([]);
     setDraftId(undefined);
+    draftIdRef.current = undefined;
+    lastSavedSigRef.current = '';
     setCustomSchedule('');
     editor?.commands.setContent('');
   };
@@ -407,18 +415,25 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     if (isSending) return;
     const sig = saveSignature();
     if (sig === lastSavedSigRef.current) return;
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
       if (isSendingRef.current) return;
-      try {
-        const id = await onSaveDraft(currentPayload(), draftIdRef.current, { silent: true });
-        if (id) {
-          draftIdRef.current = id;
-          setDraftId(id);
-        }
-        lastSavedSigRef.current = sig;
-      } catch {
-        // onSaveDraft reports failures; the dirty signature stays so it retries.
-      }
+      const session = sessionRef.current;
+      const payload = currentPayload();
+      // Serialized: overlapping autosaves replace the previous draft instead
+      // of each creating a duplicate copy in Drafts.
+      void saveQueueRef.current
+        .enqueue(payload, draftIdRef.current, (p, id) => onSaveDraft(p, id, { silent: true }))
+        .then((id) => {
+          if (!saveQueueRef.current.isCurrent(session)) return;
+          if (id) {
+            draftIdRef.current = id;
+            setDraftId(id);
+          }
+          lastSavedSigRef.current = sig;
+        })
+        .catch(() => {
+          // onSaveDraft reports failures; the dirty signature stays so it retries.
+        });
     }, 1500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -431,8 +446,12 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
       return;
     }
     setIsSending(true);
+    isSendingRef.current = true;
     try {
-      await onSend(payload);
+      // Let any in-flight autosave finish first, or it recreates a residual
+      // draft after the message is sent.
+      const savedId = await saveQueueRef.current.drain();
+      await onSend({ ...payload, draftId: savedId ?? draftIdRef.current });
       resetFields();
       onClose();
     } catch (err) {
@@ -442,20 +461,24 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     }
   };
 
-  const handleClose = async () => {
-    if (hasContent() && onSaveDraft) {
-      // Only save on close when autosave has not already captured this state.
-      if (saveSignature() !== lastSavedSigRef.current) {
-        try {
-          const id = await onSaveDraft(currentPayload(), draftIdRef.current);
+  const handleClose = () => {
+    if (hasContent() && onSaveDraft && saveSignature() !== lastSavedSigRef.current) {
+      const session = sessionRef.current;
+      const payload = currentPayload();
+      // Queue behind any in-flight autosave (no duplicate), but close now —
+      // Save & close must not wait on a slow IMAP round trip.
+      void saveQueueRef.current
+        .enqueue(payload, draftIdRef.current, (p, id) => onSaveDraft(p, id))
+        .then((id) => {
+          if (!saveQueueRef.current.isCurrent(session)) return;
           if (id) {
             draftIdRef.current = id;
             setDraftId(id);
           }
-        } catch {
+        })
+        .catch(() => {
           // onSaveDraft already reports failures.
-        }
-      }
+        });
     }
     onClose();
   };
@@ -506,8 +529,10 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     }
     setShowScheduleMenu(false);
     setIsSending(true);
+    isSendingRef.current = true;
     try {
-      await onScheduleSend(payload, sendAt);
+      const savedId = await saveQueueRef.current.drain();
+      await onScheduleSend({ ...payload, draftId: savedId ?? draftIdRef.current }, sendAt);
       resetFields();
       onClose();
     } catch (err) {
@@ -892,7 +917,10 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
         actionText="Discard"
         onConfirm={async () => {
           setConfirmDiscard(false);
-          if (draftId) onDiscardDraft?.(draftId);
+          // Drain pending autosaves first, or one recreates the discarded draft.
+          const savedId = await saveQueueRef.current.drain();
+          const id = savedId ?? draftIdRef.current ?? draftId;
+          if (id) onDiscardDraft?.(id);
           resetFields();
           onClose();
         }}

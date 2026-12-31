@@ -38,6 +38,7 @@ interface HeaderBarProps {
   onSearchAfterChange?: (q: string) => void;
   onSearchBeforeChange?: (q: string) => void;
   onRunAdvancedSearch?: () => void;
+  onSearchSubmit?: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   user: UserProfile;
   quota: PlanQuota | null;
@@ -66,6 +67,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onSearchAfterChange,
   onSearchBeforeChange,
   onRunAdvancedSearch,
+  onSearchSubmit,
   searchInputRef,
   user,
   quota,
@@ -156,7 +158,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           }`}
         >
           <button
-            onClick={() => searchInputRef.current?.focus()}
+            onClick={() => { if (searchQuery.trim()) onSearchSubmit?.(); else searchInputRef.current?.focus(); }}
             className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center shrink-0 rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
             title="Search"
             aria-label="Search"
@@ -169,6 +171,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSearchSubmit?.(); } }}
             placeholder="Search mail"
             aria-label="Search mail"
             className="w-full mx-2 bg-transparent border-none outline-none text-[#1F1F1F] dark:text-[#E3E3E3] placeholder-[#5E5E5E] dark:placeholder-[#8E918F] text-sm"

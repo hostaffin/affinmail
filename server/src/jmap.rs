@@ -511,25 +511,46 @@ fn imap_search_date(value: &str) -> Option<String> {
     Some(date.format("%d-%b-%Y").to_string())
 }
 
+/// Folders an Email/query searches: the named mailbox, or every mailbox
+/// when the filter has none (keyword folders like Starred/Snoozed and text
+/// search span the whole account). Defaulting to INBOX hid starred mail
+/// elsewhere and made global search silently inbox-only.
+fn query_folders(mailbox: Option<String>, all_folders: Vec<String>) -> Vec<String> {
+    match mailbox {
+        Some(folder) => vec![folder],
+        None => all_folders,
+    }
+}
+
 async fn email_query(email: &str, password: &str, args: &Value) -> Value {
     let (mailbox, fields, keyword) = flatten_filter(args.get("filter"));
-    let folder = mailbox.unwrap_or_else(|| "INBOX".to_string());
     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
     let position = args.get("position").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
 
-    let uids = mail_imap::search_fields(
-        email.to_string(),
-        password.to_string(),
-        folder.clone(),
-        fields,
-        keyword,
-    )
-    .await
-    .unwrap_or_default();
+    let all_folders = if mailbox.is_none() {
+        mail_imap::list_folders(email.to_string(), password.to_string())
+            .await
+            .map(|folders| folders.into_iter().map(|f| f.name).collect())
+            .unwrap_or_else(|_| vec!["INBOX".to_string()])
+    } else {
+        Vec::new()
+    };
+    let mut ids: Vec<String> = Vec::new();
+    for folder in query_folders(mailbox, all_folders) {
+        let uids = mail_imap::search_fields(
+            email.to_string(),
+            password.to_string(),
+            folder.clone(),
+            fields.clone(),
+            keyword.clone(),
+        )
+        .await
+        .unwrap_or_default();
+        ids.extend(uids.iter().map(|uid| format!("{}:{}", folder, uid)));
+    }
 
-    let total = uids.len();
-    let paged: Vec<u32> = uids.into_iter().skip(position).take(limit).collect();
-    let ids: Vec<String> = paged.iter().map(|uid| format!("{}:{}", folder, uid)).collect();
+    let total = ids.len();
+    let ids: Vec<String> = ids.into_iter().skip(position).take(limit).collect();
 
     json!({
         "accountId": email,
@@ -2966,6 +2987,20 @@ mod tests {
         assert_eq!(fields.len(), 2);
         assert!(fields.iter().any(|f| f.key == "FROM" && f.value == "alice"));
         assert!(fields.iter().any(|f| f.key == "SUBJECT" && f.value == "invoice"));
+    }
+
+    #[test]
+    fn query_without_mailbox_searches_all_folders() {
+        // Starred/Snoozed and text search send no inMailbox: every folder.
+        assert_eq!(
+            query_folders(None, vec!["INBOX".into(), "Drafts".into(), "Sent".into()]),
+            vec!["INBOX", "Drafts", "Sent"]
+        );
+        // A named mailbox stays scoped to that mailbox.
+        assert_eq!(
+            query_folders(Some("Junk".into()), vec!["INBOX".into()]),
+            vec!["Junk"]
+        );
     }
 
     #[test]

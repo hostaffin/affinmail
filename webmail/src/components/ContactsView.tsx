@@ -96,7 +96,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
           draft || selected ? 'hidden md:flex' : 'flex'
         } w-full md:w-80 shrink-0 border-r border-[#F2F4F7] dark:border-[#333538] flex-col min-h-0`}
       >
-        <div className="px-3 py-3 border-b border-[#F2F4F7] dark:border-[#333538] space-y-2">
+        <div className="px-3 py-3 border-b border-[#F2F4F7] dark:border-[#333538] space-y-2 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <BookUser aria-hidden="true" className="w-5 h-5 stroke-[1.5] shrink-0 text-[#444746] dark:text-[#C4C7C5]" />
