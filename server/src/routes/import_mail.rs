@@ -763,6 +763,10 @@ mod tests {
     /// legacy format. Skipped when the key file or DB is absent.
     #[test]
     fn vault_decrypt_php_vector() {
+        if vault_key().is_none() {
+            // No VAULT_KEY configured (env or api/.env): nothing to verify.
+            return;
+        }
         let blob = "HnQYRUGfhiCqs8Aq.TZXPFlod3VtWDrWZvVNFMg==.bvfd438aZw6jM/kHr7Ta";
         match vault_decrypt(blob) {
             Ok(p) => assert!(!p.is_empty(), "decrypted to empty string"),
