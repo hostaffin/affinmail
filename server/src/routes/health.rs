@@ -23,10 +23,26 @@ async fn extract_api_key(
     api_keys.get(token).map(|k| k.id.clone())
 }
 
-/// GET /api/v1/health — public liveness only (F8). Component detail
-/// (DB/Redis/Stalwart) is exposed on the authenticated stats endpoints.
+/// GET /api/v1/health — public liveness only (F8). Component detail is
+/// exposed on the authenticated /health/detail endpoint below.
 pub async fn health_check(State(_state): State<AppState>) -> impl IntoResponse {
     Json(json!({ "status": "ok" }))
+}
+
+/// GET /api/v1/health/detail — authenticated component health for the
+/// admin dashboard: PostgreSQL, Redis, and the mail stack
+/// (Postfix + Dovecot + Rspamd). Behind auth_guard; the public
+/// /health route above stays liveness-only.
+pub async fn health_detail() -> impl IntoResponse {
+    Json(json!({
+        "service": "AffinMail API",
+        "version": env!("CARGO_PKG_VERSION"),
+        "checks": {
+            "postgres": crate::stats::pg_ok().await,
+            "redis": crate::stats::probe_redis_public().await,
+            "mail": crate::stats::probe_mail_public().await
+        }
+    }))
 }
 
 pub async fn stats_overview(

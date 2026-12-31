@@ -46,7 +46,7 @@ async fn node_json(state: &AppState, n: &ServerNode) -> Value {
         (
             json!({
                 "services": {
-                    "stalwart": crate::stats::probe_stalwart_public().await,
+                    "mail": crate::stats::probe_mail_public().await,
                     "redis": crate::stats::probe_redis_public().await,
                     "postgres": crate::stats::pg_ok().await
                 },

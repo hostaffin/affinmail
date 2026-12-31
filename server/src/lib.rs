@@ -51,6 +51,7 @@ pub fn create_app(state: AppState) -> Router {
     Router::new()
         // Health & Stats
         .route("/api/v1/health", get(routes::health::health_check))
+        .route("/api/v1/health/detail", get(routes::health::health_detail))
         .route("/api/v1/stats", get(routes::health::stats_overview))
         .route("/api/v1/stats/export", get(stats::stats_export))
         .route("/api/v1/storage", get(routes::health::storage_status))

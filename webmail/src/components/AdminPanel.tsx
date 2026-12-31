@@ -2066,7 +2066,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const storageUsed = storage ? fmtBytes(storage.used_bytes) : '—';
   const checks = healthData?.checks;
-  const healthyCount = checks ? [checks.postgres, checks.redis, checks.stalwart].filter(Boolean).length : 0;
+  const healthyCount = checks ? [checks.postgres, checks.redis, checks.mail].filter(Boolean).length : 0;
 
   const mailboxFilterTerm = mailboxFilter.trim().toLowerCase();
   const filteredMailboxes = mailboxFilterTerm
@@ -2229,7 +2229,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {healthData?.version ?? '—'}
             </span>
           </div>
-          <p className="text-[#8A94A6]">Stalwart · PostgreSQL 16 · Redis 7</p>
+          <p className="text-[#8A94A6]">Postfix · Dovecot · PostgreSQL 16 · Redis 7</p>
           <div
             className={`flex items-center gap-1.5 font-medium ${
               healthyCount === 3 ? 'text-[#32D583]' : 'text-[#FDB022]'
@@ -2492,7 +2492,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   const rateDay = [...days].reverse().find((d) => d.rate !== null);
                   const queuePts = hist.queueSeries.map((p) => p.queue);
                   const queueLabels = hist.queueSeries.map((p) => p.ts.slice(11, 16));
-                  const svcNames = ['Stalwart mail core', 'PostgreSQL', 'Redis'];
+                  const svcNames = ['Mail stack', 'PostgreSQL', 'Redis'];
                   return (
                     <>
                       <div className={`${PANEL} p-5`}>
@@ -2531,7 +2531,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             />
                           ) : (
                             <p className={`py-6 text-center text-[13px] ${MUTED}`}>
-                              No mail recorded in the last 7 days yet. The collector reads Stalwart's log every 5 minutes.
+                              No mail recorded in the last 7 days yet. The collector reads the mail log every 5 minutes.
                             </p>
                           )}
                         </div>
@@ -2865,7 +2865,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {(['postgres', 'redis', 'stalwart'] as const).map((svc) => {
+                        {(['postgres', 'redis', 'mail'] as const).map((svc) => {
                           const up = healthData?.checks[svc];
                           return (
                             <tr key={svc} className={T.row}>
@@ -4247,7 +4247,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   {servers.map((n) => {
                     const svc = n.health?.services;
-                    const upCount = svc ? [svc.stalwart, svc.redis, svc.postgres].filter(Boolean).length : 0;
+                    const upCount = svc ? [svc.mail, svc.redis, svc.postgres].filter(Boolean).length : 0;
                     return (
                       <div key={n.id} className={`${PANEL} p-5`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -4282,8 +4282,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {n.isLocal && n.health ? (
                           <>
                             <div className="mt-4 flex flex-wrap gap-2">
-                              {(['stalwart', 'postgres', 'redis'] as const).map((s, idx) => {
-                                const up = svc ? [svc.stalwart, svc.postgres, svc.redis][idx] : false;
+                              {(['mail', 'postgres', 'redis'] as const).map((s, idx) => {
+                                const up = svc ? [svc.mail, svc.postgres, svc.redis][idx] : false;
                                 return (
                                   <span key={s} className={up ? BADGE_OK : BADGE_BAD}>
                                     {s}: {up ? 'up' : 'down'}
@@ -5192,7 +5192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {(['postgres', 'redis', 'stalwart'] as const).map((svc) => (
+                        {(['postgres', 'redis', 'mail'] as const).map((svc) => (
                           <tr key={svc} className={T.row}>
                             <td className={`${TD} ${CODE}`}>{svc}</td>
                             <td className={TD}>

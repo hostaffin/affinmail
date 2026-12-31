@@ -226,20 +226,17 @@ fn map_queue_item(it: &Value) -> Value {
     })
 }
 
-async fn probe_stalwart() -> bool {
-    let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(3))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => return false,
-    };
-    client.get("http://127.0.0.1:8080/").send().await.is_ok()
+/// Live mail-stack probe: Postfix (SMTP) + Dovecot (IMAP) + Rspamd.
+/// Stalwart is no longer part of the stack, so health must not probe it.
+async fn probe_mail() -> bool {
+    systemctl_active("postfix.service").await
+        && systemctl_active("dovecot.service").await
+        && (systemctl_active("rspamd.service").await || rspamd_alive().await)
 }
 
 /// Public wrappers so admin routes can reuse the collector's probes.
-pub async fn probe_stalwart_public() -> bool {
-    probe_stalwart().await
+pub async fn probe_mail_public() -> bool {
+    probe_mail().await
 }
 
 pub async fn probe_redis_public() -> bool {
@@ -1069,7 +1066,7 @@ fn empty_history() -> Value {
         "mailDaily": [],
         "queueSeries": [],
         "repSeries": [],
-        "uptime24h": { "stalwart": null, "postgres": null, "redis": null },
+        "uptime24h": { "mail": null, "postgres": null, "redis": null },
         "ips": []
     })
 }
@@ -1241,7 +1238,7 @@ pub async fn admin_stats(state: &AppState) -> Value {
     if let Ok(rows) = pg
         .query(
             "SELECT to_char(ts AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS ts,
-                    queue_count, svc_stalwart, svc_pg, svc_redis
+                    queue_count, svc_postfix, svc_dovecot, svc_rspamd, svc_pg, svc_redis
              FROM stats_samples WHERE ts > now() - interval '25 hours' ORDER BY ts",
             &[],
         )
@@ -1251,13 +1248,15 @@ pub async fn admin_stats(state: &AppState) -> Value {
             let ts: String = r.get(0);
             let q: Option<i32> = r.get(1);
             // svc_* columns are smallint 0/1, not boolean.
-            let s1: Option<i16> = r.get(2);
-            let s2: Option<i16> = r.get(3);
-            let s3: Option<i16> = r.get(4);
+            let mail_up = [2usize, 3, 4]
+                .iter()
+                .all(|&i| r.get::<_, Option<i16>>(i).unwrap_or(0) != 0);
+            let s2: Option<i16> = r.get(5);
+            let s3: Option<i16> = r.get(6);
             queue_series.push(json!({
                 "ts": ts, "queue": q,
                 "svc": [
-                    s1.unwrap_or(0) != 0,
+                    mail_up,
                     s2.unwrap_or(0) != 0,
                     s3.unwrap_or(0) != 0
                 ]
@@ -1281,10 +1280,10 @@ pub async fn admin_stats(state: &AppState) -> Value {
             rep_series.push(json!({ "ts": day, "score": round1(s) }));
         }
     }
-    let mut uptime = json!({ "stalwart": null, "postgres": null, "redis": null });
+    let mut uptime = json!({ "mail": null, "postgres": null, "redis": null });
     if let Ok(rows) = pg
         .query(
-            "SELECT (avg(CASE WHEN svc_stalwart <> 0 THEN 1.0 ELSE 0.0 END) * 100)::float8,
+            "SELECT (avg(CASE WHEN svc_postfix <> 0 AND svc_dovecot <> 0 AND svc_rspamd <> 0 THEN 1.0 ELSE 0.0 END) * 100)::float8,
                     (avg(CASE WHEN svc_pg <> 0 THEN 1.0 ELSE 0.0 END) * 100)::float8,
                     (avg(CASE WHEN svc_redis <> 0 THEN 1.0 ELSE 0.0 END) * 100)::float8
              FROM stats_samples WHERE ts > now() - interval '24 hours'",
@@ -1297,7 +1296,7 @@ pub async fn admin_stats(state: &AppState) -> Value {
             let b: Option<f64> = r.get(1);
             let c: Option<f64> = r.get(2);
             uptime = json!({
-                "stalwart": a.map(round1),
+                "mail": a.map(round1),
                 "postgres": b.map(round1),
                 "redis": c.map(round1)
             });

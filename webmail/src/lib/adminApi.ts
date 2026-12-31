@@ -74,7 +74,7 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOpts = {}):
 export interface Health {
   service: string;
   version: string;
-  checks: { postgres: boolean; redis: boolean; stalwart: boolean };
+  checks: { postgres: boolean; redis: boolean; mail: boolean };
 }
 
 export interface Domain {
@@ -151,20 +151,25 @@ export interface DnsResult {
 
 /* ---------------------------------------------------------------- helpers */
 
-export const health = async (): Promise<Health> => {
-  // Rust /health reports flat status strings instead of a checks object.
-  const r = await apiFetch<Health & { database?: string; redis?: string; stalwart?: string; engine?: string; runtime?: string }>('/health');
-  if (r?.checks) return r;
+/**
+ * Normalize the authenticated /health/detail payload. Anything missing
+ * or non-boolean counts as down — never fabricate a healthy state.
+ * (The public /health route is liveness-only and carries no checks.)
+ */
+export function normalizeHealth(r: Partial<Health> | null | undefined): Health {
   return {
-    service: r?.engine ?? 'AffinMail API',
-    version: r?.runtime ?? '',
+    service: r?.service ?? 'AffinMail API',
+    version: r?.version ?? '',
     checks: {
-      postgres: r?.database === 'connected',
-      redis: r?.redis === 'connected',
-      stalwart: r?.stalwart === 'online',
+      postgres: r?.checks?.postgres === true,
+      redis: r?.checks?.redis === true,
+      mail: r?.checks?.mail === true,
     },
   };
-};
+}
+
+export const health = async (): Promise<Health> =>
+  normalizeHealth(await apiFetch<Partial<Health>>('/health/detail'));
 
 /** The Rust API returns snake_case domain rows; normalize them onto the
  *  camelCase Domain contract the panels consume. */
@@ -643,7 +648,7 @@ export interface ServerNode {
   isLocal: boolean;
   remoteConfigured: boolean;
   health: {
-    services: { stalwart: boolean; redis: boolean; postgres: boolean };
+    services: { mail: boolean; redis: boolean; postgres: boolean };
     diskTotal: number;
     diskFree: number;
     load: number[];
