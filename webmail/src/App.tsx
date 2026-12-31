@@ -289,6 +289,7 @@ export const App: React.FC = () => {
   const PAGE_SIZE = 50;
   const [pagePosition, setPagePosition] = useState(0);
   const [totalThreads, setTotalThreads] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Sidebar Collapse state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -377,8 +378,10 @@ export const App: React.FC = () => {
     [mailboxes]
   );
 
+  const mailboxesRef = useRef<JmapMailbox[]>([]);
   const loadMailboxes = useCallback(async () => {
     const list = await listMailboxes();
+    mailboxesRef.current = list;
     setMailboxes(list);
     return list;
   }, []);
@@ -442,8 +445,14 @@ export const App: React.FC = () => {
   const refreshThreads = useCallback(async () => {
     if (!authEmail) return;
     const token = refreshGuardRef.current.begin();
+    setIsRefreshing(true);
     try {
-      const list = await loadMailboxes();
+      // Mailbox counts and the email query are both slow IMAP round trips;
+      // run them concurrently (scope from the cached list) instead of
+      // serially, or search/folder views sit empty for many seconds.
+      const cached = mailboxesRef.current;
+      const listPromise = loadMailboxes().catch(() => cached);
+      const list = cached.length > 0 ? cached : await listPromise;
       const byId = folderIdMap(list);
       const searching = Boolean(
         debouncedSearch || searchFrom.trim() || searchTo.trim() ||
@@ -470,8 +479,9 @@ export const App: React.FC = () => {
         limit: PAGE_SIZE,
         position: pagePosition,
       });
+      const fresh = await listPromise;
       if (!refreshGuardRef.current.isLatest(token)) return;
-      setThreads(page.emails.map((e) => toThread(e, byId)));
+      setThreads(page.emails.map((e) => toThread(e, folderIdMap(fresh))));
       setTotalThreads(page.total);
       setSelectedThreadIds(new Set());
     } catch (err) {
@@ -480,6 +490,8 @@ export const App: React.FC = () => {
       setThreads([]);
       setTotalThreads(0);
       addToast(err instanceof Error ? err.message : 'Sync failed', 'error');
+    } finally {
+      if (refreshGuardRef.current.isLatest(token)) setIsRefreshing(false);
     }
   }, [authEmail, currentFolder, currentCustomFolder, debouncedSearch, searchFrom, searchTo, searchSubject, searchAfter, searchBefore, pagePosition, loadMailboxes, addToast]);
 
@@ -632,10 +644,17 @@ export const App: React.FC = () => {
     }
   };
 
+  // Optimistic row removal must also drop the total, or pagination/badge
+  // stay stale until the next folder switch.
+  const removeThreadsOptimistic = (ids: string[]) => {
+    setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+    setTotalThreads((prev) => Math.max(0, prev - ids.length));
+  };
+
   const handleArchive = () => {
     const ids = targetIds();
     if (ids.length === 0) return;
-    setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+    removeThreadsOptimistic(ids);
     setSelectedThreadIds(new Set());
     setActiveThread(null);
     goToFolder();
@@ -645,7 +664,7 @@ export const App: React.FC = () => {
       return;
     }
     Promise.all(ids.map((id) => moveThread(id, target)))
-      .then(() => addToast(`${ids.length} conversation${ids.length === 1 ? '' : 's'} archived`, 'info'))
+      .then(() => { addToast(`${ids.length} conversation${ids.length === 1 ? '' : 's'} archived`, 'info'); refreshThreads(); })
       .catch((err) => {
         addToast(err instanceof Error ? err.message : 'Archive failed', 'error');
         refreshThreads();
@@ -655,14 +674,14 @@ export const App: React.FC = () => {
   const handleDelete = () => {
     const ids = targetIds();
     if (ids.length === 0) return;
-    setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+    removeThreadsOptimistic(ids);
     setSelectedThreadIds(new Set());
     setActiveThread(null);
     goToFolder();
     // In Trash, Delete means "delete forever"; elsewhere it moves to Trash.
     if (currentFolder === 'trash') {
       Promise.all(ids.map((id) => destroyEmail(id)))
-        .then(() => addToast(`${ids.length} deleted permanently`, 'info'))
+        .then(() => { addToast(`${ids.length} deleted permanently`, 'info'); refreshThreads(); })
         .catch((err) => {
           addToast(err instanceof Error ? err.message : 'Delete failed', 'error');
           refreshThreads();
@@ -675,7 +694,7 @@ export const App: React.FC = () => {
       return;
     }
     Promise.all(ids.map((id) => moveThread(id, target)))
-      .then(() => addToast(`${ids.length} conversation${ids.length === 1 ? '' : 's'} moved to trash`, 'info'))
+      .then(() => { addToast(`${ids.length} conversation${ids.length === 1 ? '' : 's'} moved to trash`, 'info'); refreshThreads(); })
       .catch((err) => {
         addToast(err instanceof Error ? err.message : 'Delete failed', 'error');
         refreshThreads();
@@ -707,12 +726,12 @@ export const App: React.FC = () => {
       addToast(`No ${role} mailbox available`, 'error');
       return;
     }
-    setThreads((prev) => prev.filter((t) => !ids.includes(t.id)));
+    removeThreadsOptimistic(ids);
     setSelectedThreadIds(new Set());
     setActiveThread(null);
     goToFolder();
     Promise.all(ids.map((id) => moveThread(id, target)))
-      .then(() => addToast(doneMessage, 'info'))
+      .then(() => { addToast(doneMessage, 'info'); refreshThreads(); })
       .catch((err) => {
         addToast(err instanceof Error ? err.message : 'Move failed', 'error');
         refreshThreads();
@@ -738,10 +757,10 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteSingle = (threadId: string) => {
-    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    removeThreadsOptimistic([threadId]);
     if (currentFolder === 'trash') {
       destroyEmail(threadId)
-        .then(() => addToast('Deleted permanently', 'info'))
+        .then(() => { addToast('Deleted permanently', 'info'); refreshThreads(); })
         .catch(() => {
           addToast('Delete failed', 'error');
           refreshThreads();
@@ -754,7 +773,7 @@ export const App: React.FC = () => {
       return;
     }
     moveThread(threadId, target)
-      .then(() => addToast('Conversation moved to trash', 'info'))
+      .then(() => { addToast('Conversation moved to trash', 'info'); refreshThreads(); })
       .catch(() => {
         addToast('Delete failed', 'error');
         refreshThreads();
@@ -1549,6 +1568,7 @@ export const App: React.FC = () => {
                   onComposeTo={handleComposeTo}
                   comparePickMode={comparePicking}
                   comparePickedIds={new Set(compareThreads.map((t) => t.id))}
+                  loading={isRefreshing}
                 />
               )}
             </>

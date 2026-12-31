@@ -341,12 +341,26 @@ async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
             .unwrap_or_default(),
     };
 
-    let mut list = Vec::with_capacity(folders.len());
-    for f in folders {
-        let (total, unseen) =
-            mail_imap::folder_counts(email.to_string(), password.to_string(), f.name.clone())
+    // Counts are one IMAP connection per folder; run them concurrently or
+    // Mailbox/get alone takes seconds and every list refresh looks empty.
+    let mut count_tasks = tokio::task::JoinSet::new();
+    for (idx, f) in folders.iter().enumerate() {
+        let (email, password, name) = (email.to_string(), password.to_string(), f.name.clone());
+        count_tasks.spawn(async move {
+            let counts = mail_imap::folder_counts(email, password, name)
                 .await
                 .unwrap_or((0, 0));
+            (idx, counts)
+        });
+    }
+    let mut counts = vec![(0u64, 0u64); folders.len()];
+    while let Some(joined) = count_tasks.join_next().await {
+        if let Ok((idx, c)) = joined {
+            counts[idx] = c;
+        }
+    }
+    let mut list = Vec::with_capacity(folders.len());
+    for (f, (total, unseen)) in folders.into_iter().zip(counts) {
         let role = if f.role == "other" {
             Value::Null
         } else {
@@ -535,19 +549,32 @@ async fn email_query(email: &str, password: &str, args: &Value) -> Value {
     } else {
         Vec::new()
     };
-    let mut ids: Vec<String> = Vec::new();
-    for folder in query_folders(mailbox, all_folders) {
-        let uids = mail_imap::search_fields(
+    // One IMAP connection per folder, concurrently: a text search spans
+    // every folder and serial searches took so long the UI showed empty.
+    let folders = query_folders(mailbox, all_folders);
+    let mut search_tasks = tokio::task::JoinSet::new();
+    for (idx, folder) in folders.iter().enumerate() {
+        let (email, password, folder, fields, keyword) = (
             email.to_string(),
             password.to_string(),
             folder.clone(),
             fields.clone(),
             keyword.clone(),
-        )
-        .await
-        .unwrap_or_default();
-        ids.extend(uids.iter().map(|uid| format!("{}:{}", folder, uid)));
+        );
+        search_tasks.spawn(async move {
+            let uids = mail_imap::search_fields(email, password, folder.clone(), fields, keyword)
+                .await
+                .unwrap_or_default();
+            (idx, folder, uids)
+        });
     }
+    let mut per_folder: Vec<Vec<String>> = vec![Vec::new(); folders.len()];
+    while let Some(joined) = search_tasks.join_next().await {
+        if let Ok((idx, folder, uids)) = joined {
+            per_folder[idx] = uids.iter().map(|uid| format!("{}:{}", folder, uid)).collect();
+        }
+    }
+    let ids: Vec<String> = per_folder.into_iter().flatten().collect();
 
     let total = ids.len();
     let ids: Vec<String> = ids.into_iter().skip(position).take(limit).collect();

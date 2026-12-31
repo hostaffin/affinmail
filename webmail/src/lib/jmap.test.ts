@@ -17,6 +17,12 @@ describe('JMAP query/filter building', () => {
     });
   });
 
+  it('builds a bare text search with no mailbox restriction', () => {
+    // Global search must not pin inMailbox, or matches outside the current
+    // folder (e.g. Sent + Inbox) are hidden.
+    expect(buildFilter({ text: 'AffinMail test' })).toEqual({ text: 'AffinMail test' });
+  });
+
   it('builds from/to/subject search conditions', () => {
     expect(buildFilter({ from: 'alice@x', to: 'bob@y', subject: 'invoice' })).toEqual({
       operator: 'AND',
