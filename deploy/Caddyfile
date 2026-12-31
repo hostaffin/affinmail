@@ -15,6 +15,13 @@
 # ==============================================================================
 :2087, {$SERVER_HOSTNAME:127.0.0.1}:2087, {$NIP_DOMAIN:127.0.0.1.nip.io}:2087 {
     root * {$WEBMAIL_ROOT:/opt/affinmail/webmail/dist}
+    # Hashed build assets may be cached forever; everything else (notably
+    # index.html) must revalidate so a deploy is picked up immediately
+    # instead of a browser running the previous bundle from cache.
+    @assets path /assets/*
+    header @assets Cache-Control "public, max-age=31536000, immutable"
+    @notassets not path /assets/*
+    header @notassets Cache-Control "no-cache"
     file_server
     try_files {path} /index.html
 
@@ -45,6 +52,13 @@
 # ==============================================================================
 :2083, {$SERVER_HOSTNAME:127.0.0.1}:2083, {$NIP_DOMAIN:127.0.0.1.nip.io}:2083, :80, :443, {$SERVER_HOSTNAME:127.0.0.1}, {$NIP_DOMAIN:127.0.0.1.nip.io} {
     root * {$WEBMAIL_ROOT:/opt/affinmail/webmail/dist}
+    # Hashed build assets may be cached forever; everything else (notably
+    # index.html) must revalidate so a deploy is picked up immediately
+    # instead of a browser running the previous bundle from cache.
+    @assets path /assets/*
+    header @assets Cache-Control "public, max-age=31536000, immutable"
+    @notassets not path /assets/*
+    header @notassets Cache-Control "no-cache"
     file_server
     try_files {path} /index.html
 
