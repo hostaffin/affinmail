@@ -397,6 +397,10 @@ pub fn create_app(state: AppState) -> Router {
             put(routes::admin::put_mailbox_status),
         )
         .route(
+            "/api/v1/mailboxes/{id}/password",
+            put(routes::admin::put_mailbox_password),
+        )
+        .route(
             "/api/v1/aliases",
             get(routes::admin::list_aliases).post(routes::admin::create_alias),
         )
