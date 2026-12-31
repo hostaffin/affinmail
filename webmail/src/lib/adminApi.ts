@@ -785,10 +785,12 @@ export interface LoginEventRow {
 }
 
 export interface AdminSessionRow {
-  token: string;
+  /** Opaque session id; the live token is never sent to the browser. */
+  id: string;
   username: string;
   ip: string;
   created_at: string;
+  expires_at?: number;
 }
 
 export const getLoginLog = () =>
@@ -796,8 +798,11 @@ export const getLoginLog = () =>
     '/admin/logins'
   );
 
-export const revokeSession = (token: string) =>
-  apiFetch<{ revoked: boolean }>('/admin/logins/revoke', { method: 'POST', body: { token } });
+export const revokeSession = (sessionId: string) =>
+  apiFetch<{ revoked: boolean }>('/admin/logins/revoke', {
+    method: 'POST',
+    body: { token: sessionId },
+  });
 
 export interface NotifItem {
   id: string;

@@ -103,7 +103,7 @@ pub async fn admin_login(
         // F-008: record the login + keep the session for the force-logout list.
         state.login_log.write().unwrap().push(crate::types::LoginEvent {
             ts: ts.clone(),
-            username: u.clone(),
+            username: crate::types::sanitize_login_username(&u),
             ip: ip.clone(),
             user_agent: ua.clone(),
             method: "password".to_string(),
@@ -112,8 +112,9 @@ pub async fn admin_login(
         state.admin_sessions.write().unwrap().insert(
             token.clone(),
             crate::types::AdminSession {
+                id: uuid::Uuid::new_v4().simple().to_string(),
                 token: token.clone(),
-                username: u.clone(),
+                username: crate::types::sanitize_login_username(&u),
                 ip,
                 created_at: ts,
                 expires_at: chrono::Utc::now().timestamp() + 86400,
@@ -134,7 +135,7 @@ pub async fn admin_login(
         state.login_throttle.record_failure(&throttle_key);
         state.login_log.write().unwrap().push(crate::types::LoginEvent {
             ts: chrono::Utc::now().to_rfc3339(),
-            username: u,
+            username: crate::types::sanitize_login_username(&u),
             ip,
             user_agent: ua,
             method: "password".to_string(),

@@ -228,8 +228,32 @@ pub struct LoginEvent {
     pub success: bool,
 }
 
+/// Sanitize a username before it is stored in or read from the login log.
+///
+/// A secret pasted into the username field (e.g. a session token) must never
+/// be persisted or displayed verbatim: token-shaped or overlong values are
+/// redacted wholesale, control characters are stripped, and ordinary
+/// usernames pass through trimmed.
+pub fn sanitize_login_username(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_string();
+    let lower = cleaned.to_lowercase();
+    const SECRET_MARKERS: [&str; 5] = ["aff_adm_", "aff_cli_", "affkey_", "bearer ", "sessionstorage"];
+    if cleaned.chars().count() > 64 || SECRET_MARKERS.iter().any(|m| lower.contains(m)) {
+        return "[redacted]".to_string();
+    }
+    cleaned
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdminSession {
+    /// Opaque id used to list/revoke the session without exposing its token.
+    #[serde(default)]
+    pub id: String,
     pub token: String,
     pub username: String,
     pub ip: String,
@@ -473,5 +497,36 @@ impl ErrorResponse {
                 details: None,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_login_username;
+
+    #[test]
+    fn ordinary_username_passes_through_trimmed() {
+        assert_eq!(sanitize_login_username("  sakib-test "), "sakib-test");
+        assert_eq!(sanitize_login_username("admin"), "admin");
+    }
+
+    #[test]
+    fn token_shaped_username_is_redacted() {
+        let fake = format!("aff_adm_{}", "a".repeat(32));
+        assert_eq!(sanitize_login_username(&fake), "[redacted]");
+        assert_eq!(
+            sanitize_login_username("sessionStorage.setItem('k','v')"),
+            "[redacted]"
+        );
+    }
+
+    #[test]
+    fn overlong_username_is_redacted_not_truncated() {
+        assert_eq!(sanitize_login_username(&"x".repeat(200)), "[redacted]");
+    }
+
+    #[test]
+    fn control_characters_are_stripped() {
+        assert_eq!(sanitize_login_username("ad\u{0007}min\n"), "admin");
     }
 }

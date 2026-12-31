@@ -5,7 +5,7 @@
 //! "not configured" state instead of fabricated data.
 
 use crate::state::AppState;
-use crate::types::{AdminSession, ErrorResponse, LoginEvent, MigrationJob, MigrationStep, MtaVersion, ServerNode};
+use crate::types::{ErrorResponse, LoginEvent, MigrationJob, MigrationStep, MtaVersion, ServerNode};
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
@@ -727,8 +727,31 @@ pub async fn blacklist_status(State(_state): State<AppState>) -> impl IntoRespon
 pub async fn login_log(State(state): State<AppState>) -> impl IntoResponse {
     let log = state.login_log.read().unwrap();
     let sessions = state.admin_sessions.read().unwrap();
-    let list: Vec<&LoginEvent> = log.iter().rev().take(100).collect();
-    let session_list: Vec<&AdminSession> = sessions.values().collect();
+    // Sanitize on read as well as on write, so rows recorded before the
+    // write-side fix can never surface a secret pasted into the username.
+    let list: Vec<LoginEvent> = log
+        .iter()
+        .rev()
+        .take(100)
+        .map(|e| LoginEvent {
+            username: crate::types::sanitize_login_username(&e.username),
+            ..e.clone()
+        })
+        .collect();
+    // Never return live session tokens; the opaque session id is enough to
+    // list and revoke a session.
+    let session_list: Vec<Value> = sessions
+        .values()
+        .map(|s| {
+            json!({
+                "id": s.id,
+                "username": crate::types::sanitize_login_username(&s.username),
+                "ip": s.ip,
+                "created_at": s.created_at,
+                "expires_at": s.expires_at
+            })
+        })
+        .collect();
     Json(json!({
         "logins": list,
         "sessions": session_list,
@@ -747,7 +770,17 @@ pub async fn revoke_session(
     State(state): State<AppState>,
     Json(p): Json<RevokePayload>,
 ) -> impl IntoResponse {
-    let removed = state.admin_sessions.write().unwrap().remove(&p.token);
+    let mut sessions = state.admin_sessions.write().unwrap();
+    // Accept the opaque session id (current UI) or the raw token (legacy).
+    let key = if sessions.contains_key(&p.token) {
+        Some(p.token.clone())
+    } else {
+        sessions
+            .iter()
+            .find(|(_, s)| !s.id.is_empty() && s.id == p.token)
+            .map(|(k, _)| k.clone())
+    };
+    let removed = key.and_then(|k| sessions.remove(&k));
     Json(json!({ "revoked": removed.is_some() }))
 }
 

@@ -1623,7 +1623,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRevokeSession = async (s: AdminSessionRow) => {
     try {
-      await revokeSession(s.token);
+      await revokeSession(s.id);
       onNotify(`Session for ${s.username} revoked`, 'info');
       await loadLoginLog();
     } catch (e) {
@@ -5023,8 +5023,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </thead>
                     <tbody>
                       {sessionRows.map((s) => (
-                        <tr key={s.token} className={T.row}>
-                          <td className={`${TD} font-medium break-all`}>{s.username}</td>
+                        <tr key={s.id} className={T.row}>
+                          <td className={`${TD} max-w-[220px] truncate font-medium`} title={s.username}>
+                            {s.username}
+                          </td>
                           <td className={`${TD} ${CODE} ${MUTED} break-all`}>{s.ip}</td>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(s.created_at)}</td>
                           <td className={T.actions}>
@@ -5061,7 +5063,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {loginRows.map((l, i) => (
                         <tr key={i} className={T.row}>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(l.ts)}</td>
-                          <td className={`${TD} font-medium break-all`}>{l.username}</td>
+                          <td className={`${TD} max-w-[220px] truncate font-medium`} title={l.username}>
+                            {l.username}
+                          </td>
                           <td className={`${TD} ${CODE} ${MUTED} break-all`}>{l.ip}</td>
                           <td className={`${TD} hidden max-w-[280px] truncate text-[12px] md:table-cell ${MUTED}`}>
                             {l.user_agent}
