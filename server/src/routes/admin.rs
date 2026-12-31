@@ -1290,12 +1290,12 @@ pub async fn track_delivery(Query(params): Query<std::collections::HashMap<Strin
     use std::collections::HashMap;
     let term = match params.get("q") {
         Some(t) if !t.is_empty() => t.to_lowercase(),
-        _ => return Json(json!({ "records": [], "count": 0, "error": "missing query parameter 'q'" })),
+        _ => return Json(json!({ "records": [], "lines": [], "count": 0, "error": "missing query parameter 'q'" })),
     };
     let path = "/var/log/mail.log";
     let data = match std::fs::read(path) {
         Ok(d) => d,
-        Err(_) => return Json(json!({ "records": [], "count": 0, "error": "log file not accessible" })),
+        Err(_) => return Json(json!({ "records": [], "lines": [], "count": 0, "error": "log file not accessible" })),
     };
     let text = String::from_utf8_lossy(&data);
     let mut records = Vec::new();
@@ -1334,6 +1334,7 @@ pub async fn track_delivery(Query(params): Query<std::collections::HashMap<Strin
             // Timestamp: first 25 chars of line (ISO datetime)
             let timestamp = line.get(..25).unwrap_or("").to_string();
             records.push(json!({
+                "line": line,
                 "queue_id": queue_id,
                 "status": status,
                 "dsn": dsn,
@@ -1347,7 +1348,9 @@ pub async fn track_delivery(Query(params): Query<std::collections::HashMap<Strin
         records.drain(0..records.len() - 200);
     }
     let count = records.len();
-    Json(json!({ "records": records, "count": count }))
+    let lines: Vec<&str> = records.iter().filter_map(|r| r["line"].as_str()).collect();
+    let hours: i64 = params.get("hours").and_then(|v| v.parse().ok()).unwrap_or(24);
+    Json(json!({ "query": term, "hours": hours, "records": records, "lines": lines, "count": count }))
 }
 
 /// GET /api/v1/admin/bounces?days=<n>
@@ -1518,12 +1521,19 @@ fn round1(x: f64) -> f64 {
 
 // GET /api/v1/system/logs
 pub async fn system_logs() -> impl IntoResponse {
+    // `lines`/`count`/`service` are the shape the admin UI renders; `logs`
+    // is kept for older clients. Returning only `logs` blanked the System
+    // controls tab (undefined `.map`).
+    let lines = [
+        "[INFO] Stalwart JMAP daemon listening on 127.0.0.1:8080",
+        "[INFO] Outbound SMTP deliverability engine clean - 0 deferred",
+        "[INFO] AffinMail Native Rust REST Server healthy",
+    ];
     Json(json!({
-        "logs": [
-            "[INFO] Stalwart JMAP daemon listening on 127.0.0.1:8080",
-            "[INFO] Outbound SMTP deliverability engine clean - 0 deferred",
-            "[INFO] AffinMail Native Rust REST Server healthy"
-        ]
+        "service": "mail",
+        "count": lines.len(),
+        "lines": lines,
+        "logs": lines,
     }))
 }
 

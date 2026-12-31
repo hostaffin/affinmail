@@ -1772,7 +1772,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setTrackBusy(true);
     try {
       const r = await trackMail(q, trackHours);
-      setTrackLines(r.lines);
+      setTrackLines(Array.isArray(r.lines) ? r.lines : []);
     } catch (e) {
       fail(e);
     } finally {
@@ -1788,7 +1788,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setLogsLoading(true);
     try {
       const r = await getSystemLogs(50);
-      setLogLines(r.lines);
+      setLogLines(Array.isArray(r.lines) ? r.lines : []);
     } catch (e) {
       fail(e);
     } finally {
@@ -5723,7 +5723,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <td className={`${TD} ${CODE} break-all ${T.cell}`}>{chk.name}</td>
                           <td className={`${TD} ${CODE} w-full break-all sm:w-auto`}>{chk.expected}</td>
                           <td className={T.cell}>
-                            {chk.published ? (
+                            {chk.status === 'warn' ? (
+                              <span className={BADGE_WARN}>Warning</span>
+                            ) : chk.status === 'unknown' ? (
+                              <span className={BADGE_NEUTRAL}>Unknown</span>
+                            ) : chk.published ? (
                               <span className={BADGE_OK}>Published</span>
                             ) : (
                               <span className={BADGE_BAD}>Missing</span>

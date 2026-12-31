@@ -427,6 +427,8 @@ export interface DnsCheck {
   expected: string;
   published: boolean;
   found: string | null;
+  /** Backend status: pass | warn | fail | unknown (when provided). */
+  status?: string;
 }
 
 export interface DkimSignatureInfo {
@@ -464,8 +466,103 @@ export interface BouncesReport {
   total_domains: number;
 }
 
-export const getDeliverability = (domain: string) =>
-  apiFetch<Deliverability>(`/domains/${encodeURIComponent(domain)}/deliverability`);
+/**
+ * Normalize the deliverability payload.
+ *
+ * Regression (blank-page crash): the Rust backend returns `checks` as an
+ * object keyed by check name ({ mx: {...}, spf: {...}, ... }) and sends no
+ * `records`/`signatures` arrays, while the admin UI maps over
+ * `deliv.checks` and reads `deliv.signatures.length`. Rendering the raw
+ * payload threw a TypeError and blanked the whole page. Always hand the UI
+ * the array shape it declares, whatever the backend sends.
+ */
+export function normalizeDeliverability(raw: unknown): Deliverability {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const domain = typeof r.domain === 'string' ? r.domain : '';
+  const asString = (v: unknown): string | null =>
+    typeof v === 'string' && v ? v : null;
+  const foundText = (v: unknown): string | null =>
+    Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(' ') || null : asString(v);
+
+  let checks: DnsCheck[] = [];
+  if (Array.isArray(r.checks)) {
+    checks = r.checks.map((c) => {
+      const chk = (c ?? {}) as Record<string, unknown>;
+      return {
+        type: asString(chk.type) ?? 'DNS',
+        name: asString(chk.name) ?? asString(chk.host) ?? domain,
+        host: asString(chk.host) ?? asString(chk.name) ?? domain,
+        expected: asString(chk.expected) ?? '',
+        published: chk.published === true || chk.status === 'pass',
+        found: foundText(chk.found ?? chk.record),
+        status: asString(chk.status) ?? undefined,
+      };
+    });
+  } else if (r.checks && typeof r.checks === 'object') {
+    const labels: Record<string, { type: string; host: string }> = {
+      mx: { type: 'MX', host: domain },
+      spf: { type: 'SPF', host: domain },
+      dkim: { type: 'DKIM', host: domain },
+      dmarc: { type: 'DMARC', host: `_dmarc.${domain}` },
+      ptr: { type: 'PTR', host: domain },
+      autodiscover: { type: 'CNAME', host: `autodiscover.${domain}` },
+      autoconfig: { type: 'CNAME', host: `autoconfig.${domain}` },
+      mta_sts: { type: 'MTA-STS', host: `_mta-sts.${domain}` },
+    };
+    checks = Object.entries(r.checks as Record<string, unknown>).map(([key, value]) => {
+      const chk = (value ?? {}) as Record<string, unknown>;
+      const label = labels[key] ?? { type: key.toUpperCase(), host: domain };
+      const status = asString(chk.status) ?? 'unknown';
+      const expected =
+        asString(chk.expected) ??
+        asString(chk.dnsHost) ??
+        (asString(chk.expectedIp) ? `include:${chk.expectedIp}` : null) ??
+        (asString(chk.ptr) ? `${chk.ptr} (${asString(chk.ip) ?? ''})`.trim() : null) ??
+        '';
+      return {
+        type: label.type,
+        name: asString(chk.dnsHost) ?? label.host,
+        host: asString(chk.dnsHost) ?? label.host,
+        expected,
+        published: status === 'pass',
+        found: foundText(chk.found ?? chk.record),
+        status,
+      };
+    });
+  }
+
+  let signatures: DkimSignatureInfo[] = [];
+  if (Array.isArray(r.signatures)) {
+    signatures = r.signatures.map((sig) => {
+      const s = (sig ?? {}) as Record<string, unknown>;
+      return {
+        id: asString(s.id),
+        selector: asString(s.selector),
+        algorithm: asString(s.algorithm) ?? 'unknown',
+        stage: asString(s.stage),
+      };
+    });
+  } else if (r.checks && typeof r.checks === 'object' && !Array.isArray(r.checks)) {
+    const dkim = ((r.checks as Record<string, unknown>).dkim ?? {}) as Record<string, unknown>;
+    const selector = asString(dkim.selector);
+    if (selector) {
+      signatures = [{ id: null, selector, algorithm: 'unknown', stage: asString(dkim.source) }];
+    }
+  }
+
+  return {
+    domain,
+    records: Array.isArray(r.records) ? (r.records as DnsRecord[]) : [],
+    checks,
+    signatures,
+    catchAllAddress: asString(r.catchAllAddress),
+  };
+}
+
+export const getDeliverability = async (domain: string): Promise<Deliverability> =>
+  normalizeDeliverability(
+    await apiFetch<unknown>(`/domains/${encodeURIComponent(domain)}/deliverability`),
+  );
 
 export const getAdminBounces = (days: number = 30) =>
   apiFetch<BouncesReport>(`/admin/bounces?days=${days}`);
@@ -532,13 +629,79 @@ export const rotateDkim = (domain: string) =>
 
 /* ---------------------------------------------------- tracking and logs */
 
-export const trackMail = (q: string, hours: number) =>
-  apiFetch<{ query: string; hours: number; count: number; lines: string[] }>(
-    `/mail/track?q=${encodeURIComponent(q)}&hours=${hours}`
+export interface TrackResult {
+  query: string;
+  hours: number;
+  count: number;
+  lines: string[];
+}
+
+/**
+ * Normalize a track-delivery payload to raw log lines.
+ *
+ * Regression (blank-page crash): the UI renders `lines`, but the backend
+ * track endpoint returns `records` objects and no `lines` field, so
+ * `setTrackLines(undefined)` crashed the next render on `.length`.
+ */
+export function normalizeTrackResult(raw: unknown, query: string, hours: number): TrackResult {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  let lines: string[] = [];
+  if (Array.isArray(r.lines)) {
+    lines = r.lines.filter((l): l is string => typeof l === 'string');
+  } else if (Array.isArray(r.records)) {
+    lines = r.records.map((rec) => {
+      const o = (rec ?? {}) as Record<string, unknown>;
+      if (typeof o.line === 'string' && o.line) return o.line;
+      const parts = [
+        typeof o.timestamp === 'string' ? o.timestamp : '',
+        typeof o.queue_id === 'string' ? o.queue_id : '',
+        typeof o.status === 'string' && o.status ? `status=${o.status}` : '',
+        typeof o.dsn === 'string' && o.dsn ? `dsn=${o.dsn}` : '',
+        typeof o.relay === 'string' && o.relay ? `relay=${o.relay}` : '',
+        typeof o.sender === 'string' && o.sender ? `from=${o.sender}` : '',
+        typeof o.recipient === 'string' && o.recipient ? `to=${o.recipient}` : '',
+      ].filter(Boolean);
+      return parts.join(' ') || JSON.stringify(o);
+    });
+  }
+  return { query, hours, count: lines.length, lines };
+}
+
+export const trackMail = async (q: string, hours: number): Promise<TrackResult> =>
+  normalizeTrackResult(
+    await apiFetch<unknown>(
+      `/admin/track-delivery?q=${encodeURIComponent(q)}&hours=${hours}`,
+    ),
+    q,
+    hours,
   );
 
-export const getSystemLogs = (lines = 50) =>
-  apiFetch<{ service: string; count: number; lines: string[] }>(`/system/logs?lines=${lines}`);
+export interface SystemLogs {
+  service: string;
+  count: number;
+  lines: string[];
+}
+
+/**
+ * Normalize a system-logs payload.
+ *
+ * Regression (blank-page crash): the backend returns `logs`, the System
+ * controls tab renders `lines`; `setLogLines(undefined)` blanked the page
+ * as soon as the tab opened.
+ */
+export function normalizeSystemLogs(raw: unknown): SystemLogs {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const source = Array.isArray(r.lines) ? r.lines : Array.isArray(r.logs) ? r.logs : [];
+  const lines = source.filter((l): l is string => typeof l === 'string');
+  return {
+    service: typeof r.service === 'string' ? r.service : 'mail',
+    count: lines.length,
+    lines,
+  };
+}
+
+export const getSystemLogs = async (lines = 50): Promise<SystemLogs> =>
+  normalizeSystemLogs(await apiFetch<unknown>(`/system/logs?lines=${lines}`));
 
 /* ------------------------------------------------------------- overview */
 
