@@ -291,11 +291,11 @@ function isAuthError(e: unknown): boolean {
    component classes, no WHM chrome. */
 
 const PANEL =
-  'rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:border-[#22304A] dark:bg-[#101828]';
+  'rounded-xl border border-[#E4E7EC] bg-white dark:border-[#22304A] dark:bg-[#101828]';
 const PANEL_HD =
   'flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF1F5] px-5 py-3.5 dark:border-[#1B2740]';
 const INPUT =
-  'h-10 w-full rounded-[10px] border border-[#D0D5DD] bg-white px-3 text-[13.5px] text-[#101828] placeholder:text-[#98A2B3] transition focus:border-[#0B57D0] focus:outline-none focus:ring-4 focus:ring-[#0B57D0]/10 dark:border-[#2A3A57] dark:bg-[#0D1526] dark:text-[#E6EAF2] dark:placeholder:text-[#5B6B82]';
+  'h-10 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-[13.5px] text-[#101828] placeholder:text-[#98A2B3] transition focus:border-[#0B57D0] focus:outline-none focus:ring-4 focus:ring-[#0B57D0]/10 dark:border-[#2A3A57] dark:bg-[#0D1526] dark:text-[#E6EAF2] dark:placeholder:text-[#5B6B82]';
 const LABEL = 'block text-[13px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5';
 const MUTED = 'text-[#667085] dark:text-[#8A94A6]';
 
@@ -311,11 +311,11 @@ const BTN: Record<BtnVariant, string> = {
     'bg-transparent hover:bg-[#FEF3F2] text-[#D92D20] border-transparent dark:hover:bg-[#D92D20]/10 dark:text-[#F97066]',
 };
 const btn = (variant: BtnVariant = 'outline', size: 'sm' | 'xs' = 'sm'): string =>
-  `inline-flex items-center justify-center gap-1.5 rounded-[9px] border font-medium whitespace-nowrap transition disabled:opacity-50 disabled:pointer-events-none ${
+  `inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition disabled:opacity-50 disabled:pointer-events-none ${
     size === 'sm' ? 'h-9 px-3.5 text-[13px]' : 'h-7 px-2.5 text-[12px] rounded-[7px]'
   } ${BTN[variant]}`;
 const btnIcon = (variant: BtnVariant = 'ghost'): string =>
-  `inline-flex items-center justify-center h-10 w-10 rounded-[10px] border shrink-0 transition disabled:opacity-50 ${BTN[variant]}`;
+  `inline-flex items-center justify-center h-10 w-10 rounded-lg border shrink-0 transition disabled:opacity-50 ${BTN[variant]}`;
 
 const BADGE =
   'inline-flex items-center gap-1.5 rounded px-2.5 py-[3px] text-[11px] font-semibold leading-none whitespace-nowrap';
@@ -324,9 +324,9 @@ const BADGE_WARN = `${BADGE} bg-[#FFFAEB] text-[#B54708] dark:bg-[#B54708]/15 da
 const BADGE_BAD = `${BADGE} bg-[#FEF3F2] text-[#B42318] dark:bg-[#B42318]/15 dark:text-[#F97066]`;
 const BADGE_NEUTRAL = `${BADGE} bg-[#F2F4F7] text-[#475467] dark:bg-white/5 dark:text-[#A7B2C5]`;
 const NAVCOUNT =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-white/10 px-1.5 text-[11px] font-semibold text-[#C4CEDD] tabular-nums';
+  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#F2F4F7] px-1.5 text-[11px] font-semibold text-[#475467] tabular-nums dark:bg-white/10 dark:text-[#C4CEDD]';
 const NAVCOUNT_WARN =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#FDB022]/20 px-1.5 text-[11px] font-semibold text-[#FDB022] tabular-nums';
+  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#FFFAEB] px-1.5 text-[11px] font-semibold text-[#B54708] tabular-nums dark:bg-[#FDB022]/20 dark:text-[#FDB022]';
 
 const Bar: React.FC<{ value: number }> = ({ value }) => (
   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5] dark:bg-[#1B2740]">
@@ -2140,15 +2140,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="flex h-[60px] shrink-0 items-center gap-2.5 px-4">
         <AffinMailLogo variant="icon" size="sm" />
         <div className="min-w-0">
-          <p className="truncate text-[13.5px] font-semibold leading-tight text-white">AffinMail</p>
-          <p className="text-[10px] font-medium tracking-[0.02em] text-[#5B6B82]">
+          <p className="truncate text-[14px] font-semibold leading-tight text-[#101828] dark:text-white">AffinMail</p>
+          <p className="text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
             {t('adminConsole')}
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsMobileNavOpen(false)}
-          className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-[8px] text-[#A7B2C5] hover:bg-white/5 lg:hidden"
+          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#475467] hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5 lg:hidden"
           aria-label="Close navigation"
           aria-expanded={isMobileNavOpen}
         >
@@ -2159,7 +2159,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <nav className="flex-1 overflow-y-auto px-2.5 pb-3" aria-label="Admin sections">
         {navGroups.map((group) => (
           <div key={group.label} className="mb-2">
-            <p className="px-2.5 pb-1.5 pt-4 text-[12px] font-medium tracking-[0.01em] text-[#5B6B82]">
+            <p className="px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#98A2B3] dark:text-[#5B6B82]">
               {group.label}
             </p>
             <ul className="space-y-0.5">
@@ -2175,12 +2175,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }}
                       className={`flex h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] transition-colors ${
                         active
-                          ? 'bg-white/[0.09] font-medium text-white'
-                          : 'text-[#A7B2C5] hover:bg-white/[0.05] hover:text-white'
+                          ? 'bg-[#EAF1FE] font-semibold text-[#0B57D0] dark:bg-[#0B57D0]/15 dark:text-[#7FB0FF]'
+                          : 'font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5 dark:hover:text-white'
                       }`}
                       aria-current={active ? 'page' : undefined}
                     >
-                      <span className={active ? 'text-white' : 'text-[#5B6B82]'}>{item.icon}</span>
+                      <span className={active ? 'text-[#0B57D0] dark:text-[#7FB0FF]' : 'text-[#98A2B3] dark:text-[#5B6B82]'}>{item.icon}</span>
                       <span className="truncate">{item.label}</span>
                       {item.trailing && <span className="ml-auto">{item.trailing}</span>}
                     </button>
@@ -2193,14 +2193,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </nav>
 
       <div className="shrink-0 space-y-1.5 p-3">
-        <div className="space-y-1.5 rounded-xl bg-white/[0.06] p-3 text-[11.5px] ring-1 ring-white/[0.06]">
-          <div className="flex items-center justify-between gap-2 font-semibold text-white">
+        <div className="space-y-1.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] p-3 text-[12px] dark:border-[#22304A] dark:bg-white/[0.04]">
+          <div className="flex items-center justify-between gap-2 font-semibold text-[#101828] dark:text-white">
             <span>AffinMail core</span>
             <span className="font-mono text-[11px] tabular-nums text-[#8A94A6]">
               {healthData?.version ?? '—'}
             </span>
           </div>
-          <p className="text-[#8A94A6]">Postfix · Dovecot · PostgreSQL 16 · Redis 7</p>
+          <p className="text-[#667085] dark:text-[#8A94A6]">Postfix · Dovecot · PostgreSQL 16 · Redis 7</p>
           <div
             className={`flex items-center gap-1.5 font-medium ${
               healthyCount === 3 ? 'text-[#32D583]' : 'text-[#FDB022]'
@@ -2213,7 +2213,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <button
           type="button"
           onClick={() => logout()}
-          className="flex h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] text-[#A7B2C5] transition hover:bg-white/[0.05] hover:text-white"
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-[#344054] transition hover:bg-[#F2F4F7] hover:text-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5 dark:hover:text-white"
         >
           <Power className="w-4 h-4" />
           Sign out
@@ -2223,7 +2223,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
 
   const navBtn =
-    'inline-flex h-9 w-9 items-center justify-center rounded-[9px] text-[#475467] transition hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5';
+    'inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#475467] transition hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5';
 
   return (
     <div className="adm-root flex h-dvh w-full bg-[#F4F5F7] text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">

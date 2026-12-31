@@ -52,8 +52,8 @@ interface NavigationSidebarProps {
   onDeleteFolder?: (id: string, role?: string | null) => void;
 }
 
-const ACTIVE_ROW = 'bg-[#D3E3FD] dark:bg-[#004A77] font-medium text-[#001D35] dark:text-[#C2E7FF]';
-const IDLE_ROW = 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 font-normal';
+const ACTIVE_ROW = 'bg-[#EAF1FE] dark:bg-[#0B57D0]/15 font-semibold text-[#0B57D0] dark:text-[#7FB0FF]';
+const IDLE_ROW = 'text-[#344054] dark:text-[#C4CEDD] hover:bg-[#F2F4F7] dark:hover:bg-white/5 font-medium';
 
 export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   activeView = 'mail',
@@ -131,9 +131,9 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
             onSelectFolder(folder.id);
             onSelectLabel(null);
           }}
-          className={`w-12 h-10 rounded-full mx-auto flex items-center justify-center relative transition-colors group ${
+          className={`w-12 h-10 rounded-lg mx-auto flex items-center justify-center relative transition-colors group ${
             isActive
-              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
+              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
               : IDLE_ROW
           }`}
           title={`${folder.name}${folder.count ? ` (${folder.count})` : ''}`}
@@ -178,12 +178,12 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         {isOpenMobile && (
           <div className="flex items-center justify-between pb-3 px-4 mb-2 border-b border-gmail-border dark:border-gmail-dark-border">
             <div className="flex items-center gap-2">
-              <Mail aria-hidden="true" className="w-5 h-5 stroke-[1.5] text-[#444746] dark:text-[#C4C7C5]" />
-              <span className="font-medium text-sm text-[#1F1F1F] dark:text-[#E3E3E3]">Mailbox</span>
+              <Mail aria-hidden="true" className="w-5 h-5 stroke-[1.5] text-[#344054] dark:text-[#C4C7C5]" />
+              <span className="font-medium text-sm text-[#101828] dark:text-[#E3E3E3]">Mailbox</span>
             </div>
             <button
               onClick={onCloseMobile}
-              className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[#444746] dark:text-[#C4C7C5]"
+              className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[#344054] dark:text-[#C4C7C5]"
               title="Close"
               aria-label="Close navigation"
             >
@@ -197,7 +197,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           {isMini ? (
             <button
               onClick={onOpenCompose}
-              className="w-14 h-14 rounded-xl bg-gmail-blue-light dark:bg-gmail-dark-blue-light text-[#001D35] dark:text-gmail-dark-blue-text hover:bg-[#A8D8FF] dark:hover:bg-[#0B57D0] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-14 h-14 rounded-xl bg-gmail-blue-light dark:bg-gmail-dark-blue-light text-[#0842A0] dark:text-gmail-dark-blue-text hover:bg-[#D6E4FC] dark:hover:bg-[#0B57D0] flex items-center justify-center transition-colors cursor-pointer"
               title="Compose"
               aria-label="Compose"
             >
@@ -209,13 +209,13 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                 onOpenCompose();
                 if (isOpenMobile) onCloseMobile?.();
               }}
-              className="h-14 pl-6 pr-4 rounded-xl bg-gmail-blue-light dark:bg-gmail-dark-blue-light text-[#001D35] dark:text-gmail-dark-blue-text hover:bg-[#A8D8FF] dark:hover:bg-[#0B57D0] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+              className="h-14 pl-6 pr-4 rounded-xl bg-gmail-blue-light dark:bg-gmail-dark-blue-light text-[#0842A0] dark:text-gmail-dark-blue-text hover:bg-[#D6E4FC] dark:hover:bg-[#0B57D0] flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
                 <Pencil aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                 <span className="font-medium text-sm">Compose</span>
               </div>
-              <kbd className="kbd kbd-xs h-5 min-h-5 bg-black/10 dark:bg-white/10 text-[#001D35] dark:text-gmail-dark-blue-text font-mono text-xs border-none px-2">
+              <kbd className="kbd kbd-xs h-5 min-h-5 bg-black/10 dark:bg-white/10 text-[#0842A0] dark:text-gmail-dark-blue-text font-mono text-xs border-none px-2">
                 c
               </kbd>
             </button>
@@ -267,7 +267,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                     app.action?.();
                     if (isOpenMobile) onCloseMobile?.();
                   }}
-                  className={`w-12 h-10 rounded-full mx-auto flex items-center justify-center ${isAppActive ? ACTIVE_ROW : IDLE_ROW} transition-colors`}
+                  className={`w-12 h-10 rounded-lg mx-auto flex items-center justify-center ${isAppActive ? ACTIVE_ROW : IDLE_ROW} transition-colors`}
                   title={app.name}
                 >
                   <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -293,7 +293,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         {/* Folders (server-backed custom IMAP mailboxes) */}
         {!isMini && (
           <div className="mt-4 pt-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
-            <div className="pl-6 pr-4 pb-2 flex items-center justify-between text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">
+            <div className="pl-6 pr-4 pb-2 flex items-center justify-between text-xs font-medium text-[#344054] dark:text-[#C4C7C5]">
               <span>Folders</span>
               <button
                 onClick={() => setShowNewFolder((v) => !v)}
@@ -323,7 +323,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Folder name"
                   aria-label="Folder name"
-                  className="flex-1 h-8 px-2 rounded-md border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue"
+                  className="flex-1 h-8 px-2 rounded-md border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-xs text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue"
                 />
                 <button
                   type="submit"
@@ -336,7 +336,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
             <div className="flex flex-col gap-1">
               {customFolders.length === 0 && !showNewFolder && (
-                <span className="pl-6 pr-4 text-xs text-[#8E918F]">No folders yet</span>
+                <span className="pl-6 pr-4 text-xs text-[#667085]">No folders yet</span>
               )}
               {customFolders.map((folder) => {
                 const isActive = activeView === 'mail' && currentCustomFolder === folder.name;
@@ -371,7 +371,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                           <MoreHorizontal aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                         </button>
                         {menuOpen && (
-                          <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-[#1E1F20] rounded-lg shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1 z-40 text-xs">
+                          <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-[#1E1F20] rounded-lg shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-1 z-40 text-xs">
                             {onRenameFolder && (
                               <button
                                 onClick={() => {
@@ -379,7 +379,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                                   setFolderMenu(null);
                                   if (next && next.trim()) onRenameFolder(folder.id, next);
                                 }}
-                                className="w-full text-left px-3 py-1.5 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                                className="w-full text-left px-3 py-1.5 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
                               >
                                 Rename
                               </button>
@@ -390,7 +390,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                                   setFolderMenu(null);
                                   onDeleteFolder(folder.id, folder.role);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-red-600 dark:text-red-400 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                                className="w-full text-left px-3 py-1.5 text-red-600 dark:text-red-400 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
                               >
                                 Delete
                               </button>
@@ -410,16 +410,16 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
       {/* Storage */}
       {!isMini && quota && (
         <div className="px-6 py-3 space-y-2 border-t border-gmail-border dark:border-gmail-dark-border">
-          <div className="flex items-center justify-between text-xs text-[#444746] dark:text-[#C4C7C5]">
+          <div className="flex items-center justify-between text-xs text-[#344054] dark:text-[#C4C7C5]">
             <span>{quota.usedFormatted} of {quota.limitFormatted} used</span>
             <span className="font-mono tabular-nums">{quota.percent.toFixed(0)}%</span>
           </div>
           <progress
-            className="progress progress-primary w-full h-1.5 bg-[#E0E2E7] dark:bg-[#333538]"
+            className="progress progress-primary w-full h-1.5 bg-[#E4E7EC] dark:bg-[#333538]"
             value={quota.percent}
             max="100"
           ></progress>
-          <div className="flex justify-between items-center text-xs text-[#444746] dark:text-[#C4C7C5] pt-1">
+          <div className="flex justify-between items-center text-xs text-[#344054] dark:text-[#C4C7C5] pt-1">
             <span className="truncate font-mono">Max attach: {quota.maxAttachmentSizeMb} MB</span>
             <span className="text-gmail-blue dark:text-gmail-dark-blue-text hover:underline cursor-pointer">Manage</span>
           </div>

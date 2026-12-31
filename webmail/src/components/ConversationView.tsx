@@ -40,16 +40,16 @@ interface ConversationViewProps {
 }
 
 const ICON_BTN =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:text-[#101828] dark:hover:text-[#E3E3E3] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors';
 const MENU_ITEM =
-  'w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors';
+  'w-full text-left px-4 py-2 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] transition-colors';
 const OUTLINED_BUTTON =
-  'flex items-center gap-2 px-5 py-2 rounded-lg border border-[#C4C7C5] dark:border-[#5F6368] text-sm font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors';
+  'flex items-center gap-2 px-5 py-2 rounded-lg border border-[#C4C7C5] dark:border-[#5F6368] text-sm font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] hover:text-[#101828] dark:hover:text-[#E3E3E3] transition-colors';
 
 const AUTH_TONE: Record<AuthTone, string> = {
   pass: 'text-[#0F7A4D] dark:text-[#6EE7B7]',
   fail: 'text-[#B42318] dark:text-[#F97066]',
-  none: 'text-[#5E5E5E] dark:text-[#9AA0A6]',
+  none: 'text-[#475467] dark:text-[#9AA0A6]',
 };
 
 /**
@@ -65,7 +65,7 @@ const HtmlBody: React.FC<{ html: string }> = ({ html }) => {
     const clean = sanitizeEmailHtml(html);
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
       html,body{margin:0;padding:0;background:#fff;}
-      body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1F1F1F;word-break:break-word;overflow-wrap:anywhere;}
+      body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#101828;word-break:break-word;overflow-wrap:anywhere;}
       img{max-width:100%;height:auto;}
       table{max-width:100%;}
       a{color:#0B57D0;}
@@ -125,24 +125,24 @@ const AttachmentCard: React.FC<{ att: Attachment }> = ({ att }) => {
   }, [isImage, att.blobId, att.name]);
 
   return (
-    <div className="group w-full max-w-[14rem] sm:w-56 border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
-      <div className="h-24 bg-[#F2F6FC] dark:bg-[#282A2C] flex items-center justify-center overflow-hidden">
+    <div className="group w-full max-w-[14rem] sm:w-56 border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
+      <div className="h-24 bg-[#EAF1FE] dark:bg-[#282A2C] flex items-center justify-center overflow-hidden">
         {previewUrl ? (
           <img src={previewUrl} alt={att.name} className="h-full w-full object-contain" />
         ) : (
-          <FileText aria-hidden="true" className="w-10 h-10 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
+          <FileText aria-hidden="true" className="w-10 h-10 stroke-[1.5] text-[#475467] dark:text-[#98A2B3]" />
         )}
       </div>
-      <div className="p-3 border-t border-[#E0E2E7] dark:border-[#333538]">
-        <p className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate" title={att.name}>
+      <div className="p-3 border-t border-[#E4E7EC] dark:border-[#333538]">
+        <p className="text-xs font-medium text-[#101828] dark:text-[#E3E3E3] truncate" title={att.name}>
           {att.name}
         </p>
-        <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F] font-mono tabular-nums mt-0.5">
+        <p className="text-[11px] text-[#475467] dark:text-[#98A2B3] font-mono tabular-nums mt-0.5">
           {formatSize(att.size)} · {(att.type || 'application/octet-stream').split('/')[1]?.toUpperCase()}
         </p>
         <button
           onClick={() => downloadBlob(att.blobId ?? att.id, att.name)}
-          className="mt-2 w-full flex items-center justify-center gap-1.5 border border-[#C4C7C5] dark:border-[#5F6368] px-3 py-1.5 text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
+          className="mt-2 w-full flex items-center justify-center gap-1.5 border border-[#C4C7C5] dark:border-[#5F6368] px-3 py-1.5 text-xs font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] transition-colors"
         >
           <Download aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
           <span>Download</span>
@@ -209,10 +209,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       }`}
     >
       {/* Thread header */}
-      <div className="flex items-start justify-between border-b border-[#E0E2E7] dark:border-[#333538] pb-4 gap-2 sm:gap-4">
+      <div className="flex items-start justify-between border-b border-[#E4E7EC] dark:border-[#333538] pb-4 gap-2 sm:gap-4">
         <div className="space-y-2 max-w-4xl min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-normal text-[#1F1F1F] dark:text-[#E3E3E3] break-words min-w-0">
+            <h1 className="text-lg sm:text-xl font-normal text-[#101828] dark:text-[#E3E3E3] break-words min-w-0">
               {thread.subject}
             </h1>
             {thread.labels
@@ -220,18 +220,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               .map((lbl) => (
                 <span
                   key={lbl}
-                  className="px-2 py-1 rounded bg-[#F2F6FC] dark:bg-[#282A2C] text-xs font-normal text-[#444746] dark:text-[#C4C7C5] border border-[#E0E2E7] dark:border-[#333538]"
+                  className="px-2 py-1 rounded bg-[#EAF1FE] dark:bg-[#282A2C] text-xs font-normal text-[#344054] dark:text-[#C4C7C5] border border-[#E4E7EC] dark:border-[#333538]"
                 >
                   {lbl}
                 </span>
               ))}
           </div>
-          <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F] tabular-nums">
+          <p className="text-xs text-[#475467] dark:text-[#98A2B3] tabular-nums">
             {thread.messageCount} message{thread.messageCount === 1 ? '' : 's'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 text-[#444746] dark:text-[#C4C7C5]">
+        <div className="flex items-center gap-1 shrink-0 text-[#344054] dark:text-[#C4C7C5]">
           <button
             onClick={() => window.print()}
             className={`${ICON_BTN} hidden sm:inline-flex`}
@@ -273,7 +273,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               className={`w-4 h-4 stroke-[1.5] ${
                 thread.isStarred
                   ? 'fill-[#F4B400] text-[#B06000] dark:fill-[#F4B400] dark:text-[#F4B400]'
-                  : 'text-[#8E918F]'
+                  : 'text-[#667085]'
               }`}
             />
           </button>
@@ -281,7 +281,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       </div>
 
       {/* Message card */}
-      <div className="border border-[#E0E2E7] dark:border-[#333538] rounded-xl overflow-hidden bg-white dark:bg-[#1E1F20]">
+      <div className="border border-[#E4E7EC] dark:border-[#333538] rounded-xl overflow-hidden bg-white dark:bg-[#1E1F20]">
         <div className="p-3 sm:p-5 bg-white dark:bg-[#1E1F20] flex items-start justify-between gap-2 sm:gap-3 border-b border-[#F2F4F7] dark:border-[#333538]">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <ContactHovercard
@@ -302,11 +302,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   senderEmail={thread.senderEmail}
                   onComposeTo={onComposeTo}
                 >
-                  <span className="font-medium text-sm text-[#1F1F1F] dark:text-[#E3E3E3] block max-w-full truncate hover:underline cursor-pointer">
+                  <span className="font-medium text-sm text-[#101828] dark:text-[#E3E3E3] block max-w-full truncate hover:underline cursor-pointer">
                     {thread.senderName}
                   </span>
                 </ContactHovercard>
-                <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F] font-normal truncate max-w-full">
+                <span className="text-xs text-[#475467] dark:text-[#98A2B3] font-normal truncate max-w-full">
                   &lt;{thread.senderEmail}&gt;
                 </span>
               </div>
@@ -316,42 +316,42 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowDetailsDropdown((prev) => !prev)}
-                  className="flex items-center gap-1 text-xs text-[#5E5E5E] dark:text-[#8E918F] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors py-1 px-1 rounded-md hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                  className="flex items-center gap-1 text-xs text-[#475467] dark:text-[#98A2B3] hover:text-[#101828] dark:hover:text-[#E3E3E3] transition-colors py-1 px-1 rounded-md hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
                 >
                   <span>to me</span>
                   <ChevronDown aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 </button>
 
                 {showDetailsDropdown && (
-                  <div className="absolute top-full left-0 mt-1 max-sm:fixed max-sm:inset-x-2 max-sm:top-20 max-sm:w-auto w-[min(24rem,calc(100vw-2rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] p-4 z-50 text-xs space-y-2 select-text">
+                  <div className="absolute top-full left-0 mt-1 max-sm:fixed max-sm:inset-x-2 max-sm:top-20 max-sm:w-auto w-[min(24rem,calc(100vw-2rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] p-4 z-50 text-xs space-y-2 select-text">
                     <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 text-xs">
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">From</span>
-                      <span className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3] break-all">
+                      <span className="text-[#475467] dark:text-[#98A2B3]">From</span>
+                      <span className="font-medium text-[#101828] dark:text-[#E3E3E3] break-all">
                         {thread.senderName} &lt;{thread.senderEmail}&gt;
                       </span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">Reply-to</span>
-                      <span className="text-[#1F1F1F] dark:text-[#E3E3E3]">{thread.senderEmail}</span>
+                      <span className="text-[#475467] dark:text-[#98A2B3]">Reply-to</span>
+                      <span className="text-[#101828] dark:text-[#E3E3E3]">{thread.senderEmail}</span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">To</span>
-                      <span className="text-[#1F1F1F] dark:text-[#E3E3E3]">{currentUserEmail}</span>
+                      <span className="text-[#475467] dark:text-[#98A2B3]">To</span>
+                      <span className="text-[#101828] dark:text-[#E3E3E3]">{currentUserEmail}</span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">Date</span>
-                      <span className="text-[#1F1F1F] dark:text-[#E3E3E3]">
+                      <span className="text-[#475467] dark:text-[#98A2B3]">Date</span>
+                      <span className="text-[#101828] dark:text-[#E3E3E3]">
                         {thread.receivedAtIso ? new Date(thread.receivedAtIso).toLocaleString() : thread.latestReceivedAt}
                       </span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">Subject</span>
-                      <span className="text-[#1F1F1F] dark:text-[#E3E3E3]">{thread.subject}</span>
+                      <span className="text-[#475467] dark:text-[#98A2B3]">Subject</span>
+                      <span className="text-[#101828] dark:text-[#E3E3E3]">{thread.subject}</span>
 
-                      <span className="text-[#5E5E5E] dark:text-[#8E918F]">Mailed by</span>
-                      <span className="text-[#1F1F1F] dark:text-[#E3E3E3] font-mono text-xs">
+                      <span className="text-[#475467] dark:text-[#98A2B3]">Mailed by</span>
+                      <span className="text-[#101828] dark:text-[#E3E3E3] font-mono text-xs">
                         {thread.senderEmail.split('@')[1] ?? ''}
                       </span>
 
                     </div>
 
-                    <p className="mt-3 text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+                    <p className="mt-3 text-[11px] text-[#475467] dark:text-[#98A2B3]">
                       SPF, DKIM and DMARC are shown below the sender, read from this
                       message&apos;s own Authentication-Results header.
                     </p>
@@ -375,7 +375,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     <span className="text-[#9AA0A6] dark:text-[#5F6368]">·</span>
                     <span>{row.value}</span>
                     {row.detail && (
-                      <span className="normal-case tracking-normal text-[#5E5E5E] dark:text-[#9AA0A6]">
+                      <span className="normal-case tracking-normal text-[#475467] dark:text-[#9AA0A6]">
                         {row.detail}
                       </span>
                     )}
@@ -385,8 +385,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 text-[#444746] dark:text-[#C4C7C5]">
-            <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F] mr-2 hidden sm:inline tabular-nums">
+          <div className="flex items-center gap-1 shrink-0 text-[#344054] dark:text-[#C4C7C5]">
+            <span className="text-xs text-[#475467] dark:text-[#98A2B3] mr-2 hidden sm:inline tabular-nums">
               {thread.latestReceivedAt}
             </span>
 
@@ -399,7 +399,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 className={`w-4 h-4 stroke-[1.5] ${
                   thread.isStarred
                     ? 'fill-[#F4B400] text-[#B06000] dark:fill-[#F4B400] dark:text-[#F4B400]'
-                    : 'text-[#8E918F]'
+                    : 'text-[#667085]'
                 }`}
               />
             </button>
@@ -424,7 +424,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </button>
 
               {showMoreMenu && (
-                <div className="absolute top-full right-0 mt-1 w-48 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1.5 z-40 text-xs font-normal text-[#1F1F1F] dark:text-[#E3E3E3]">
+                <div className="absolute top-full right-0 mt-1 w-48 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-1.5 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
                   <button
                     onClick={() => {
                       setShowReplyBox(true);
@@ -460,7 +460,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                   </button>
                   <button
                     onClick={() => setShowMoreMenu(false)}
-                    className="w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] text-red-600 dark:text-red-400 transition-colors"
+                    className="w-full text-left px-4 py-2 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] text-red-600 dark:text-red-400 transition-colors"
                   >
                     Delete message
                   </button>
@@ -471,7 +471,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 text-sm text-[#1F1F1F] dark:text-[#E3E3E3] leading-relaxed space-y-4 font-normal select-text break-words">
+        <div className="p-4 sm:p-6 text-sm text-[#101828] dark:text-[#E3E3E3] leading-relaxed space-y-4 font-normal select-text break-words">
           {messages.length > 0 ? (
             messages.map((msg) => (
               <div key={msg.id} className="space-y-3 min-w-0">
@@ -486,16 +486,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <p className="whitespace-pre-wrap break-words">{thread.snippet}</p>
           )}
 
-          <div className="pt-6 border-t border-[#F2F4F7] dark:border-[#333538] text-xs text-[#5E5E5E] dark:text-[#8E918F] space-y-0.5">
-            <p className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">{thread.senderName}</p>
+          <div className="pt-6 border-t border-[#F2F4F7] dark:border-[#333538] text-xs text-[#475467] dark:text-[#98A2B3] space-y-0.5">
+            <p className="font-medium text-[#101828] dark:text-[#E3E3E3]">{thread.senderName}</p>
             <p className="font-mono text-xs">{thread.senderEmail}</p>
           </div>
         </div>
 
         {/* Attachments */}
         {attachmentCount > 0 && (
-          <div className="p-5 bg-[#F6F8FC] dark:bg-[#131314] border-t border-[#E0E2E7] dark:border-[#333538] space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">
+          <div className="p-5 bg-[#F4F5F7] dark:bg-[#131314] border-t border-[#E4E7EC] dark:border-[#333538] space-y-3">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[#344054] dark:text-[#C4C7C5]">
               <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>
                 {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'}
@@ -514,7 +514,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
         {/* Reply / forward */}
         {!compact && !showReplyBox && (
-          <div className="p-4 bg-white dark:bg-[#1E1F20] border-t border-[#E0E2E7] dark:border-[#333538] flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="p-4 bg-white dark:bg-[#1E1F20] border-t border-[#E4E7EC] dark:border-[#333538] flex flex-wrap items-center gap-2 sm:gap-3">
             <button onClick={() => setShowReplyBox(true)} className={OUTLINED_BUTTON}>
               <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Reply</span>
@@ -535,18 +535,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
       {/* Inline reply */}
       {!compact && showReplyBox && (
-        <div className="border border-[#E0E2E7] dark:border-[#333538] rounded-xl bg-white dark:bg-[#1E1F20] overflow-hidden space-y-3 p-4">
-          <div className="flex items-center justify-between gap-2 text-xs text-[#5E5E5E] dark:text-[#8E918F] border-b border-[#F2F4F7] dark:border-[#333538] pb-2">
+        <div className="border border-[#E4E7EC] dark:border-[#333538] rounded-xl bg-white dark:bg-[#1E1F20] overflow-hidden space-y-3 p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#475467] dark:text-[#98A2B3] border-b border-[#F2F4F7] dark:border-[#333538] pb-2">
             <div className="flex items-center gap-2 min-w-0">
               <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span className="truncate">
-                Reply to <strong className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">{thread.senderName}</strong> &lt;
+                Reply to <strong className="font-medium text-[#101828] dark:text-[#E3E3E3]">{thread.senderName}</strong> &lt;
                 {thread.senderEmail}&gt;
               </span>
             </div>
             <button
               onClick={() => setShowReplyBox(false)}
-              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full text-[#5E5E5E] dark:text-[#8E918F]"
+              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full text-[#475467] dark:text-[#98A2B3]"
               title="Close reply"
               aria-label="Close reply"
             >
@@ -559,7 +559,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Write your reply"
             aria-label="Reply message"
-            className="w-full h-32 text-sm bg-transparent border-none outline-none resize-none text-[#1F1F1F] dark:text-[#E3E3E3] placeholder:text-[#5E5E5E] dark:placeholder:text-[#8E918F] leading-relaxed"
+            className="w-full h-32 text-sm bg-transparent border-none outline-none resize-none text-[#101828] dark:text-[#E3E3E3] placeholder:text-[#475467] dark:placeholder:text-[#667085] leading-relaxed"
             autoFocus
           ></textarea>
 
@@ -591,7 +591,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 setReplyText('');
                 setShowReplyBox(false);
               }}
-              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 rounded-full transition-colors"
+              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 rounded-full transition-colors"
               title="Discard reply" aria-label="Discard reply"
             >
               <Trash2 className="w-4 h-4 stroke-[1.5]" />

@@ -150,13 +150,13 @@ export const AffinMailLogo: React.FC<AffinMailLogoProps> = ({
 
       <div className="flex flex-col justify-center min-w-0">
         <span
-          className={`${conf.text} font-medium tracking-normal text-[#1F1F1F] dark:text-[#E3E3E3] font-sans leading-none`}
+          className={`${conf.text} font-medium tracking-normal text-[#101828] dark:text-[#E3E3E3] font-sans leading-none`}
         >
           AffinMail
         </span>
 
         {tagline && (
-          <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F] font-normal tracking-normal mt-1 truncate">
+          <span className="text-xs text-[#475467] dark:text-[#98A2B3] font-normal tracking-normal mt-1 truncate">
             {tagline}
           </span>
         )}

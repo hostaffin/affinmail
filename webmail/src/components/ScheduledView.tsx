@@ -21,7 +21,7 @@ const STATUS_STYLE: Record<string, string> = {
   pending: 'bg-[#E8F0FE] text-[#0B57D0] dark:bg-[#004A77] dark:text-[#C2E7FF]',
   sent: 'bg-[#E6F4EA] text-[#137333] dark:bg-[#0F5223] dark:text-[#CEEAD6]',
   failed: 'bg-[#FCE8E6] text-[#C5221F] dark:bg-[#5C1A17] dark:text-[#F6AEA9]',
-  cancelled: 'bg-[#F1F3F4] text-[#5F6368] dark:bg-[#282A2C] dark:text-[#8E918F]',
+  cancelled: 'bg-[#F1F3F4] text-[#5F6368] dark:bg-[#282A2C] dark:text-[#98A2B3]',
 };
 
 export const ScheduledView: React.FC<ScheduledViewProps> = ({
@@ -66,18 +66,18 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#E0E2E7] dark:border-[#333538]">
-        <div className="flex items-center gap-2 text-[#1F1F1F] dark:text-[#E3E3E3]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#E4E7EC] dark:border-[#333538]">
+        <div className="flex items-center gap-2 text-[#101828] dark:text-[#E3E3E3]">
           <Clock aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           <span className="text-sm font-medium">Scheduled</span>
-          <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+          <span className="text-xs text-[#475467] dark:text-[#98A2B3]">
             {pending.length} pending
           </span>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+            className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
           >
             Refresh
           </button>
@@ -91,13 +91,13 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
       </div>
 
       {loading ? (
-        <div className="px-4 py-8 text-sm text-[#5E5E5E] dark:text-[#8E918F]">Loading scheduled messages…</div>
+        <div className="px-4 py-8 text-sm text-[#475467] dark:text-[#98A2B3]">Loading scheduled messages…</div>
       ) : messages.length === 0 ? (
-        <div className="px-4 py-10 text-center text-sm text-[#5E5E5E] dark:text-[#8E918F]">
+        <div className="px-4 py-10 text-center text-sm text-[#475467] dark:text-[#98A2B3]">
           Nothing scheduled. Use the arrow next to Send to schedule a message.
         </div>
       ) : (
-        <ul className="divide-y divide-[#E0E2E7] dark:divide-[#333538]">
+        <ul className="divide-y divide-[#E4E7EC] dark:divide-[#333538]">
           {messages.map((m) => {
             const canEdit = m.status === 'pending';
             const when = new Date(m.sendAt);
@@ -105,10 +105,10 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
               <li key={m.id} className="px-4 py-3 flex flex-col gap-1">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">
+                    <div className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] truncate">
                       {m.subject || '(no subject)'}
                     </div>
-                    <div className="text-xs text-[#5E5E5E] dark:text-[#8E918F] truncate">
+                    <div className="text-xs text-[#475467] dark:text-[#98A2B3] truncate">
                       To: {[...m.to, ...m.cc, ...m.bcc].join(', ') || '(no recipients)'}
                     </div>
                   </div>
@@ -118,7 +118,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+                  <div className="flex items-center gap-2 text-xs text-[#475467] dark:text-[#98A2B3]">
                     <Clock aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     <span>{formatScheduleLabel(when)}</span>
                     <span className="font-mono">({when.toLocaleString()})</span>
@@ -134,7 +134,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                             min={minDateTimeLocalValue()}
                             onChange={(e) => setEditValue(e.target.value)}
                             aria-label="Scheduled time"
-                            className="px-2 py-1 rounded border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#282A2C] text-xs text-[#1F1F1F] dark:text-[#E3E3E3]"
+                            className="px-2 py-1 rounded border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#282A2C] text-xs text-[#101828] dark:text-[#E3E3E3]"
                           />
                           <button
                             onClick={() => saveEdit(m)}
@@ -146,7 +146,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           </button>
                           <button
                             onClick={() => setEditingId(null)}
-                            className="h-10 w-10 flex items-center justify-center rounded-full text-[#5E5E5E] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                            className="h-10 w-10 flex items-center justify-center rounded-full text-[#475467] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
                             title="Cancel edit" aria-label="Cancel edit"
                           >
                             <X aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -156,7 +156,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                         <>
                           <button
                             onClick={() => beginEdit(m)}
-                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C]"
+                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C]"
                             title="Edit send time" aria-label="Edit send time"
                           >
                             <Pencil aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />

@@ -66,7 +66,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div
         ref={dialogRef}
-        className="fixed z-[101] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] border border-[#E4E7EC] dark:border-white/10 rounded-2xl p-6 shadow-lg max-w-sm w-full max-w-md transform transition-all duration-200 pointer-events-auto"
+        className="fixed z-[101] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] border border-[#E4E7EC] dark:border-white/10 rounded-xl p-6 shadow-lg max-w-sm w-full max-w-md transform transition-all duration-200 pointer-events-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

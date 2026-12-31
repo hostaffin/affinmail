@@ -1399,7 +1399,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E0E2E7] dark:border-[#333538]">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E4E7EC] dark:border-[#333538]">
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />
           ) : view === 'contacts' ? (
@@ -1475,7 +1475,7 @@ export const App: React.FC = () => {
 
           {/* Thread List, Conversation View or Compare panes */}
           {compareThreads.length >= 2 && !comparePicking ? (
-            <div className="flex-1 flex flex-col min-h-0 divide-y divide-[#E0E2E7] dark:divide-[#333538]">
+            <div className="flex-1 flex flex-col min-h-0 divide-y divide-[#E4E7EC] dark:divide-[#333538]">
               {compareThreads.map((t) => (
                 <div key={t.id} className="flex flex-1 min-w-0 min-h-0 flex-col">
                   <ConversationView
@@ -1493,15 +1493,15 @@ export const App: React.FC = () => {
           ) : (
             <>
               {comparePicking && (
-                <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-b border-[#E0E2E7] dark:border-[#333538] bg-[#F2F6FC] dark:bg-[#282A2C] shrink-0">
+                <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-b border-[#E4E7EC] dark:border-[#333538] bg-[#EAF1FE] dark:bg-[#282A2C] shrink-0">
                   <Columns2 className="w-4 h-4 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA] shrink-0" />
-                  <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+                  <span className="text-xs font-medium text-[#101828] dark:text-[#E3E3E3]">
                     Compare - pick up to 3 emails ({compareThreads.length} picked)
                   </span>
                   {compareThreads.map((t) => (
                     <span
                       key={t.id}
-                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1F20] border border-[#E0E2E7] dark:border-[#333538] text-xs text-[#444746] dark:text-[#C4C7C5]"
+                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1F20] border border-[#E4E7EC] dark:border-[#333538] text-xs text-[#344054] dark:text-[#C4C7C5]"
                     >
                       <span className="truncate">{t.subject || '(no subject)'}</span>
                       <button
@@ -1524,7 +1524,7 @@ export const App: React.FC = () => {
                   </button>
                   <button
                     onClick={exitCompare}
-                    className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
+                    className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#344054] dark:text-[#C4C7C5]"
                   >
                     Cancel
                   </button>

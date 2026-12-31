@@ -112,14 +112,14 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
   };
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-sm text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue disabled:opacity-50';
-  const labelClass = 'block text-xs font-medium text-[#444746] dark:text-[#C4C7C5]';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue disabled:opacity-50';
+  const labelClass = 'block text-xs font-medium text-[#344054] dark:text-[#C4C7C5]';
   const cardClass =
-    'rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]';
+    'rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]';
 
   if (loading) {
     return (
-      <div className="max-w-md w-full flex items-center gap-2 py-6 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+      <div className="max-w-md w-full flex items-center gap-2 py-6 text-xs text-[#475467] dark:text-[#98A2B3]">
         <Loader2 className="w-4 h-4 animate-spin" />
         Loading spam settings…
       </div>
@@ -131,9 +131,9 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
       <div>
         <div className="flex items-center gap-2">
           <Shield aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">Spam Filtering</h3>
+          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">Spam Filtering</h3>
         </div>
-        <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
           Tune how incoming mail to <span className="font-medium">{userEmail}</span> is scored, tagged
           and blocked. Changes are enforced by the mail server.
         </p>
@@ -161,10 +161,10 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
               className="checkbox checkbox-sm checkbox-primary mt-0.5"
             />
             <div>
-              <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+              <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">
                 Enable spam filtering for this mailbox
               </span>
-              <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+              <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
                 When off, no reject, tagging or greylist actions apply to your mail.
               </p>
             </div>
@@ -214,7 +214,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
               />
             </label>
           </div>
-          <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+          <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
             Score thresholds use the spam score scale (0–1000). Leave a field empty to use the server
             default.
           </p>
@@ -243,7 +243,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
               />
             </label>
           </div>
-          <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+          <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
             One address per line (or comma-separated). Up to 100 entries per list.
           </p>
         </div>

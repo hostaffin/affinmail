@@ -201,8 +201,8 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
   const currentSnippet = getAssistantSnippet();
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-sm text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
-  const labelClass = 'block text-xs font-medium text-[#444746] dark:text-[#C4C7C5]';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
+  const labelClass = 'block text-xs font-medium text-[#344054] dark:text-[#C4C7C5]';
 
   return (
     <div className="max-w-3xl w-full space-y-6">
@@ -210,35 +210,35 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       <div>
         <div className="flex items-center gap-2">
           <Bot aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
             AI & Model Context Protocol (MCP) Integration
           </h3>
         </div>
-        <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
           Connect autonomous AI agents (Claude Desktop, Cursor, Gemini CLI) securely to your AffinMail mailbox using native MCP tool calls over JMAP.
         </p>
       </div>
 
       {/* Generated Token Banner */}
       {createdSecret && (
-        <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EAF1FB] dark:bg-[#002744] p-4 space-y-2">
+        <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EEF0F3] dark:bg-[#002744] p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#001D35] dark:text-[#C2E7FF]">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0842A0] dark:text-[#C2E7FF]">
               <Sparkles aria-hidden="true" className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
               New MCP Token Generated
             </span>
             <button
               onClick={() => setCreatedSecret(null)}
-              className="text-xs text-[#5E5E5E] dark:text-[#8E918F] hover:underline"
+              className="text-xs text-[#475467] dark:text-[#98A2B3] hover:underline"
             >
               Dismiss
             </button>
           </div>
-          <p className="text-xs text-[#444746] dark:text-[#C4C7C5]">
+          <p className="text-xs text-[#344054] dark:text-[#C4C7C5]">
             Copy this token now. For your security, this raw token will never be displayed in plain text again.
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3] break-all select-all">
+            <code className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] font-mono text-xs text-[#101828] dark:text-[#E3E3E3] break-all select-all">
               {createdSecret}
             </code>
             <button
@@ -253,9 +253,9 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       )}
 
       {/* 1. Generate MCP Token Form */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-          <Key aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] flex items-center gap-2">
+          <Key aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
           Generate New MCP Token
         </h4>
         <form onSubmit={handleGenerate} className="space-y-3">
@@ -273,7 +273,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
           <div>
             <span className={labelClass}>Permissions & Scopes</span>
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="flex items-center gap-2 text-xs text-[#1F1F1F] dark:text-[#E3E3E3] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#101828] dark:text-[#E3E3E3] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={scopeRead}
@@ -282,11 +282,11 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                 />
                 <div>
                   <span className="font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text">mcp:read</span>
-                  <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">Search & read emails</p>
+                  <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">Search & read emails</p>
                 </div>
               </label>
 
-              <label className="flex items-center gap-2 text-xs text-[#1F1F1F] dark:text-[#E3E3E3] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#101828] dark:text-[#E3E3E3] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={scopeWrite}
@@ -295,11 +295,11 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                 />
                 <div>
                   <span className="font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text">mcp:write</span>
-                  <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">Create drafts & labels</p>
+                  <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">Create drafts & labels</p>
                 </div>
               </label>
 
-              <label className="flex items-center gap-2 text-xs text-[#1F1F1F] dark:text-[#E3E3E3] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#101828] dark:text-[#E3E3E3] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={scopeSend}
@@ -308,7 +308,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                 />
                 <div>
                   <span className="font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text">mcp:send</span>
-                  <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">Send emails directly</p>
+                  <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">Send emails directly</p>
                 </div>
               </label>
             </div>
@@ -328,42 +328,42 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       </div>
 
       {/* 2. Active MCP Tokens List */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
             Active MCP Tokens ({tokens.length})
           </h4>
-          <span className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+          <span className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
             Scoped Bearer access
           </span>
         </div>
 
         {tokens.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F] flex flex-col items-center gap-1.5">
+          <div className="py-6 text-center text-xs text-[#475467] dark:text-[#98A2B3] flex flex-col items-center gap-1.5">
             <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
             No active MCP tokens. Generate one above to connect an AI client.
           </div>
         ) : (
-          <div className="divide-y divide-[#F2F4F7] dark:divide-[#333538] border border-[#E0E2E7] dark:border-[#333538] rounded-lg overflow-hidden">
+          <div className="divide-y divide-[#F2F4F7] dark:divide-[#333538] border border-[#E4E7EC] dark:border-[#333538] rounded-lg overflow-hidden">
             {tokens.map((token) => (
               <div key={token.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3] truncate">
+                    <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3] truncate">
                       {token.name}
                     </span>
-                    <span className="text-[10px] text-[#5E5E5E] dark:text-[#8E918F]">
+                    <span className="text-[10px] text-[#475467] dark:text-[#98A2B3]">
                       {new Date(token.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <code className="text-[11px] font-mono text-[#5E5E5E] dark:text-[#8E918F]">
+                    <code className="text-[11px] font-mono text-[#475467] dark:text-[#98A2B3]">
                       {token.maskedToken}
                     </code>
                     {token.scopes.map((scope) => (
                       <span
                         key={scope}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#EAF1FB] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]"
+                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#EEF0F3] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]"
                       >
                         {scope}
                       </span>
@@ -374,7 +374,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                 <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto">
                   <button
                     onClick={() => copyToClipboard(token.token, `copy-${token.id}`, 'Token copied')}
-                    className="h-8 px-2.5 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1 transition-colors"
+                    className="h-8 px-2.5 rounded-lg border border-[#E4E7EC] dark:border-[#333538] text-xs font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-1 transition-colors"
                     title="Copy token" aria-label="Copy token"
                   >
                     {copiedId === `copy-${token.id}` ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
@@ -396,25 +396,25 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       </div>
 
       {/* 3. AI Assistant Setup */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-            <Terminal aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+          <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] flex items-center gap-2">
+            <Terminal aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
             AI Assistant Setup
           </h4>
-          <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">1-Click Copy Config</span>
+          <span className="text-xs text-[#475467] dark:text-[#98A2B3]">1-Click Copy Config</span>
         </div>
 
         {/* Tab selection */}
-        <div className="flex items-center gap-2 border-b border-[#E0E2E7] dark:border-[#333538] pb-2">
+        <div className="flex items-center gap-2 border-b border-[#E4E7EC] dark:border-[#333538] pb-2">
           {(['claude', 'cursor', 'gemini'] as AssistantTarget[]).map((target) => (
             <button
               key={target}
               onClick={() => setAssistantTarget(target)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                 assistantTarget === target
-                  ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
-                  : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
+                  ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
+                  : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
               }`}
             >
               {target === 'claude' ? 'Claude Desktop' : target === 'cursor' ? 'Cursor IDE' : 'Gemini CLI'}
@@ -425,12 +425,12 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
         {/* Active token selector for snippet */}
         {tokens.length > 1 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">Populate with token:</span>
+            <span className="text-xs text-[#475467] dark:text-[#98A2B3]">Populate with token:</span>
             <select
               aria-label="Populate with token"
               value={selectedTokenId}
               onChange={(e) => setSelectedTokenId(e.target.value)}
-              className="h-8 px-2 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-xs text-[#1F1F1F] dark:text-[#E3E3E3] outline-none min-w-0 max-w-xs"
+              className="h-8 px-2 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-xs text-[#101828] dark:text-[#E3E3E3] outline-none min-w-0 max-w-xs"
             >
               {tokens.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -442,23 +442,23 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
         )}
 
         {/* Snippet box */}
-        <div className="relative rounded-lg bg-[#F6F8FC] dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EEF2F6] dark:bg-[#1D1E20] border-b border-[#E0E2E7] dark:border-[#333538] text-[11px] text-[#5E5E5E] dark:text-[#8E918F] font-mono">
+        <div className="relative rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EEF2F6] dark:bg-[#1D1E20] border-b border-[#E4E7EC] dark:border-[#333538] text-[11px] text-[#475467] dark:text-[#98A2B3] font-mono">
             <span>{currentSnippet.filename}</span>
             <button
               onClick={() => copyToClipboard(currentSnippet.snippet, 'snippet-box', 'Configuration copied')}
-              className="flex items-center gap-1 hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors"
+              className="flex items-center gap-1 hover:text-[#101828] dark:hover:text-[#E3E3E3] transition-colors"
             >
               {copiedId === 'snippet-box' ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
               <span>{copiedId === 'snippet-box' ? 'Copied' : 'Copy JSON'}</span>
             </button>
           </div>
-          <pre className="p-3 font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3] whitespace-pre-wrap break-words leading-relaxed">
+          <pre className="p-3 font-mono text-xs text-[#101828] dark:text-[#E3E3E3] whitespace-pre-wrap break-words leading-relaxed">
             {currentSnippet.snippet}
           </pre>
         </div>
 
-        <p className="text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+        <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
           {assistantTarget === 'claude'
             ? 'Paste this config into %APPDATA%\\Claude\\claude_desktop_config.json on Windows, or ~/Library/Application Support/Claude/claude_desktop_config.json on macOS.'
             : assistantTarget === 'cursor'
@@ -468,11 +468,11 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       </div>
 
       {/* 4. MCP Activity Log */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Clock aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
-            <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+            <Clock aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
+            <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
               MCP Activity Log
             </h4>
           </div>
@@ -487,7 +487,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
             {logs.length > 0 && (
               <button
                 onClick={handleClearLogs}
-                className="text-xs text-[#5E5E5E] dark:text-[#8E918F] hover:text-red-600 dark:hover:text-red-400 hover:underline"
+                className="text-xs text-[#475467] dark:text-[#98A2B3] hover:text-red-600 dark:hover:text-red-400 hover:underline"
               >
                 Clear Log
               </button>
@@ -496,13 +496,13 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
         </div>
 
         {logs.length === 0 ? (
-          <div className="py-4 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+          <div className="py-4 text-center text-xs text-[#475467] dark:text-[#98A2B3]">
             No recent MCP tool calls recorded.
           </div>
         ) : (
-          <div className="overflow-hidden border border-[#E0E2E7] dark:border-[#333538] rounded-lg">
+          <div className="overflow-hidden border border-[#E4E7EC] dark:border-[#333538] rounded-lg">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F6F8FC] dark:bg-[#131314] text-[#444746] dark:text-[#C4C7C5] border-b border-[#E0E2E7] dark:border-[#333538]">
+              <thead className="bg-[#F4F5F7] dark:bg-[#131314] text-[#344054] dark:text-[#C4C7C5] border-b border-[#E4E7EC] dark:border-[#333538]">
                 <tr>
                   <th className="py-2 px-3 font-medium">Timestamp</th>
                   <th className="py-2 px-3 font-medium">Tool Name</th>
@@ -510,14 +510,14 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                     <th className="py-2 px-3 font-medium hidden sm:table-cell">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2F4F7] dark:divide-[#333538] text-[#1F1F1F] dark:text-[#E3E3E3]">
+              <tbody className="divide-y divide-[#F2F4F7] dark:divide-[#333538] text-[#101828] dark:text-[#E3E3E3]">
                 {logs.map((log) => (
                   <tr key={log.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                    <td className="py-2 px-3 font-mono text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+                    <td className="py-2 px-3 font-mono text-[11px] text-[#475467] dark:text-[#98A2B3]">
                       {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px] font-semibold text-gmail-blue dark:text-gmail-dark-blue-text break-all min-w-0">{log.tool}</td>
-                    <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F]">
+                    <td className="py-2 px-3 text-[#475467] dark:text-[#98A2B3]">
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
                           log.status === 'success'
@@ -528,7 +528,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                         {log.status === 'success' ? 'Success' : 'Failed'}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-[#5E5E5E] dark:text-[#8E918F] truncate max-w-xs hidden sm:table-cell" title={log.details}>
+                    <td className="py-2 px-3 text-[#475467] dark:text-[#98A2B3] truncate max-w-xs hidden sm:table-cell" title={log.details}>
                       {log.details || '—'}
                     </td>
                   </tr>

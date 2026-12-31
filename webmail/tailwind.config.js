@@ -10,11 +10,11 @@ export default {
         gmail: {
           blue: "#0B57D0",
           'blue-hover': "#0842A0",
-          'blue-light': "#C2E7FF",
-          canvas: "#F6F8FC",
-          search: "#EAF1FB",
-          'search-hover': "#E2EAF8",
-          border: "#E0E2E7",
+          'blue-light': "#EAF1FE",
+          canvas: "#F4F5F7",
+          search: "#EEF0F3",
+          'search-hover': "#E4E7EC",
+          border: "#E4E7EC",
           dark: {
             canvas: "#131314",
             surface: "#1E1F20",
@@ -28,8 +28,7 @@ export default {
       },
       fontFamily: {
         sans: [
-          '"Google Sans"',
-          '"Roboto"',
+          '"Inter"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
@@ -45,7 +44,7 @@ export default {
         ],
       },
       boxShadow: {
-        'gmail-modal': '0 8px 10px 1px rgba(0,0,0,0.14), 0 3px 14px 2px rgba(0,0,0,0.12), 0 5px 5px -3px rgba(0,0,0,0.2)',
+        'gmail-modal': '0 1px 2px rgba(16,24,40,0.06), 0 8px 24px rgba(16,24,40,0.08)',
       },
       transitionTimingFunction: {
         'gmail': 'cubic-bezier(0.2, 0.0, 0, 1.0)',
@@ -63,8 +62,8 @@ export default {
           "accent": "#001D35",
           "neutral": "#1F1F1F",
           "base-100": "#FFFFFF",
-          "base-200": "#F6F8FC",
-          "base-300": "#E0E2E7",
+          "base-200": "#F4F5F7",
+          "base-300": "#E4E7EC",
           "base-content": "#1F1F1F",
           "info": "#0B57D0",
           "success": "#137333",
@@ -75,7 +74,7 @@ export default {
           "primary": "#A8C7FA",
           "primary-content": "#042B5C",
           "secondary": "#C4C7C5",
-          "accent": "#C2E7FF",
+          "accent": "#EAF1FE",
           "neutral": "#E3E3E3",
           "base-100": "#1E1F20",
           "base-200": "#131314",

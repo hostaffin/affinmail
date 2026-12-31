@@ -60,23 +60,23 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
       <div>
         <div className="flex items-center gap-2">
           <Mail aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
             Email Client Auto-Configuration
           </h3>
         </div>
-        <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
           Connect desktop and mobile email clients to your AffinMail account with 1-click profiles or standard IMAP/SMTP parameters.
         </p>
       </div>
 
       {/* Client selector tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E0E2E7] dark:border-[#333538] pb-2">
+      <div className="flex items-center gap-2 border-b border-[#E4E7EC] dark:border-[#333538] pb-2">
         <button
           onClick={() => setActiveTab('apple')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             activeTab === 'apple'
-              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
-              : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
+              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
+              : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
           <Smartphone aria-hidden="true" className="w-3.5 h-3.5" />
@@ -87,8 +87,8 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
           onClick={() => setActiveTab('thunderbird')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             activeTab === 'thunderbird'
-              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
-              : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
+              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
+              : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
           <Laptop aria-hidden="true" className="w-3.5 h-3.5" />
@@ -99,8 +99,8 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
           onClick={() => setActiveTab('outlook')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             activeTab === 'outlook'
-              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF]'
-              : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
+              ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
+              : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
           <Layers aria-hidden="true" className="w-3.5 h-3.5" />
@@ -110,13 +110,13 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
 
       {/* Apple Tab */}
       {activeTab === 'apple' && (
-        <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+              <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E3E3E3]">
                 1-Click Apple Configuration Profile
               </h4>
-              <p className="mt-0.5 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+              <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
                 Download a signed .mobileconfig profile to automatically set up Apple Mail on iPhone, iPad, and Mac.
               </p>
             </div>
@@ -129,9 +129,9 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
             </button>
           </div>
 
-          <div className="rounded-lg bg-[#F6F8FC] dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] p-3 text-xs space-y-1.5 text-[#444746] dark:text-[#C4C7C5]">
-            <p className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">Installation Steps for Apple Devices:</p>
-            <ol className="list-decimal list-inside space-y-1 text-[11px] text-[#5E5E5E] dark:text-[#8E918F]">
+          <div className="rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] p-3 text-xs space-y-1.5 text-[#344054] dark:text-[#C4C7C5]">
+            <p className="font-medium text-[#101828] dark:text-[#E3E3E3]">Installation Steps for Apple Devices:</p>
+            <ol className="list-decimal list-inside space-y-1 text-[11px] text-[#475467] dark:text-[#98A2B3]">
               <li>Click <strong>Download .mobileconfig</strong> above.</li>
               <li>On iOS: Go to <em>Settings → Profile Downloaded</em> and tap <em>Install</em>.</li>
               <li>On macOS: Open the downloaded file in <em>System Settings → Profiles</em> and click <em>Install</em>.</li>
@@ -143,19 +143,19 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
 
       {/* Thunderbird Tab */}
       {activeTab === 'thunderbird' && (
-        <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
           <div>
-            <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+            <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E3E3E3]">
               Mozilla Thunderbird Setup Guide
             </h4>
-            <p className="mt-0.5 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+            <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
               Thunderbird automatically discovers AffinMail settings. If prompted for manual configuration, use the values below:
             </p>
           </div>
 
-          <div className="rounded-lg bg-[#F6F8FC] dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] p-3 text-xs space-y-1 text-[#5E5E5E] dark:text-[#8E918F]">
+          <div className="rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] p-3 text-xs space-y-1 text-[#475467] dark:text-[#98A2B3]">
             <p>1. Open Thunderbird → Account Settings → Add Mail Account.</p>
-            <p>2. Enter your Name, Email address (<code className="font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">{userEmail}</code>), and Password.</p>
+            <p>2. Enter your Name, Email address (<code className="font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">{userEmail}</code>), and Password.</p>
             <p>3. Select <strong>IMAP</strong> and verify the incoming and outgoing server parameters below.</p>
           </div>
         </div>
@@ -163,12 +163,12 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
 
       {/* Outlook Tab */}
       {activeTab === 'outlook' && (
-        <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
           <div>
-            <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+            <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E3E3E3]">
               Microsoft Outlook Manual Setup
             </h4>
-            <p className="mt-0.5 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+            <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
               To add your AffinMail account in Outlook (Windows or Mac), choose <em>Advanced Options → Let me set up my account manually</em> and select <em>IMAP</em>.
             </p>
           </div>
@@ -176,23 +176,23 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
       )}
 
       {/* Standard IMAP & SMTP Parameters Card */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-5 space-y-4 bg-white dark:bg-[#1E1F20]">
         <div className="flex items-center justify-between border-b border-[#F2F4F7] dark:border-[#333538] pb-3">
-          <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-            <Server aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+          <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E3E3E3] flex items-center gap-2">
+            <Server aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
             Standard Connection Parameters
           </h4>
-          <span className="text-[11px] font-mono text-[#5E5E5E] dark:text-[#8E918F]">TLS Encrypted</span>
+          <span className="text-[11px] font-mono text-[#475467] dark:text-[#98A2B3]">TLS Encrypted</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Incoming IMAP */}
-          <div className="rounded-lg border border-[#E0E2E7] dark:border-[#333538] p-3 space-y-2 bg-[#F6F8FC] dark:bg-[#131314]">
+          <div className="rounded-lg border border-[#E4E7EC] dark:border-[#333538] p-3 space-y-2 bg-[#F4F5F7] dark:bg-[#131314]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">Incoming Mail (IMAP)</span>
+              <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">Incoming Mail (IMAP)</span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 993</span>
             </div>
-            <div className="text-xs space-y-1 text-[#444746] dark:text-[#C4C7C5]">
+            <div className="text-xs space-y-1 text-[#344054] dark:text-[#C4C7C5]">
               <div className="flex justify-between items-center">
                 <span>Server:</span>
                 <button
@@ -205,7 +205,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Security:</span>
-                <span className="font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">SSL / TLS</span>
+                <span className="font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">SSL / TLS</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>Username:</span>
@@ -219,18 +219,18 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Authentication:</span>
-                <span className="font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Normal Password / App Password</span>
+                <span className="font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">Normal Password / App Password</span>
               </div>
             </div>
           </div>
 
           {/* Outgoing SMTP */}
-          <div className="rounded-lg border border-[#E0E2E7] dark:border-[#333538] p-3 space-y-2 bg-[#F6F8FC] dark:bg-[#131314]">
+          <div className="rounded-lg border border-[#E4E7EC] dark:border-[#333538] p-3 space-y-2 bg-[#F4F5F7] dark:bg-[#131314]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">Outgoing Mail (SMTP)</span>
+              <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">Outgoing Mail (SMTP)</span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 465 / 587</span>
             </div>
-            <div className="text-xs space-y-1 text-[#444746] dark:text-[#C4C7C5]">
+            <div className="text-xs space-y-1 text-[#344054] dark:text-[#C4C7C5]">
               <div className="flex justify-between items-center">
                 <span>Server:</span>
                 <button
@@ -243,7 +243,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Security:</span>
-                <span className="font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">SSL/TLS (465) or STARTTLS (587)</span>
+                <span className="font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">SSL/TLS (465) or STARTTLS (587)</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>Username:</span>
@@ -257,7 +257,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
               </div>
               <div className="flex justify-between">
                 <span>Authentication:</span>
-                <span className="font-mono text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Required (Same as IMAP)</span>
+                <span className="font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">Required (Same as IMAP)</span>
               </div>
             </div>
           </div>

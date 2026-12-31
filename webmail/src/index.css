@@ -21,7 +21,7 @@ html, body, #root {
 }
 
 body {
-  font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -42,7 +42,12 @@ body {
 }
 
 .adm-sidebar {
-  background: #0c1327;
+  background: #ffffff;
+  border-right: 1px solid #E4E7EC;
+}
+.dark .adm-sidebar {
+  background: #0D1526;
+  border-right-color: #1B2740;
 }
 
 .adm-login-brand {
@@ -54,7 +59,7 @@ body {
   border-color: rgba(0, 0, 0, 0.08);
 }
 .dark .border-hairline {
-  border-color: rgba(255, 255, 0, 0.08);
+  border-color: #22304A;
 }
 
 /* Consistent focus-visible ring for all interactive elements */
@@ -81,7 +86,7 @@ textarea:focus-visible,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background-color: #F6F8FC;
+  background-color: #F4F5F7;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -123,10 +128,10 @@ textarea:focus-visible,
   }
 }
 .splash-text {
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 600;
   letter-spacing: 0;
-  color: #1F1F1F;
+  color: #101828;
 }
 @media (prefers-color-scheme: dark) {
   .splash-text {
@@ -333,3 +338,27 @@ textarea:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- AffinMail design layer (matches login pages, commit 271ef81) ----
+   Clean modern sharp, flat, 1px #E4E7EC borders, #F4F5F7 canvas,
+   radius 8-12, primary #0B57D0, clear type hierarchy. */
+:root {
+  --am-bg: #F4F5F7; --am-surface: #ffffff; --am-border: #E4E7EC;
+  --am-ink: #101828; --am-ink-2: #344054; --am-muted: #667085;
+  --am-faint: #98A2B3; --am-primary: #0B57D0; --am-primary-hover: #0A4DB8;
+  --am-primary-soft: #EAF1FE;
+}
+body { font-size: 14px; line-height: 1.5; color: var(--am-ink); letter-spacing: -0.003em; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+h3 { font-size: 14px; font-weight: 600; line-height: 1.4; }
+input, select, textarea, button { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+::placeholder { color: var(--am-faint); }
+table { border-collapse: collapse; }
+th { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--am-faint); text-align: left; }
+td { font-size: 13.5px; color: var(--am-ink-2); }
+::-webkit-scrollbar-thumb { background: #D0D5DD; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #98A2B3; }
+.dark body, body.dark { color: #E6EAF2; }

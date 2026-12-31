@@ -54,9 +54,9 @@ interface ActionToolbarProps {
 }
 
 const ICON_BTN =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:text-[#101828] dark:hover:text-[#E3E3E3] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors';
 const MENU_ITEM =
-  'w-full text-left px-4 py-2 hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors';
+  'w-full text-left px-4 py-2 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] transition-colors';
 
 export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   selectedCount,
@@ -120,24 +120,24 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   };
 
   return (
-    <div className="min-h-12 border-b border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20] px-2 sm:px-4 py-1 flex items-center justify-between select-none shrink-0 gap-1 sm:gap-2 transition-colors">
+    <div className="min-h-12 border-b border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] px-2 sm:px-4 py-1 flex items-center justify-between select-none shrink-0 gap-1 sm:gap-2 transition-colors">
       {/* Left controls */}
       <div className="flex items-center gap-1 min-w-0 flex-1 flex-wrap">
         {isDetailView ? (
           <button
             onClick={onBackToList}
-            className="h-10 min-h-10 md:h-8 md:min-h-8 px-2 md:px-3 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-md transition-colors flex items-center gap-1.5"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-2 md:px-3 shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-md transition-colors flex items-center gap-1.5"
             title="Back to inbox (u or Esc)" aria-label="Back to inbox (u or Esc)"
           >
             <ArrowLeft aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-            <span className="text-xs font-medium hidden sm:inline text-[#1F1F1F] dark:text-[#E3E3E3]">Back</span>
-            <kbd className="text-xs font-mono bg-[#F2F6FC] dark:bg-[#282A2C] px-2 py-1 rounded text-[#5E5E5E] dark:text-[#8E918F] hidden md:inline">
+            <span className="text-xs font-medium hidden sm:inline text-[#101828] dark:text-[#E3E3E3]">Back</span>
+            <kbd className="text-xs font-mono bg-[#EAF1FE] dark:bg-[#282A2C] px-2 py-1 rounded text-[#475467] dark:text-[#98A2B3] hidden md:inline">
               Esc
             </kbd>
           </button>
         ) : (
           <div className="relative flex items-center mr-0.5 sm:mr-1 shrink-0" ref={selectMenuRef}>
-            <div className="flex items-center rounded-lg hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] p-1 transition-colors">
+            <div className="flex items-center rounded-lg hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] p-1 transition-colors">
               <div
                 role="button"
                 tabIndex={0}
@@ -166,7 +166,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSelectMenuOpen((prev) => !prev)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center ml-1 text-[#444746] dark:text-[#C4C7C5] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] rounded"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center ml-1 text-[#344054] dark:text-[#C4C7C5] hover:text-[#101828] dark:hover:text-[#E3E3E3] rounded"
                 title="Select options" aria-label="Select options"
               >
                 <ChevronDown aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -174,7 +174,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             </div>
 
             {isSelectMenuOpen && (
-              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#1F1F1F] dark:text-[#E3E3E3]">
+              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
                 <button onClick={() => handleSelectOption('all')} className={MENU_ITEM}>All</button>
                 <button onClick={() => handleSelectOption('none')} className={MENU_ITEM}>None</button>
                 <button onClick={() => handleSelectOption('read')} className={MENU_ITEM}>Read</button>
@@ -230,7 +230,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               <Trash2 className="w-4 h-4 stroke-[1.5]" />
             </button>
 
-            <div className="h-4 w-px bg-[#E0E2E7] dark:bg-[#333538] mx-1"></div>
+            <div className="h-4 w-px bg-[#E4E7EC] dark:bg-[#333538] mx-1"></div>
 
             <button onClick={onMarkRead} title="Mark as read" aria-label="Mark as read" className={ICON_BTN}>
               <MailCheck aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -250,7 +250,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               <CheckSquare aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             </button>
 
-            <div className="h-4 w-px bg-[#E0E2E7] dark:bg-[#333538] mx-1 hidden md:block"></div>
+            <div className="h-4 w-px bg-[#E4E7EC] dark:bg-[#333538] mx-1 hidden md:block"></div>
 
             <div className="relative hidden md:inline-flex" ref={moveMenuRef}>
               <button
@@ -262,7 +262,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 <FolderInput aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
               {isMoveMenuOpen && moveTargets.length > 0 && (
-                <div className="absolute top-full left-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-1.5 z-40 text-xs">
+                <div className="absolute top-full left-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-1.5 z-40 text-xs">
                   {moveTargets.map((folder) => (
                     <button
                       key={folder.id}
@@ -294,7 +294,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             <MoreVertical aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
           {isMoreMenuOpen && (
-            <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#1F1F1F] dark:text-[#E3E3E3]">
+            <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
               <button
                 onClick={() => {
                   onMarkRead();
@@ -318,7 +318,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onCompare}
             title="Open the selected emails side by side" aria-label="Open the selected emails side by side"
-            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 ml-1 shrink-0 flex items-center gap-2 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] transition-colors"
+            className="h-10 min-h-10 md:h-8 md:min-h-8 px-3 ml-1 shrink-0 flex items-center gap-2 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#0B57D0] dark:text-[#A8C7FA] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] transition-colors"
           >
             <Columns2 className="w-4 h-4 stroke-[1.5]" />
             <span className="hidden sm:inline">Compare</span>
@@ -326,14 +326,14 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
         )}
 
         {selectedCount > 0 && (
-          <span className="text-xs text-[#444746] dark:text-[#C4C7C5] font-normal ml-2 shrink-0 tabular-nums">
+          <span className="text-xs text-[#344054] dark:text-[#C4C7C5] font-normal ml-2 shrink-0 tabular-nums">
             {selectedCount} selected
           </span>
         )}
       </div>
 
       {/* Right: count and paging */}
-      <div className="flex items-center gap-1 sm:gap-2 text-xs text-[#444746] dark:text-[#C4C7C5] shrink-0 font-normal select-none">
+      <div className="flex items-center gap-1 sm:gap-2 text-xs text-[#344054] dark:text-[#C4C7C5] shrink-0 font-normal select-none">
         <span className="text-xs tabular-nums hidden sm:inline">
           {total > 0
             ? `${position + 1}–${Math.min(position + pageSize, total)} of ${total}`
@@ -343,7 +343,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onPrevPage}
             disabled={!onPrevPage || position <= 0}
-            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             title="Newer" aria-label="Newer"
           >
             <ChevronLeft aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -351,7 +351,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onNextPage}
             disabled={!onNextPage || position + pageSize >= total}
-            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             title="Older" aria-label="Older"
           >
             <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />

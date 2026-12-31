@@ -121,7 +121,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className={`flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ${mobileSearch ? "max-sm:hidden" : ""}`}>
         <button
           onClick={onToggleSidebar}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
+          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
           title="Main menu"
           aria-label="Main menu"
         >
@@ -159,7 +159,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         >
           <button
             onClick={() => { if (searchQuery.trim()) onSearchSubmit?.(); else searchInputRef.current?.focus(); }}
-            className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center shrink-0 rounded-md text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
+            className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center shrink-0 rounded-md text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
             title="Search"
             aria-label="Search"
           >
@@ -174,13 +174,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSearchSubmit?.(); } }}
             placeholder="Search mail"
             aria-label="Search mail"
-            className="w-full mx-2 bg-transparent border-none outline-none text-[#1F1F1F] dark:text-[#E3E3E3] placeholder-[#5E5E5E] dark:placeholder-[#8E918F] text-sm"
+            className="w-full mx-2 bg-transparent border-none outline-none text-[#101828] dark:text-[#E3E3E3] placeholder-[#475467] dark:placeholder-[#667085] text-sm"
           />
 
           {(searchQuery || mobileSearch) && (
             <button
               onClick={() => { if (searchQuery) onSearchChange(''); else setMobileSearch(false); }}
-              className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 rounded-md shrink-0"
+              className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 rounded-md shrink-0"
               title="Clear search" aria-label="Clear search"
             >
               <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -192,7 +192,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             className={`h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center rounded-md shrink-0 transition-colors ${
               showSearchFilter
                 ? 'bg-black/10 dark:bg-white/10 text-gmail-blue dark:text-gmail-dark-blue-text'
-                : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10'
+                : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10'
             }`}
             title="Search options" aria-label="Search options"
           >
@@ -205,7 +205,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div className="absolute top-14 left-0 right-0 bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-3 sm:p-4 z-50 text-xs space-y-3 max-h-[70dvh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">From</label>
+                <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">From</label>
                 <input
                   type="text"
                   placeholder="Sender name or address"
@@ -216,7 +216,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 />
               </div>
               <div>
-                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">To</label>
+                <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">To</label>
                 <input
                   type="text"
                   placeholder="Recipient"
@@ -228,7 +228,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </div>
             </div>
             <div>
-                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">Subject</label>
+                <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">Subject</label>
                 <input
                   type="text"
                   placeholder="Subject keywords"
@@ -240,7 +240,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">After</label>
+                <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">After</label>
                 <input
                   type="date"
                   value={searchAfter}
@@ -250,7 +250,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 />
               </div>
               <div>
-                <label className="text-xs text-[#444746] dark:text-[#C4C7C5] block mb-1">Before</label>
+                <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">Before</label>
                 <input
                   type="date"
                   value={searchBefore}
@@ -279,7 +279,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className={`flex items-center gap-0.5 sm:gap-1 shrink-0 ${mobileSearch ? 'max-sm:hidden' : ''}`}>
         <button
           onClick={() => setMobileSearch(true)}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 sm:hidden"
+          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 sm:hidden"
           title="Search"
           aria-label="Search"
         >
@@ -287,7 +287,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </button>
 
         <button
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
+          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
           title="Support and help" aria-label="Support and help"
         >
           <HelpCircle aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -295,7 +295,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenSettings}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
+          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10"
           title="Settings"
           aria-label="Settings"
         >
@@ -310,7 +310,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               setShowAccountMenu(false);
             }}
             className={`btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 hover:bg-black/5 dark:hover:bg-white/10 ${
-              showAppsMenu ? 'bg-black/10 dark:bg-white/10 text-gmail-blue dark:text-gmail-dark-blue-text' : 'text-[#444746] dark:text-[#C4C7C5]'
+              showAppsMenu ? 'bg-black/10 dark:bg-white/10 text-gmail-blue dark:text-gmail-dark-blue-text' : 'text-[#344054] dark:text-[#C4C7C5]'
             }`}
             title="Workspace and tools"
             aria-label="Workspace"
@@ -320,16 +320,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
           {showAppsMenu && (
             <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-2 z-50">
-              <div className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5] px-2 py-1.5">
+              <div className="text-xs font-medium text-[#344054] dark:text-[#C4C7C5] px-2 py-1.5">
                 Workspace
               </div>
               <div className="grid grid-cols-3 gap-1 text-center">
                 <button
                   onClick={() => setShowAppsMenu(false)}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
                   <Mail aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Mail</span>
+                  <span className="text-xs text-[#101828] dark:text-[#E3E3E3]">Mail</span>
                 </button>
 
                 <button
@@ -337,10 +337,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     setShowAppsMenu(false);
                     onOpenCalendar?.();
                   }}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
                   <CalendarDays aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Calendar</span>
+                  <span className="text-xs text-[#101828] dark:text-[#E3E3E3]">Calendar</span>
                 </button>
 
                 <button
@@ -348,10 +348,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     setShowAppsMenu(false);
                     onOpenContacts?.();
                   }}
-                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                  className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 >
                   <BookUser aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                  <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Contacts</span>
+                  <span className="text-xs text-[#101828] dark:text-[#E3E3E3]">Contacts</span>
                 </button>
 
                 {onSwitchToAdmin && (
@@ -360,10 +360,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                       setShowAppsMenu(false);
                       onSwitchToAdmin();
                     }}
-                    className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                    className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   >
                     <Server aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                    <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Admin</span>
+                    <span className="text-xs text-[#101828] dark:text-[#E3E3E3]">Admin</span>
                   </button>
                 )}
 
@@ -373,10 +373,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                       setShowAppsMenu(false);
                       onOpenPanel();
                     }}
-                    className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                    className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   >
                     <Globe aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                    <span className="text-xs text-[#1F1F1F] dark:text-[#E3E3E3]">Domain panel</span>
+                    <span className="text-xs text-[#101828] dark:text-[#E3E3E3]">Domain panel</span>
                   </button>
                 )}
 
@@ -392,7 +392,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           onClick={onToggleTheme}
           title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
           aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
+          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 hidden sm:inline-flex"
         >
           {theme === 'light' ? (
             <Moon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -418,7 +418,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
           {showAccountMenu && (
             <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-4 z-50 text-center">
-              <div className="text-xs text-[#444746] dark:text-[#C4C7C5] mb-3 truncate">
+              <div className="text-xs text-[#344054] dark:text-[#C4C7C5] mb-3 truncate">
                 {user.email}
               </div>
 
@@ -426,7 +426,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 {user.displayName.charAt(0).toUpperCase()}
               </div>
 
-              <div className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate">
+              <div className="text-base font-medium text-[#101828] dark:text-[#E3E3E3] truncate">
                 {user.displayName}
               </div>
 
@@ -435,7 +435,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   setShowAccountMenu(false);
                   onOpenSettings?.();
                 }}
-                className="mt-3 w-full h-9 px-3 rounded-lg border border-gmail-border dark:border-gmail-dark-border text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-1.5"
+                className="mt-3 w-full h-9 px-3 rounded-lg border border-gmail-border dark:border-gmail-dark-border text-xs font-medium text-[#101828] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-1.5"
               >
                 Manage your AffinMail account
               </button>
@@ -446,7 +446,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   onToggleTheme();
                   setShowAccountMenu(false);
                 }}
-                className="w-full h-9 px-3 rounded-lg text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center gap-1.5 transition-colors sm:hidden"
+                className="w-full h-9 px-3 rounded-lg text-xs font-medium text-[#101828] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center gap-1.5 transition-colors sm:hidden"
               >
                 {theme === 'light' ? (
                   <Moon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -459,18 +459,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               {quota && (
                 <div className="mt-4 p-3 bg-gmail-canvas dark:bg-gmail-dark-canvas rounded-lg text-left border border-gmail-border dark:border-gmail-dark-border space-y-2">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-[#444746] dark:text-[#C4C7C5]">Storage used</span>
-                    <span className="font-medium tabular-nums text-[#1F1F1F] dark:text-[#E3E3E3]">{quota.usedFormatted} of {quota.limitFormatted}</span>
+                    <span className="text-[#344054] dark:text-[#C4C7C5]">Storage used</span>
+                    <span className="font-medium tabular-nums text-[#101828] dark:text-[#E3E3E3]">{quota.usedFormatted} of {quota.limitFormatted}</span>
                   </div>
                   <progress
-                    className="progress progress-primary w-full h-1.5 bg-[#E0E2E7] dark:bg-[#333538]"
+                    className="progress progress-primary w-full h-1.5 bg-[#E4E7EC] dark:bg-[#333538]"
                     value={quota.percent}
                     max="100"
                   ></progress>
                   {quota.assignedIp && (
-                    <div className="flex justify-between items-center text-xs text-[#444746] dark:text-[#C4C7C5]">
+                    <div className="flex justify-between items-center text-xs text-[#344054] dark:text-[#C4C7C5]">
                       <span>Dedicated IP</span>
-                      <span className="font-mono tabular-nums font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+                      <span className="font-mono tabular-nums font-medium text-[#101828] dark:text-[#E3E3E3]">
                         {quota.assignedIp}
                       </span>
                     </div>
@@ -484,7 +484,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     setShowAccountMenu(false);
                     onLogout?.();
                   }}
-                  className="w-full h-9 px-3 rounded-lg text-xs font-medium text-[#444746] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center gap-1.5"
+                  className="w-full h-9 px-3 rounded-lg text-xs font-medium text-[#344054] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center gap-1.5"
                 >
                   Sign out
                 </button>

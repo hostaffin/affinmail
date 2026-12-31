@@ -51,21 +51,21 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           />
         </div>
 
-        <div className="w-64 sm:w-72 h-1 bg-[#E0E2E7] dark:bg-[#333538] rounded-full overflow-hidden relative mt-2">
+        <div className="w-64 sm:w-72 h-1 bg-[#E4E7EC] dark:bg-[#333538] rounded-full overflow-hidden relative mt-2">
           <div className="animate-gmail-progress" />
         </div>
 
-        <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F] mt-4 text-center">
+        <p className="text-xs text-[#475467] dark:text-[#98A2B3] mt-4 text-center">
           {statusMessage}
         </p>
       </div>
 
-      <div className="flex flex-col items-center gap-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+      <div className="flex flex-col items-center gap-1 text-xs text-[#475467] dark:text-[#98A2B3]">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-[#137333] dark:bg-[#81C995]" />
           <span>Stalwart mail engine</span>
         </div>
-        <span className="text-xs text-[#5E5E5E]/70 dark:text-[#8E918F]/70">
+        <span className="text-xs text-[#475467]/70 dark:text-[#98A2B3]/70">
           Hostaffin cloud infrastructure
         </span>
       </div>

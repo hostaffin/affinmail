@@ -74,7 +74,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`hidden md:block absolute left-0 z-50 w-72 sm:w-80 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E0E2E7] dark:border-[#333538] p-4 text-[#1F1F1F] dark:text-[#E3E3E3] select-text ${
+          className={`hidden md:block absolute left-0 z-50 w-72 sm:w-80 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] p-4 text-[#101828] dark:text-[#E3E3E3] select-text ${
             position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
         >
@@ -86,16 +86,16 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
               {senderName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-medium text-sm text-[#1F1F1F] dark:text-[#E3E3E3] truncate leading-tight">
+              <h4 className="font-medium text-sm text-[#101828] dark:text-[#E3E3E3] truncate leading-tight">
                 {senderName}
               </h4>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-[#5E5E5E] dark:text-[#8E918F] truncate font-normal">
+                <span className="text-xs text-[#475467] dark:text-[#98A2B3] truncate font-normal">
                   {senderEmail}
                 </span>
                 <button
                   onClick={handleCopyEmail}
-                  className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full text-[#8E918F] hover:text-[#1F1F1F] dark:hover:text-[#E3E3E3] transition-colors shrink-0"
+                  className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full text-[#667085] hover:text-[#101828] dark:hover:text-[#E3E3E3] transition-colors shrink-0"
                   title="Copy email address" aria-label="Copy email address"
                 >
                   {copied ? (
@@ -108,7 +108,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               {/* Organization / Domain Badge */}
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs px-2 py-0.5 rounded bg-[#F2F6FC] dark:bg-[#282A2C] text-[#444746] dark:text-[#C4C7C5] border border-[#E0E2E7] dark:border-[#333538] font-mono">
+                <span className="text-xs px-2 py-0.5 rounded bg-[#EAF1FE] dark:bg-[#282A2C] text-[#344054] dark:text-[#C4C7C5] border border-[#E4E7EC] dark:border-[#333538] font-mono">
                   {contact?.organization || derivedDomain}
                 </span>
                 {contact && (
@@ -123,7 +123,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
           {/* Saved contact details: only what the address book actually holds */}
           {contact && (contact.title || contact.phones.length > 0) && (
-            <div className="py-2.5 px-1 border-b border-[#F2F4F7] dark:border-[#333538] space-y-1 text-xs text-[#444746] dark:text-[#C4C7C5]">
+            <div className="py-2.5 px-1 border-b border-[#F2F4F7] dark:border-[#333538] space-y-1 text-xs text-[#344054] dark:text-[#C4C7C5]">
               {contact.title && (
                 <div className="flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Start video meeting" aria-label="Start video meeting"
               >
                 <Video aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -164,7 +164,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Schedule event" aria-label="Schedule event"
               >
                 <Calendar aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -172,7 +172,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#444746] dark:text-[#C4C7C5] hover:bg-[#F2F6FC] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
                 title="Open chat" aria-label="Open chat"
               >
                 <MessageSquare aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />

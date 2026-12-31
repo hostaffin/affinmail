@@ -89,9 +89,9 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
   }, [load]);
 
   const card =
-    'rounded-xl border border-[#E0E2E7] dark:border-[#333538] bg-white dark:bg-[#1E1F20] p-4';
-  const label = 'text-xs text-[#5E5E5E] dark:text-[#8E918F]';
-  const value = 'mt-1 text-2xl font-semibold text-[#1F1F1F] dark:text-[#E3E3E3] tabular-nums';
+    'rounded-xl border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] p-4';
+  const label = 'text-xs text-[#475467] dark:text-[#98A2B3]';
+  const value = 'mt-1 text-2xl font-semibold text-[#101828] dark:text-[#E3E3E3] tabular-nums';
 
   const maxBar = Math.max(
     1,
@@ -106,17 +106,17 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
     <div className="max-w-3xl w-full space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
             Domain activity
           </h3>
-          <p className="mt-0.5 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+          <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
             How mail is flowing for <span className="font-medium">{domain}</span> — sent,
             delivered, received and blocked, sampled from the mail server every 5 minutes.
           </p>
         </div>
         <button
           onClick={() => void load()}
-          className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] text-xs font-medium text-[#444746] dark:text-[#C4C7C5]"
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] text-xs font-medium text-[#344054] dark:text-[#C4C7C5]"
         >
           <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -131,7 +131,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
       )}
 
       {loading && !stats && (
-        <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">Loading activity…</p>
+        <p className="text-xs text-[#475467] dark:text-[#98A2B3]">Loading activity…</p>
       )}
 
       {stats && (
@@ -175,10 +175,10 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
 
           <div className={card}>
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+              <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
                 Mail flow — last 7 days
               </h4>
-              <div className="flex items-center gap-3 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+              <div className="flex items-center gap-3 text-xs text-[#475467] dark:text-[#98A2B3]">
                 <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-sm bg-[#0B57D0]" /> Sent
                 </span>
@@ -188,7 +188,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
               </div>
             </div>
             {stats.totals.sent + stats.totals.received === 0 ? (
-              <p className="mt-6 mb-2 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+              <p className="mt-6 mb-2 text-center text-xs text-[#475467] dark:text-[#98A2B3]">
                 No mail recorded for this domain in the last 7 days yet. New activity appears
                 here within a few minutes of sending or receiving.
               </p>
@@ -226,7 +226,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
                         y={chartH + 15}
                         textAnchor="middle"
                         fontSize={10}
-                        className="fill-[#5E5E5E] dark:fill-[#8E918F]"
+                        className="fill-[#475467] dark:fill-[#667085]"
                       >
                         {dayLabel(d.day)}
                       </text>
@@ -239,9 +239,9 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
               {[...stats.days].reverse().map((d) => (
                 <div
                   key={d.day}
-                  className="flex items-center justify-between py-1.5 text-xs text-[#444746] dark:text-[#C4C7C5] tabular-nums"
+                  className="flex items-center justify-between py-1.5 text-xs text-[#344054] dark:text-[#C4C7C5] tabular-nums"
                 >
-                  <span className="font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+                  <span className="font-medium text-[#101828] dark:text-[#E3E3E3]">
                     {dayLabel(d.day)}
                   </span>
                   <span>
@@ -254,7 +254,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           </div>
 
           <div className={card}>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#444746] dark:text-[#C4C7C5]">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
               <span className="flex items-center gap-1.5">
                 <Activity aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 {stats.mailboxes} mailbox{stats.mailboxes === 1 ? '' : 'es'} on this domain

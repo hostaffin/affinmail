@@ -70,8 +70,8 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
   };
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-sm text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
-  const labelClass = 'block text-xs font-medium text-[#444746] dark:text-[#C4C7C5]';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
+  const labelClass = 'block text-xs font-medium text-[#344054] dark:text-[#C4C7C5]';
 
   return (
     <div className="max-w-2xl w-full space-y-6">
@@ -79,35 +79,35 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
       <div>
         <div className="flex items-center gap-2">
           <Smartphone aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
             App Passwords
           </h3>
         </div>
-        <p className="mt-1 text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
           App passwords allow external email clients (Thunderbird, Apple Mail, Outlook, iOS Mail) to connect securely over IMAP/SMTP without exposing your master mailbox password.
         </p>
       </div>
 
       {/* Generated Banner */}
       {generatedPass && (
-        <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EAF1FB] dark:bg-[#002744] p-4 space-y-3">
+        <div className="rounded-xl border border-[#C2E7FF] dark:border-[#004A77] bg-[#EEF0F3] dark:bg-[#002744] p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#001D35] dark:text-[#C2E7FF]">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0842A0] dark:text-[#C2E7FF]">
               <Sparkles aria-hidden="true" className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
               New 16-Character App Password
             </span>
             <button
               onClick={() => setGeneratedPass(null)}
-              className="text-xs text-[#5E5E5E] dark:text-[#8E918F] hover:underline"
+              className="text-xs text-[#475467] dark:text-[#98A2B3] hover:underline"
             >
               Done
             </button>
           </div>
-          <p className="text-xs text-[#444746] dark:text-[#C4C7C5]">
+          <p className="text-xs text-[#344054] dark:text-[#C4C7C5]">
             Enter this 16-character password into your email client. Spaces and hyphens are optional. This password is shown only once.
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 px-4 py-2.5 rounded-lg bg-white dark:bg-[#131314] border border-[#E0E2E7] dark:border-[#333538] font-mono text-sm tracking-widest font-bold text-[#1F1F1F] dark:text-[#E3E3E3] select-all text-center">
+            <code className="flex-1 px-4 py-2.5 rounded-lg bg-white dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] font-mono text-sm tracking-widest font-bold text-[#101828] dark:text-[#E3E3E3] select-all text-center">
               {generatedPass}
             </code>
             <button
@@ -122,9 +122,9 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
       )}
 
       {/* Generate Form */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] flex items-center gap-2">
-          <Key aria-hidden="true" className="w-4 h-4 text-[#5E5E5E] dark:text-[#8E918F]" />
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] flex items-center gap-2">
+          <Key aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
           Create an App Password
         </h4>
         <form onSubmit={handleGenerate} className="space-y-3">
@@ -149,30 +149,30 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
       </div>
 
       {/* List Active Passwords */}
-      <div className="rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
-        <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+      <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-3 bg-white dark:bg-[#1E1F20]">
+        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
           Active App Passwords ({passwords.length})
         </h4>
 
         {passwords.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#5E5E5E] dark:text-[#8E918F] flex flex-col items-center gap-1.5">
+          <div className="py-6 text-center text-xs text-[#475467] dark:text-[#98A2B3] flex flex-col items-center gap-1.5">
             <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
             No app passwords generated. Generate one above to connect third-party mail apps.
           </div>
         ) : (
-          <div className="divide-y divide-[#F2F4F7] dark:divide-[#333538] border border-[#E0E2E7] dark:border-[#333538] rounded-lg overflow-hidden">
+          <div className="divide-y divide-[#F2F4F7] dark:divide-[#333538] border border-[#E4E7EC] dark:border-[#333538] rounded-lg overflow-hidden">
             {passwords.map((p) => (
               <div key={p.id} className="p-3 flex items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#E3E3E3] truncate">
+                    <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3] truncate">
                       {p.name}
                     </span>
-                    <span className="text-[10px] text-[#5E5E5E] dark:text-[#8E918F]">
+                    <span className="text-[10px] text-[#475467] dark:text-[#98A2B3]">
                       Created {new Date(p.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
                     </span>
                   </div>
-                  <code className="text-[11px] font-mono text-[#5E5E5E] dark:text-[#8E918F]">
+                  <code className="text-[11px] font-mono text-[#475467] dark:text-[#98A2B3]">
                     {p.passwordPreview}
                   </code>
                 </div>

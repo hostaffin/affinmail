@@ -10,9 +10,9 @@ interface ImportViewProps {
 type SourceType = 'imap' | 'mbox' | 'eml';
 
 const inputClass =
-  'mt-1 w-full h-9 px-3 rounded-lg border border-[#E0E2E7] dark:border-[#333538] bg-transparent text-sm text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
-const labelClass = 'block text-xs text-[#444746] dark:text-[#C4C7C5]';
-const fieldsetClass = 'rounded-xl border border-[#E0E2E7] dark:border-[#333538] p-4 space-y-3';
+  'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
+const labelClass = 'block text-xs text-[#344054] dark:text-[#C4C7C5]';
+const fieldsetClass = 'rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-3';
 
 export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) => {
   const [source, setSource] = useState<SourceType>('imap');
@@ -98,8 +98,8 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-white dark:bg-[#1E1F20] p-4 sm:p-5">
       <div className="max-w-2xl w-full space-y-4">
         <div>
-          <h2 className="text-base font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">Import mail</h2>
-          <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F] mt-1">
+          <h2 className="text-base font-medium text-[#101828] dark:text-[#E3E3E3]">Import mail</h2>
+          <p className="text-xs text-[#475467] dark:text-[#98A2B3] mt-1">
             Copy messages from another mailbox into {userEmail}. Dates, folders and read/flag states are preserved.
           </p>
         </div>
@@ -114,8 +114,8 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 onClick={() => setSource(s.id)}
                 className={`flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium transition-colors ${
                   source === s.id
-                    ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#001D35] dark:text-[#C2E7FF] border border-transparent'
-                    : 'text-[#444746] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 border border-[#E0E2E7] dark:border-[#333538]'
+                    ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF] border border-transparent'
+                    : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 border border-[#E4E7EC] dark:border-[#333538]'
                 }`}
               >
                 <Icon aria-hidden="true" className="w-4 h-4" />
@@ -127,7 +127,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
 
         <form onSubmit={submit} className="space-y-4">
           <fieldset className={fieldsetClass}>
-            <legend className="px-1 text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">Source</legend>
+            <legend className="px-1 text-xs font-medium text-[#344054] dark:text-[#C4C7C5]">Source</legend>
 
             {source === 'imap' ? (
               <>
@@ -141,7 +141,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                     <input value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" className={inputClass} />
                   </label>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-[#444746] dark:text-[#C4C7C5]">
+                <label className="flex items-center gap-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
                   <input type="checkbox" className="checkbox checkbox-xs" checked={ssl} onChange={(e) => setSsl(e.target.checked)} />
                   Use SSL/TLS
                 </label>
@@ -167,15 +167,15 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                   type="file"
                   accept={source === 'eml' ? '.eml,message/rfc822' : '.mbox,application/mbox,text/plain,*/*'}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="mt-1 block w-full text-xs text-[#444746] dark:text-[#C4C7C5] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-gmail-blue file:text-white file:text-xs file:font-medium"
+                  className="mt-1 block w-full text-xs text-[#344054] dark:text-[#C4C7C5] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-gmail-blue file:text-white file:text-xs file:font-medium"
                 />
-                {file && <span className="mt-1 block text-xs text-[#5E5E5E] dark:text-[#8E918F]">{file.name} · {(file.size / 1024).toFixed(1)} KB</span>}
+                {file && <span className="mt-1 block text-xs text-[#475467] dark:text-[#98A2B3]">{file.name} · {(file.size / 1024).toFixed(1)} KB</span>}
               </label>
             )}
           </fieldset>
 
           <fieldset className={fieldsetClass}>
-            <legend className="px-1 text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">Destination</legend>
+            <legend className="px-1 text-xs font-medium text-[#344054] dark:text-[#C4C7C5]">Destination</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className={labelClass}>
                 Target email
@@ -209,20 +209,20 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
         </form>
 
         {job && (
-          <div className={`rounded-xl border p-4 space-y-2 ${job.status === 'failed' ? 'border-red-300 dark:border-red-800' : 'border-[#E0E2E7] dark:border-[#333538]'}`}>
-            <div className="flex items-center gap-2 text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3]">
+          <div className={`rounded-xl border p-4 space-y-2 ${job.status === 'failed' ? 'border-red-300 dark:border-red-800' : 'border-[#E4E7EC] dark:border-[#333538]'}`}>
+            <div className="flex items-center gap-2 text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
               {job.status === 'failed' ? <AlertTriangle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-600 dark:text-red-400" /> : <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />}
               {job.status === 'completed' ? 'Import complete' : job.status}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[#444746] dark:text-[#C4C7C5]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
               <span>
-                Imported <strong className="text-[#1F1F1F] dark:text-[#E3E3E3]">{job.imported}</strong>
+                Imported <strong className="text-[#101828] dark:text-[#E3E3E3]">{job.imported}</strong>
               </span>
               <span>
-                Skipped duplicates <strong className="text-[#1F1F1F] dark:text-[#E3E3E3]">{job.skippedDuplicates}</strong>
+                Skipped duplicates <strong className="text-[#101828] dark:text-[#E3E3E3]">{job.skippedDuplicates}</strong>
               </span>
               <span>
-                Errors <strong className="text-[#1F1F1F] dark:text-[#E3E3E3]">{job.errors.length}</strong>
+                Errors <strong className="text-[#101828] dark:text-[#E3E3E3]">{job.errors.length}</strong>
               </span>
             </div>
             {job.errors.length > 0 && (
@@ -234,7 +234,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 ))}
               </ul>
             )}
-            <p className="text-xs text-[#5E5E5E] dark:text-[#8E918F]">
+            <p className="text-xs text-[#475467] dark:text-[#98A2B3]">
               Job {job.id} · {job.total} message{job.total === 1 ? '' : 's'} scanned
             </p>
           </div>
@@ -242,8 +242,8 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
 
         {history.length > 0 && (
           <div className="space-y-1">
-            <h3 className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5]">Recent imports</h3>
-            <ul className="text-xs text-[#5E5E5E] dark:text-[#8E918F] space-y-1">
+            <h3 className="text-xs font-medium text-[#344054] dark:text-[#C4C7C5]">Recent imports</h3>
+            <ul className="text-xs text-[#475467] dark:text-[#98A2B3] space-y-1">
               {history.map((h) => (
                 <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
                   <span className="truncate">
