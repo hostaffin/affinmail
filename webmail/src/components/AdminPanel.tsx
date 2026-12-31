@@ -48,6 +48,14 @@ import {
   User,
 } from 'lucide-react';
 import { AffinMailLogo } from './AffinMailLogo';
+import {
+  AuthSplit,
+  authButtonClass,
+  authErrorClass,
+  authFieldClass,
+  authInputClass,
+  authLabelClass,
+} from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
   type Domain,
@@ -1932,43 +1940,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   if (!authed) {
     return (
-      <div className="adm-root relative flex min-h-dvh w-full items-center justify-center overflow-x-hidden overflow-y-auto px-4 py-8 sm:px-6 text-[#101828] dark:text-[#E6EAF2] bg-[radial-gradient(900px_520px_at_15%_-10%,rgba(11,87,208,0.16),transparent_60%),radial-gradient(800px_480px_at_90%_110%,rgba(56,189,248,0.14),transparent_60%),linear-gradient(160deg,#EEF4FE_0%,#F6F8FC_45%,#EDF2FA_100%)] dark:bg-[radial-gradient(900px_520px_at_15%_-10%,rgba(11,87,208,0.28),transparent_60%),radial-gradient(800px_480px_at_90%_110%,rgba(56,189,248,0.12),transparent_60%),linear-gradient(160deg,#0A1220_0%,#0A0F1A_55%,#0C1526_100%)]">
-        <button
-          onClick={onToggleTheme}
-          className="absolute right-5 top-5 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E7EC] bg-white text-[#475467] transition hover:bg-[#F8FAFC] dark:border-[#22304A] dark:bg-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5"
-          title="Toggle theme"
-          aria-label="Toggle theme"
-        >
-          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-        </button>
-
-        <div className="w-full max-w-[420px] rounded-2xl border border-white/70 bg-white/95 p-6 shadow-[0_1px_2px_rgba(16,24,40,0.06),0_12px_32px_-8px_rgba(11,57,128,0.18),0_32px_64px_-24px_rgba(11,57,128,0.22)] backdrop-blur dark:border-[#22304A] dark:bg-[#101828]/95 min-[400px]:p-8 sm:p-10">
-          <div className="mb-8 flex items-center gap-3">
-            <AffinMailLogo variant="icon" size="md" />
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">AffinMail</p>
-              <p className="text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
-                {t('adminConsole')}
-              </p>
-            </div>
-          </div>
-
-          <h1 className="mb-2 text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[28px]">Admin sign in</h1>
-          <p className={`mb-8 text-[14.5px] leading-relaxed ${MUTED}`}>
-            Enter your administrator credentials to continue.
-          </p>
-
-          <form
-            className="space-y-[18px]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleLogin();
-            }}
+      <AuthSplit
+        panelLabel="Admin console"
+        pill="Admin console"
+        badge="Server control"
+        quote="Domains, mailboxes and delivery health — the whole server in one quiet console."
+        attributionName="Server administrator"
+        attributionRole="AffinMail admin console"
+        avatarInitials="A"
+        highlightTitle="3 of 3 services monitored"
+        highlightText="PostgreSQL, Redis and the mail stack, checked at a glance."
+        topRight={
+          <button
+            onClick={onToggleTheme}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition-colors duration-150 hover:bg-[#FAFAFA] dark:border-white/[0.12] dark:bg-transparent dark:text-[#A1A1AA] dark:hover:bg-white/[0.06]"
+            title="Toggle theme"
+            aria-label="Toggle theme"
           >
-            <div>
-              <label className={LABEL} htmlFor="admin-username">
-                Username
-              </label>
+            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+        }
+      >
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Admin sign in</h1>
+        <p className="mt-1.5 text-[13px] text-[#71717A] dark:text-[#A1A1AA]">
+          Enter your administrator credentials to continue.
+        </p>
+
+        <form
+          className="mt-8 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleLogin();
+          }}
+        >
+          <div>
+            <label className={authLabelClass} htmlFor="admin-username">
+              Username
+            </label>
+            <div className={`${authFieldClass} ${authError ? 'border-[#FCA5A5] dark:border-[#7F1D1D]' : ''}`}>
               <input
                 id="admin-username"
                 type="text"
@@ -1976,16 +1985,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 placeholder="Administrator username"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
-                className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
+                className={authInputClass}
                 aria-invalid={!!authError}
                 autoFocus
               />
             </div>
+          </div>
 
-            <div>
-              <label className={LABEL} htmlFor="admin-password">
-                Password
-              </label>
+          <div>
+            <label className={authLabelClass} htmlFor="admin-password">
+              Password
+            </label>
+            <div className={`${authFieldClass} ${authError ? 'border-[#FCA5A5] dark:border-[#7F1D1D]' : ''}`}>
               <input
                 id="admin-password"
                 type="password"
@@ -1993,46 +2004,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 placeholder="Password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
+                className={authInputClass}
                 aria-invalid={!!authError}
               />
             </div>
+          </div>
 
-            {authError && (
-              <div
-                className="flex items-start gap-2 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3.5 py-3 text-[13px] leading-relaxed text-[#B42318] dark:border-[#B42318]/40 dark:bg-[#B42318]/10 dark:text-[#F97066]"
-                role="alert"
-              >
-                <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" />
-                <span className="min-w-0 break-words">{authError}</span>
-              </div>
+          {authError && (
+            <div className={authErrorClass} role="alert">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="min-w-0 break-words">{authError}</span>
+            </div>
+          )}
+
+          <button type="submit" disabled={authBusy} className={authButtonClass}>
+            {authBusy ? (
+              <>
+                <span aria-hidden="true" className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white dark:border-[#09090B]/30 dark:border-t-[#09090B]" />
+                Signing in…
+              </>
+            ) : (
+              'Sign in'
             )}
+          </button>
+        </form>
 
-            <button
-              type="submit"
-              disabled={authBusy}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-b from-[#1463E0] to-[#0B57D0] text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(11,87,208,0.4),0_8px_20px_-8px_rgba(11,87,208,0.55)] transition-all duration-150 hover:from-[#0F5AD4] hover:to-[#0A4DB8] active:translate-y-px disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0B57D0]/25"
-            >
-              {authBusy ? (
-                <>
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  Signing in…
-                </>
-              ) : (
-                'Sign in'
-              )}
-            </button>
-          </form>
-
+        <p className="mt-6 text-[13px] text-[#71717A] dark:text-[#A1A1AA]">
+          Restricted to server administrators.{' '}
           <button
             type="button"
             onClick={onSwitchToWebmail}
-            className="mt-6 w-full text-center text-[13.5px] font-medium text-[#0B57D0] transition hover:text-[#0A4DB8] hover:underline dark:text-[#7FB0FF]"
+            className="font-medium text-[#09090B] underline-offset-4 transition-colors duration-150 hover:underline dark:text-white"
           >
             Back to webmail
           </button>
-        </div>
-      </div>
+        </p>
+      </AuthSplit>
     );
   }
 
