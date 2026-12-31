@@ -45,6 +45,7 @@ import {
   Ban,
   MousePointerClick,
   Lock,
+  User,
 } from 'lucide-react';
 import { AffinMailLogo } from './AffinMailLogo';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -1931,7 +1932,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   if (!authed) {
     return (
-      <div className="adm-root relative flex min-h-dvh w-full items-center justify-center overflow-y-auto bg-[#F4F5F7] p-4 text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">
+      <div className="adm-root relative flex min-h-dvh w-full items-center justify-center overflow-x-hidden overflow-y-auto px-4 py-8 sm:px-6 text-[#101828] dark:text-[#E6EAF2] bg-[radial-gradient(900px_520px_at_15%_-10%,rgba(11,87,208,0.16),transparent_60%),radial-gradient(800px_480px_at_90%_110%,rgba(56,189,248,0.14),transparent_60%),linear-gradient(160deg,#EEF4FE_0%,#F6F8FC_45%,#EDF2FA_100%)] dark:bg-[radial-gradient(900px_520px_at_15%_-10%,rgba(11,87,208,0.28),transparent_60%),radial-gradient(800px_480px_at_90%_110%,rgba(56,189,248,0.12),transparent_60%),linear-gradient(160deg,#0A1220_0%,#0A0F1A_55%,#0C1526_100%)]">
         <button
           onClick={onToggleTheme}
           className="absolute right-5 top-5 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E7EC] bg-white text-[#475467] transition hover:bg-[#F8FAFC] dark:border-[#22304A] dark:bg-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5"
@@ -1941,8 +1942,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
         </button>
 
-        <div className="w-full max-w-[400px] rounded-xl border border-[#E4E7EC] bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.04)] dark:border-[#22304A] dark:bg-[#101828] sm:p-8">
-          <div className="mb-7 flex items-center gap-3">
+        <div className="w-full max-w-[420px] rounded-2xl border border-white/70 bg-white/95 p-6 shadow-[0_1px_2px_rgba(16,24,40,0.06),0_12px_32px_-8px_rgba(11,57,128,0.18),0_32px_64px_-24px_rgba(11,57,128,0.22)] backdrop-blur dark:border-[#22304A] dark:bg-[#101828]/95 min-[400px]:p-8 sm:p-10">
+          <div className="mb-8 flex items-center gap-3">
             <AffinMailLogo variant="icon" size="md" />
             <div className="min-w-0">
               <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">AffinMail</p>
@@ -1952,13 +1953,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           </div>
 
-          <h1 className="mb-1.5 text-[24px] font-semibold leading-tight tracking-[-0.01em]">Admin sign in</h1>
-          <p className={`mb-7 text-[14px] leading-relaxed ${MUTED}`}>
+          <h1 className="mb-2 text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[28px]">Admin sign in</h1>
+          <p className={`mb-8 text-[14.5px] leading-relaxed ${MUTED}`}>
             Enter your administrator credentials to continue.
           </p>
 
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleLogin();
@@ -1972,6 +1973,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 id="admin-username"
                 type="text"
                 autoComplete="username"
+                placeholder="Administrator username"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
                 className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
@@ -1988,6 +1990,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 id="admin-password"
                 type="password"
                 autoComplete="current-password"
+                placeholder="Password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
@@ -2008,7 +2011,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="submit"
               disabled={authBusy}
-              className={`${btn('primary')} h-11 w-full rounded-lg text-[14px] font-semibold`}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-b from-[#1463E0] to-[#0B57D0] text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(11,87,208,0.4),0_8px_20px_-8px_rgba(11,87,208,0.55)] transition-all duration-150 hover:from-[#0F5AD4] hover:to-[#0A4DB8] active:translate-y-px disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0B57D0]/25"
             >
               {authBusy ? (
                 <>
@@ -2024,7 +2027,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             onClick={onSwitchToWebmail}
-            className="mt-5 w-full text-center text-[13.5px] font-medium text-[#0B57D0] transition hover:text-[#0A4DB8] hover:underline dark:text-[#7FB0FF]"
+            className="mt-6 w-full text-center text-[13.5px] font-medium text-[#0B57D0] transition hover:text-[#0A4DB8] hover:underline dark:text-[#7FB0FF]"
           >
             Back to webmail
           </button>
@@ -5253,7 +5256,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddDomainModal(false)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateDomain();
@@ -5313,7 +5316,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddMailboxModal(false)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateMailbox();
@@ -5403,7 +5406,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           }}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleResetPassword();
@@ -5454,7 +5457,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setQuotaTarget(null)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveQuota();
@@ -5494,7 +5497,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddIpModal(false)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateIpPool();
@@ -5561,7 +5564,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAssignModal(null)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleAssignIp(assignModal.domain, assignModal.ip);
@@ -5610,7 +5613,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setRdnsEdit(null)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveRdns();
@@ -5808,7 +5811,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddNodeModal(false)}
         >
           <form
-            className="space-y-4"
+            className="space-y-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateNode();
