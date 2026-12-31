@@ -34,16 +34,30 @@ button,input{font:inherit;color:inherit}
 .mark svg{width:20px;height:20px}
 .mark.on-dark{border-color:rgba(255,255,255,.22);background:var(--navy-2)}
 
-/* ---------- login: flat solid bg, sharp card ---------- */
-.login{position:fixed;inset:0;display:grid;place-items:center;padding:24px;overflow:auto;background:var(--navy)}
-.login-card{width:min(420px,100%);background:var(--paper);border:1px solid #20304a;
-  padding:32px;box-shadow:6px 6px 0 0 #18233a}
-.login .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-.brand-name{font-size:15px;font-weight:650;letter-spacing:-.01em}
-.brand-sub{font-size:12px;color:var(--muted);letter-spacing:.02em}
-.login h1{font-size:22px;line-height:1.25;letter-spacing:-.025em;margin:0 0 8px;font-weight:660}
-.login .lead{margin:0 0 22px;color:var(--muted);font-size:13px;max-width:38ch}
-.login-back{margin-top:22px;font-size:11px;color:var(--muted-2);letter-spacing:.04em;text-transform:uppercase}
+/* ---------- login: same design language as webmail/admin login ---------- */
+.login{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:#f4f5f7;
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.login-card{width:min(400px,100%);background:#fff;border:1px solid #e4e7ec;border-radius:12px;
+  padding:28px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.04)}
+@media(min-width:640px){.login-card{padding:32px}}
+.login .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.login .mark{width:36px;height:36px;border:1px solid #e4e7ec;border-radius:8px;background:#fff}
+.brand-name{font-size:15px;font-weight:600;letter-spacing:-.01em;color:#101828}
+.brand-sub{font-size:12px;font-weight:500;color:#667085}
+.login h1{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 6px;font-weight:600;color:#101828}
+.login .lead{margin:0 0 28px;color:#667085;font-size:14px;line-height:1.55}
+.login label{font-size:13px;font-weight:500;color:#344054;letter-spacing:0;text-transform:none}
+.login input{height:44px;padding:0 14px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;
+  font-size:14px;color:#101828;transition:border-color .12s,box-shadow .12s}
+.login input::placeholder{color:#98a2b3}
+.login input:focus{outline:none;border-color:#0b57d0;box-shadow:0 0 0 4px rgba(11,87,208,.1)}
+.login .btn{height:44px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:600;letter-spacing:0}
+.login .btn-primary{background:#0b57d0;border-color:#0b57d0;box-shadow:0 1px 2px rgba(11,87,208,.35)}
+.login .btn-primary:hover{background:#0a4db8;border-color:#0a4db8}
+.login .msg{border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.5}
+.login .msg.bad{background:#fef3f2;border-color:#fecdca;color:#b42318}
+.login .msg.ok{background:#ecfdf3;border-color:#abefc6;color:#067647}
+.login-back{margin-top:20px;font-size:12px;color:#98a2b3;text-align:center}
 
 /* ---------- fields ---------- */
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
@@ -225,7 +239,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       </span>
       <div><div class="brand-name">AffinMail</div><div class="brand-sub">Domain Panel</div></div>
     </div>
-    <h1>Sign in to your domain</h1>
+    <h1>Domain sign in</h1>
     <p class="lead">Use the email and password issued when this domain was provisioned.</p>
     <form id="loginForm">
       <div class="field">

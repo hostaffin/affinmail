@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { login } from '../lib/jmap';
 import { AffinMailLogo } from './AffinMailLogo';
 
@@ -34,56 +34,58 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
   };
 
   const fieldClass =
-    'flex items-center gap-2 h-11 px-3 rounded-none border border-[#80868B] dark:border-[#5F6368] bg-[#F8F9FA] dark:bg-[#282A2C] focus-within:border-[#0B57D0] dark:focus-within:border-[#A8C7FA] focus-within:ring-1 focus-within:ring-[#0B57D0] dark:focus-within:ring-[#A8C7FA]';
+    'flex items-center gap-2 h-11 px-3.5 rounded-lg border border-[#D0D5DD] dark:border-[#2A3A57] bg-white dark:bg-[#0D1526] transition focus-within:border-[#0B57D0] dark:focus-within:border-[#7FB0FF] focus-within:ring-4 focus-within:ring-[#0B57D0]/10';
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center bg-gmail-canvas dark:bg-gmail-dark-canvas p-4 select-none overflow-y-auto">
-      <div className="w-full max-w-sm bg-white dark:bg-[#1E1F20] border border-[#BDC1C6] dark:border-[#333538] rounded-none p-6 sm:p-8">
-        <div className="flex justify-center mb-6 min-w-0">
-          <AffinMailLogo variant="full" size="lg" />
+    <div className="adm-root min-h-dvh w-full flex items-center justify-center bg-[#F4F5F7] dark:bg-[#0A0F1A] p-4 overflow-y-auto">
+      <div className="w-full max-w-[400px] bg-white dark:bg-[#101828] border border-[#E4E7EC] dark:border-[#22304A] rounded-xl shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.04)] p-7 sm:p-8">
+        <div className="flex items-center gap-3 mb-7 min-w-0">
+          <AffinMailLogo variant="icon" size="md" />
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#101828] dark:text-white">AffinMail</p>
+            <p className="text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">Webmail</p>
+          </div>
         </div>
 
-        <h1 className="text-lg font-medium text-[#1F1F1F] dark:text-[#E3E3E3] text-center mb-1">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.01em] text-[#101828] dark:text-white mb-1.5">
           Sign in
         </h1>
-        <p className="text-sm text-[#5E5E5E] dark:text-[#8E918F] text-center mb-6">
-          Use your AffinMail address and password
+        <p className="text-[14px] leading-relaxed text-[#667085] dark:text-[#8A94A6] mb-7">
+          Use your AffinMail address and password.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block">
-            <span className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5] mb-1 block">Email</span>
+            <span className="text-[13px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5 block">Email</span>
             <div className={fieldClass}>
-              <Mail aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
               <input
                 type="email"
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@affinmail.local"
-                className="flex-1 bg-transparent outline-none text-sm text-[#1F1F1F] dark:text-[#E3E3E3] placeholder:text-[#5E5E5E] dark:placeholder:text-[#8E918F]"
+                className="flex-1 min-w-0 bg-transparent outline-none text-[14px] text-[#101828] dark:text-[#E6EAF2] placeholder:text-[#98A2B3] dark:placeholder:text-[#5B6B82]"
               />
             </div>
           </label>
 
           <label className="block">
-            <span className="text-xs font-medium text-[#444746] dark:text-[#C4C7C5] mb-1 block">Password</span>
+            <span className="text-[13px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5 block">Password</span>
             <div className={fieldClass}>
-              <Lock aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#5E5E5E] dark:text-[#8E918F]" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
-                className="flex-1 bg-transparent outline-none text-sm text-[#1F1F1F] dark:text-[#E3E3E3] placeholder:text-[#5E5E5E] dark:placeholder:text-[#8E918F]"
+                className="flex-1 min-w-0 bg-transparent outline-none text-[14px] text-[#101828] dark:text-[#E6EAF2] placeholder:text-[#98A2B3] dark:placeholder:text-[#5B6B82]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 title={showPassword ? 'Hide password' : 'Show password'}
-                className="shrink-0 text-[#5E5E5E] hover:text-[#1F1F1F] dark:text-[#8E918F] dark:hover:text-[#E3E3E3]"
+                className="shrink-0 rounded-md p-1 text-[#667085] hover:text-[#101828] dark:text-[#8A94A6] dark:hover:text-white"
               >
                 {showPassword ? (
                   <EyeOff aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -99,13 +101,13 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
               type="checkbox"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
-              className="h-4 w-4 rounded-none accent-[#0B57D0]"
+              className="h-4 w-4 rounded accent-[#0B57D0]"
             />
-            <span className="text-sm text-[#444746] dark:text-[#C4C7C5]">Remember me</span>
+            <span className="text-[13.5px] text-[#344054] dark:text-[#C4CEDD]">Remember me</span>
           </label>
 
           {error && (
-            <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 rounded-none px-3 py-2">
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-[#FECDCA] dark:border-[#B42318]/40 bg-[#FEF3F2] dark:bg-[#B42318]/10 px-3.5 py-3 text-[13px] leading-relaxed text-[#B42318] dark:text-[#F97066]">
               <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span>{error}</span>
             </div>
@@ -114,7 +116,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full h-11 rounded-none bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-60 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-11 rounded-lg bg-[#0B57D0] hover:bg-[#0A4DB8] disabled:opacity-60 text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors shadow-[0_1px_2px_rgba(11,87,208,0.35)]"
           >
             {isSubmitting && <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" />}
             <span>{isSubmitting ? 'Signing in…' : 'Sign in'}</span>

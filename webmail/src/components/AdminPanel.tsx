@@ -296,7 +296,7 @@ const PANEL_HD =
   'flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF1F5] px-5 py-3.5 dark:border-[#1B2740]';
 const INPUT =
   'h-10 w-full rounded-[10px] border border-[#D0D5DD] bg-white px-3 text-[13.5px] text-[#101828] placeholder:text-[#98A2B3] transition focus:border-[#0B57D0] focus:outline-none focus:ring-4 focus:ring-[#0B57D0]/10 dark:border-[#2A3A57] dark:bg-[#0D1526] dark:text-[#E6EAF2] dark:placeholder:text-[#5B6B82]';
-const LABEL = 'block text-[12.5px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5';
+const LABEL = 'block text-[13px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5';
 const MUTED = 'text-[#667085] dark:text-[#8A94A6]';
 
 type BtnVariant = 'primary' | 'outline' | 'ghost' | 'danger';
@@ -1931,133 +1931,104 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   if (!authed) {
     return (
-      <div className="adm-root flex min-h-dvh h-dvh w-full bg-white text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">
-        {/* Brand panel — custom ink panel with the product story, desktop only */}
-        <aside className="adm-login-brand relative hidden w-[44%] max-w-[540px] shrink-0 flex-col justify-between overflow-hidden p-10 text-white md:flex">
-          <div className="relative flex items-center gap-3">
+      <div className="adm-root relative flex min-h-dvh w-full items-center justify-center overflow-y-auto bg-[#F4F5F7] p-4 text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">
+        <button
+          onClick={onToggleTheme}
+          className="absolute right-5 top-5 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E7EC] bg-white text-[#475467] transition hover:bg-[#F8FAFC] dark:border-[#22304A] dark:bg-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5"
+          title="Toggle theme"
+          aria-label="Toggle theme"
+        >
+          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        </button>
+
+        <div className="w-full max-w-[400px] rounded-xl border border-[#E4E7EC] bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.04)] dark:border-[#22304A] dark:bg-[#101828] sm:p-8">
+          <div className="mb-7 flex items-center gap-3">
             <AffinMailLogo variant="icon" size="md" />
-            <div>
-              <p className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">AffinMail</p>
-              <p className="text-[11px] font-medium tracking-[0.02em] text-[#8A94A6]">
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">AffinMail</p>
+              <p className="text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
                 {t('adminConsole')}
               </p>
             </div>
           </div>
 
-          <div className="relative">
-            <p className="text-[14px] leading-relaxed text-[#A7B2C5]">
-              Sign in to manage domains, mailboxes, and delivery.
-            </p>
-          </div>
-
-          <p className="relative text-[11.5px] text-[#5B6B82]">
-            AffinMail
+          <h1 className="mb-1.5 text-[24px] font-semibold leading-tight tracking-[-0.01em]">Admin sign in</h1>
+          <p className={`mb-7 text-[14px] leading-relaxed ${MUTED}`}>
+            Enter your administrator credentials to continue.
           </p>
-        </aside>
 
-        <main className="relative flex flex-1 items-center justify-center overflow-y-auto p-6">
-          <button
-            onClick={onToggleTheme}
-            className="absolute right-5 top-5 inline-flex h-9 w-9 items-center justify-center rounded-[9px] text-[#475467] transition hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5"
-            title="Toggle theme"
-            aria-label="Toggle theme"
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleLogin();
+            }}
           >
-            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
-
-          <div className="w-full max-w-[380px]">
-            <div className="mb-8">
-              <span className="mb-6 block md:hidden">
-                <AffinMailLogo variant="icon" size="md" />
-              </span>
-              <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Admin sign in</h1>
-              <p className={`mt-1 text-[13.5px] ${MUTED}`}>Enter your administrator credentials to continue.</p>
+            <div>
+              <label className={LABEL} htmlFor="admin-username">
+                Username
+              </label>
+              <input
+                id="admin-username"
+                type="text"
+                autoComplete="username"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
+                aria-invalid={!!authError}
+                autoFocus
+              />
             </div>
 
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleLogin();
-              }}
-            >
-              <div>
-                <label className={LABEL} htmlFor="admin-username">
-                  Username
-                </label>
-                <input
-                  id="admin-username"
-                  type="text"
-                  autoComplete="username"
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  className={`${INPUT} font-mono ${authError ? 'border-red-500' : ''}`}
-                  aria-invalid={!!authError}
-                  autoFocus
-                />
-              </div>
+            <div>
+              <label className={LABEL} htmlFor="admin-password">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                className={`${INPUT} h-11 rounded-lg px-3.5 text-[14px] ${authError ? 'border-[#F04438]' : ''}`}
+                aria-invalid={!!authError}
+              />
+            </div>
 
-              <div>
-                <label className={LABEL} htmlFor="admin-password">
-                  Password
-                </label>
-                <input
-                  id="admin-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className={`${INPUT} ${authError ? 'border-red-500' : ''}`}
-                  aria-invalid={!!authError}
-                />
-              </div>
-
-              {authError && (
-                <div
-                  className="flex items-start gap-2 rounded-[10px] bg-[#FEF3F2] px-3.5 py-3 text-[13px] text-[#B42318] dark:bg-[#B42318]/10 dark:text-[#F97066]"
-                  role="alert"
-                >
-                  <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" />
-                  <span className="min-w-0 break-words">{authError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBusy}
-                className={`${btn('primary')} h-11 w-full rounded-[10px] text-[14px]`}
+            {authError && (
+              <div
+                className="flex items-start gap-2 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3.5 py-3 text-[13px] leading-relaxed text-[#B42318] dark:border-[#B42318]/40 dark:bg-[#B42318]/10 dark:text-[#F97066]"
+                role="alert"
               >
-                {authBusy ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                    Signing in…
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="w-4 h-4" />
-                    Sign in
-                  </>
-                )}
-              </button>
-            </form>
+                <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" />
+                <span className="min-w-0 break-words">{authError}</span>
+              </div>
+            )}
 
-            <div className="mt-7 flex items-center gap-3 text-[10.5px] font-medium tracking-[0.02em] text-[#98A2B3]">
-              <span className="h-px flex-1 bg-[#EEF1F5] dark:bg-[#1B2740]" />
-              or
-              <span className="h-px flex-1 bg-[#EEF1F5] dark:bg-[#1B2740]" />
-            </div>
             <button
-              type="button"
-              onClick={onSwitchToWebmail}
-              className={`${btn('outline')} mt-5 h-11 w-full rounded-[10px] text-[13.5px]`}
+              type="submit"
+              disabled={authBusy}
+              className={`${btn('primary')} h-11 w-full rounded-lg text-[14px] font-semibold`}
             >
-              Back to webmail
+              {authBusy ? (
+                <>
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  Signing in…
+                </>
+              ) : (
+                'Sign in'
+              )}
             </button>
-            <p className="mt-9 text-center text-[11.5px] text-[#98A2B3]">
-              Secure administrator session · AffinMail core
-            </p>
-          </div>
-        </main>
+          </form>
+
+          <button
+            type="button"
+            onClick={onSwitchToWebmail}
+            className="mt-5 w-full text-center text-[13.5px] font-medium text-[#0B57D0] transition hover:text-[#0A4DB8] hover:underline dark:text-[#7FB0FF]"
+          >
+            Back to webmail
+          </button>
+        </div>
       </div>
     );
   }
