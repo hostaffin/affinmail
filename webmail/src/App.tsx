@@ -52,6 +52,7 @@ import {
   updateScheduled,
 } from './lib/scheduled';
 import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
+import { apiErrorMessage } from './lib/adminApi';
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
@@ -212,7 +213,7 @@ export const App: React.FC = () => {
         });
         const payload = await res.json().catch(() => null);
         if (!res.ok || payload?.status === 'error') {
-          throw new Error(payload?.error || `HTTP ${res.status}`);
+          throw new Error(apiErrorMessage(payload, res.status));
         }
         // F7: the exchange never returns the mailbox password. It returns a
         // scoped, short-lived session token that JMAP accepts as passwordless

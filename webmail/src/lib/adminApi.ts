@@ -26,6 +26,26 @@ interface FetchOpts {
   signal?: AbortSignal;
 }
 
+/**
+ * Extract a safe, human-readable message from an API error payload.
+ *
+ * The PHP API returns `{ error: "message" }`, while the Rust API returns
+ * `{ error: { code, message } }`. Passing the latter object straight to
+ * `new Error(...)` renders as "[object Object]" in the UI, so every caller
+ * must go through this helper instead of reading `payload.error` directly.
+ */
+export function apiErrorMessage(payload: unknown, status: number): string {
+  const body = payload as { error?: unknown; message?: unknown } | null;
+  const raw = body?.error;
+  if (typeof raw === 'string' && raw.trim()) return raw;
+  if (raw && typeof raw === 'object') {
+    const message = (raw as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  if (typeof body?.message === 'string' && body.message.trim()) return body.message;
+  return `HTTP ${status}`;
+}
+
 /** Calls the API, unwraps {status:'success',data}, throws Error(server message) otherwise. */
 export async function apiFetch<T = unknown>(path: string, opts: FetchOpts = {}): Promise<T> {
   const token = getToken();
@@ -42,13 +62,7 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOpts = {}):
   const payload = await res.json().catch(() => null);
   if (!res.ok || payload?.status === 'error') {
     if (res.status === 401) clearToken();
-    // PHP API returns a string error; the Rust API nests {error:{code,message}}.
-    const raw = payload?.error;
-    const message =
-      typeof raw === 'string'
-        ? raw
-        : raw?.message || payload?.message || `HTTP ${res.status}`;
-    throw new Error(message);
+    throw new Error(apiErrorMessage(payload, res.status));
   }
   // Envelope-agnostic: the PHP API wrapped payloads in {data}, the Rust
   // backend returns them at the top level.
@@ -298,7 +312,7 @@ export async function adminLogin(
   });
   const payload = await res.json().catch(() => null);
   if (!res.ok || payload?.status === 'error') {
-    throw new Error(payload?.error || `HTTP ${res.status}`);
+    throw new Error(apiErrorMessage(payload, res.status));
   }
   const data = (payload.data ?? payload) as { token: string; username: string };
   setToken(data.token);

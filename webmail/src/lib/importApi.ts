@@ -1,7 +1,7 @@
 // Client for the AffinMail import/migration API (/api/v1/import/*).
 // Auth: admin Bearer token when present, otherwise the signed-in user's JMAP Basic auth.
 
-import { getToken } from './adminApi';
+import { apiErrorMessage, getToken } from './adminApi';
 import { authHeaderValue, getAuth } from './jmap';
 
 const BASE = '/api/v1';
@@ -40,7 +40,7 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, { ...init, headers: { ...headers(), ...(init.headers ?? {}) } });
   const payload = await res.json().catch(() => null);
   if (!res.ok || payload?.status === 'error') {
-    throw new Error(payload?.error || `HTTP ${res.status}`);
+    throw new Error(apiErrorMessage(payload, res.status));
   }
   return payload?.data as T;
 }
