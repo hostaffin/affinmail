@@ -5103,6 +5103,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className={BADGE_WARN}>No mail jail</span>
                           ))}
                       </div>
+                      {secSpam?.spamassassin && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border)] px-4 py-3">
+                          <div className="min-w-0">
+                            <p className={`text-[13px] font-medium ${T.primary}`}>SpamAssassin</p>
+                            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                              Content scoring → Junk · Required score{' '}
+                              {secSpam.spamassassin.requiredScore ?? 5}
+                            </p>
+                          </div>
+                          {secSpam.spamassassin.running ? (
+                            <span className={BADGE_OK}>Running</span>
+                          ) : secSpam.spamassassin.installed ? (
+                            <span className={BADGE_BAD}>Not running</span>
+                          ) : (
+                            <span className={BADGE_WARN}>Not installed</span>
+                          )}
+                        </div>
+                      )}
                       {secSpam?.quarantine && (
                         <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
                           {secSpam.quarantine}

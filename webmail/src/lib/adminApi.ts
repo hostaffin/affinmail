@@ -1247,7 +1247,16 @@ export interface SecurityCerts {
 }
 export const getSecurityCertificates = () => apiFetch<SecurityCerts>('/security/certificates');
 
+export interface SpamAssassinStatus {
+  engine: string;
+  installed: boolean;
+  running: boolean;
+  endpoint?: string;
+  role?: string;
+  requiredScore?: number;
+}
 export interface SecuritySpam extends SecurityLive {
+  spamassassin?: SpamAssassinStatus;
   scanned?: unknown;
   spamCount?: unknown;
   rejected?: unknown;
