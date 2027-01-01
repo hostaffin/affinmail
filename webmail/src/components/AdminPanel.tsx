@@ -3337,7 +3337,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Create alias</SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 p-6 sm:grid-cols-[1fr_1fr_auto]"
+                    className="grid grid-cols-1 gap-4 p-6"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleCreateAlias();
@@ -3442,7 +3442,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Create API key</SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 p-6 sm:grid-cols-[1fr_1fr_auto]"
+                    className="grid grid-cols-1 gap-4 p-6"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleCreateApiKey();
@@ -3466,7 +3466,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <span className={LABEL}>
                           Scopes
                         </span>
-                        <div id="api-key-scopes" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div id="api-key-scopes" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                           <label key="mailbox:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("mailbox:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "mailbox:read"] : apiKeyScopes.filter((s) => s !== "mailbox:read"))} />Mailbox read</label>
                           <label key="mailbox:write" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("mailbox:write")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "mailbox:write"] : apiKeyScopes.filter((s) => s !== "mailbox:write"))} />Mailbox write</label>
                           <label key="domain:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("domain:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "domain:read"] : apiKeyScopes.filter((s) => s !== "domain:read"))} />Domain read</label>
