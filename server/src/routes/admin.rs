@@ -1836,11 +1836,19 @@ pub async fn system_logs() -> impl IntoResponse {
     // `lines`/`count`/`service` are the shape the admin UI renders; `logs`
     // is kept for older clients. Returning only `logs` blanked the System
     // controls tab (undefined `.map`).
-    let lines = [
-        "[INFO] Stalwart JMAP daemon listening on 127.0.0.1:8080",
-        "[INFO] Outbound SMTP deliverability engine clean - 0 deferred",
-        "[INFO] AffinMail Native Rust REST Server healthy",
-    ];
+    // Real mail log tail from the journal (Postfix + Dovecot). If the
+    // journal is not readable by this user, say so instead of inventing lines.
+    let mut lines: Vec<String> = Vec::new();
+    if let Ok(output) = Command::new("journalctl")
+        .args(["-u", "postfix", "-u", "dovecot", "-n", "30", "--no-pager", "-q", "-o", "short-iso"])
+        .output()
+    {
+        let text = String::from_utf8_lossy(&output.stdout);
+        lines = text.lines().map(|l| l.to_string()).collect();
+    }
+    if lines.is_empty() {
+        lines.push("Mail log is not readable from the panel on this server.".to_string());
+    }
     Json(json!({
         "service": "mail",
         "count": lines.len(),
