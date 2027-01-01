@@ -395,3 +395,25 @@ Same system, three labels. Identity comes from words, not from different colours
 - Client-facing surfaces (Workspace Admin, webmail) never leak internal stack or node details: no mail-engine/database/cache/proxy product names, hostname, server IP, internal paths or versions in UI text, errors or client API responses — use generic words (mail service, spam filter, service status). Internal names belong in Server Admin only. (IMAP/SMTP setup instructions are exempt: clients need those.)
 
 - Inner panels (2027-01-01 alignment): sidebar 248px in Server/Workspace Admin, folder rail same nav-item format in webmail (40px item, 8px 12px padding, 18px icon, 10px gap, accent-soft active with accent icon, section label 11px uppercase); cards 1px border, radius 12, no shadow, padding 24 (16 compact/mobile); content container max-width 1200px, padding 24 (16 mobile), section gap 24, card grid gap 16. Inner panels use the same tokens as login: black primary (blue only link/selected/unread), system sans, no web fonts, no hardcoded component hex. Liquid Glass (`.am-glass`) only on floating modal/menu/toast/popover.
+
+
+## 14. Console density (2027-01-01 professional rework)
+
+Server Admin and Workspace Admin inner pages follow admin-console density,
+not marketing-card density:
+
+- One divided stat strip per overview, never a row of equal stat cards with
+  decorative icon chips. Label 12px muted, value 24px, sub 13px.
+- No duplicate chrome: brand lives in the sidebar only; the top bar is a slim
+  utility strip (section, health, refresh, theme, webmail). Sign out lives in
+  the sidebar footer, once.
+- Sidebar 232px, nav item 34-36px, counts are plain muted numbers; zero
+  counts are hidden, warning counts keep a soft badge.
+- Panels: radius 8px, header and table cells share the same 20px left edge.
+  Section title 14px semibold. Table row actions are ghost/outline small
+  buttons; never a primary button repeated per row. One primary per view.
+- Status badges are squared (radius 6px) soft labels, not pills. Email
+  addresses are medium text, not monospace; mono is for IPs, keys, DNS.
+- Chart axis scales to the data (no fixed floor that flattens the line);
+  hero numbers inside section cards are inline meta, not 26px display type.
+- Empty states: small icon, 14px title, one line of direction. No icon circle.

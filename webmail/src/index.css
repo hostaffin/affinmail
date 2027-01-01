@@ -592,3 +592,6 @@ img, svg { max-width: 100%; }
   .am-fade, .am-pop, .am-sheet, .am-toast-in, .am-page-in { animation: none !important; }
   .am-drawer-panel, .am-drawer-backdrop, .am-collapse { transition-duration: 0.01ms !important; }
 }
+
+/* Empty state inside a scrolling table stays in view on small screens */
+.am-table-scroll td[colspan] { position: sticky; left: 0; }
