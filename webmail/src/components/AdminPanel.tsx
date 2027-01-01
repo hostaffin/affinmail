@@ -63,6 +63,7 @@ import {
   authNoteClass,
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
+import { storePasswordCredential } from '../lib/credentialStore';
 import {
   type Domain,
   type Mailbox,
@@ -995,6 +996,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setAuthError('');
     try {
       await adminLogin(username, passwordInput);
+      await storePasswordCredential(username, passwordInput);
       setPasswordInput('');
       setAuthed(true);
     } catch (e) {
@@ -1977,6 +1979,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 <p className={authLeadClass}>Enter your administrator credentials to continue.</p>
 
         <form
+          method="post"
           className="mt-8 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();

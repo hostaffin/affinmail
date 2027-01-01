@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { login } from '../lib/jmap';
+import { storePasswordCredential } from '../lib/credentialStore';
 import {
   AuthSplit,
   authButtonClass,
@@ -37,6 +38,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
     setIsSubmitting(true);
     try {
       await login(email.trim(), password, remember);
+      await storePasswordCredential(email.trim(), password);
       onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed.');
@@ -61,13 +63,13 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
       <h1 className={authHeadingClass}>Welcome back</h1>
 <p className={authLeadClass}>Sign in to your mailbox to continue.</p>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+      <form method="post" onSubmit={handleSubmit} className="mt-8 space-y-4">
         <div>
           <label className={authLabelClass} htmlFor="webmail-email">Email</label>
           <div className={`${authFieldClass} ${error ? 'auth-field-error' : ''}`}>
             <input
               id="webmail-email"
-              name="email"
+              name="username"
               type="email"
               autoComplete="username"
               inputMode="email"

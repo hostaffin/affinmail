@@ -374,3 +374,11 @@ Same system, three labels. Identity comes from words, not from different colours
 - Applied in webmail only after login (the domain is unknown before): header logo + brand name replace the AffinMail lockup, document title becomes the brand name, favicon swaps dynamically, footer text sits at the sidebar bottom above storage. Login pages always show AffinMail.
 - Uploads are validated server-side (type, magic bytes, size, SVG script/event-handler rejection) and stored as data URLs in `domain_branding`; a domain session can only read/write its own row, and a webmail user can only read their own domain's row.
 - Preview before save: logo/favicon previews plus a header/footer preview bar in Workspace Admin, using the same tokens, type scale and motion as every other card.
+
+---
+
+## 12. Login forms and password managers
+
+- Every login form is a real `<form method="post">` with a `type="submit"` button. The identity field uses `name="username"` + `autocomplete="username"` (even when the identity is an email address), and the password field uses `name="password"` + `autocomplete="current-password"`.
+- SPA sign-in (`preventDefault`, no page navigation) often never triggers Chrome's "Save password?" prompt by itself. After a successful login each surface therefore calls the Credential Management API (`navigator.credentials.store(new PasswordCredential({ id, password, name }))`), feature-detected and silent on failure or unsupported browsers. The prompt must appear before the panel replaces the login view, so the store call is awaited.
+- Never log, persist or transmit the password anywhere else for this; the credential goes only to the browser's own password manager.
