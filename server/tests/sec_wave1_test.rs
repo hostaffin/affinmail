@@ -108,7 +108,7 @@ async fn expired_admin_session_rejected() {
     let state = AppState::new_for_tests();
     state.admin_sessions.write().unwrap().insert(
         "aff_adm_expired_test".to_string(),
-        AdminSession {
+        AdminSession { id: String::new(),
             token: "aff_adm_expired_test".to_string(),
             username: "admin".to_string(),
             ip: "127.0.0.1".to_string(),
@@ -127,7 +127,7 @@ async fn live_admin_session_accepted() {
     let state = AppState::new_for_tests();
     state.admin_sessions.write().unwrap().insert(
         "aff_adm_live_test".to_string(),
-        AdminSession {
+        AdminSession { id: String::new(),
             token: "aff_adm_live_test".to_string(),
             username: "admin".to_string(),
             ip: "127.0.0.1".to_string(),
