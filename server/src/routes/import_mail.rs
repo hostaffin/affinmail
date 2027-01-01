@@ -1,20 +1,26 @@
 //! F-027 — Mailbox batch/message import (mbox, eml, imap) — Rust port of the
 //! PHP `/api/v1/import/*` API so the existing ImportView UI keeps working.
 //!
-//! Flow (same as the PHP backend):
-//!   parse upload → dedup (Message-ID / sha256) → JMAP session as the target
-//!   user → blob upload → `Email/import` → job record.
+//! Flow:
+//!   parse upload → dedup (Message-ID / sha256) → IMAP APPEND into the
+//!   target mailbox (flags + internal date preserved) → job record.
+//!
+//! Auth (in-handler; these routes sit outside the panel guard): an admin
+//! Bearer/session may import into any mailbox, while HTTP Basic mailbox
+//! credentials (what the webmail Import view sends) may only import into
+//! that same mailbox. Before 2027-01-01 the guard 401'd Basic outright
+//! and the handler still called the retired Stalwart JMAP on
+//! 127.0.0.1:8080, so webmail import could never succeed.
 //!
 //! Jobs are kept in-memory only: the `affinmail_stats` role has no privileges
 //! on `import_jobs`/`imported_messages` (owner `affinmail_user`), so
 //! persistence is impossible from this process. Responses say so honestly
 //! (`persisted: false`); jobs die on restart. Import itself is real.
 //!
-//! IMAP sources are rejected with 501: there is no IMAP client in the
-//! dependency tree and none is worth adding for a prototype — the PHP
-//! implementation is the reference if a real port is ever needed.
+//! IMAP sources are rejected with 501 (not implemented yet); mbox/eml
+//! upload is the supported path.
 
-use crate::{login_guard, state::AppState};
+use crate::{login_guard, mail_imap, panel_auth, provision_db, state::AppState};
 use axum::{
     extract::{Multipart, Path, Query, State},
     http::{HeaderMap, StatusCode},
@@ -30,7 +36,6 @@ use std::sync::{Arc, Mutex};
 const MAX_UPLOAD_BYTES: usize = 50 * 1024 * 1024; // IMPORT_MAX_BYTES in PHP
 const MAX_MESSAGE_BYTES: usize = 25 * 1024 * 1024;
 const MAX_MESSAGES: usize = 10_000;
-const STALWART_URL: &str = "http://127.0.0.1:8080";
 
 /// Best-effort client IP for the import throttle.
 fn client_ip(headers: &HeaderMap) -> String {
@@ -329,124 +334,6 @@ fn parse_eml(raw: &str) -> Vec<ParsedMsg> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Stalwart user-session helpers                                       */
-/* ------------------------------------------------------------------ */
-
-async fn jmap_as_user(email: &str, pass: &str, method: &str, args: Value) -> Result<Value, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let body = json!({
-        "using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
-        "methodCalls": [[method, args, "0"]]
-    });
-    let resp = client
-        .post(format!("{}/jmap", STALWART_URL))
-        .basic_auth(email, Some(pass))
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| format!("JMAP request failed: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("target mailbox authentication failed (http {})", resp.status()));
-    }
-    let v: Value = resp.json().await.map_err(|e| e.to_string())?;
-    v.get("methodResponses")
-        .and_then(|m| m.get(0))
-        .and_then(|m| m.get(1))
-        .cloned()
-        .ok_or_else(|| "unexpected JMAP response shape".into())
-}
-
-async fn jmap_upload_blob(email: &str, pass: &str, account_id: &str, raw: &[u8]) -> Result<String, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(120))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let resp = client
-        .post(format!("{}/jmap/upload/{}/", STALWART_URL, account_id))
-        .basic_auth(email, Some(pass))
-        .header("Content-Type", "message/rfc822")
-        .body(raw.to_vec())
-        .send()
-        .await
-        .map_err(|e| format!("blob upload failed: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("blob upload failed (http {})", resp.status()));
-    }
-    let v: Value = resp.json().await.map_err(|e| e.to_string())?;
-    v.get("blobId")
-        .and_then(|b| b.as_str())
-        .map(|s| s.to_string())
-        .ok_or_else(|| "blob upload returned no blobId".into())
-}
-
-async fn resolve_target(
-    email: &str,
-    password: &str,
-    folder: &str,
-) -> Result<(String, String), String> {
-    // Session → accountId.
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let sess: Value = client
-        .get(format!("{}/jmap/session", STALWART_URL))
-        .basic_auth(email, Some(password))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    let account_id = sess
-        .get("primaryAccounts")
-        .and_then(|p| p.get("urn:ietf:params:jmap:mail"))
-        .and_then(|a| a.as_str())
-        .map(|s| s.to_string())
-        .or_else(|| {
-            sess.get("accounts")
-                .and_then(|a| a.as_object())
-                .and_then(|o| o.keys().next().cloned())
-        })
-        .ok_or("target mailbox session has no mail account")?;
-
-    // Mailbox/get → target folder id (role inbox when empty, like PHP).
-    let res = jmap_as_user(email, password, "Mailbox/get", json!({
-        "accountId": account_id, "ids": null
-    }))
-    .await?;
-    let list = res.get("list").and_then(|l| l.as_array()).cloned().unwrap_or_default();
-    let wanted = folder.trim();
-    let id = list
-        .iter()
-        .find(|mb| {
-            let role = mb.get("role").and_then(|r| r.as_str()).unwrap_or("");
-            let name = mb.get("name").and_then(|n| n.as_str()).unwrap_or("");
-            if wanted.is_empty() {
-                role == "inbox"
-            } else {
-                name.eq_ignore_ascii_case(wanted)
-            }
-        })
-        .or_else(|| {
-            if wanted.is_empty() {
-                list.iter()
-                    .find(|mb| mb.get("role").and_then(|r| r.as_str()) == Some("inbox"))
-                    .or_else(|| list.first())
-            } else {
-                None
-            }
-        })
-        .and_then(|mb| mb.get("id").and_then(|i| i.as_str()))
-        .ok_or("target mailbox has no folders")?
-        .to_string();
-    Ok((account_id, id))
-}
-
-/* ------------------------------------------------------------------ */
 /* Import core                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -455,8 +342,56 @@ pub struct JobQuery {
     pub targetemail: Option<String>,
 }
 
+/// Who is calling an import endpoint. Admin may target any mailbox;
+/// a mailbox (Basic) caller may only target itself, and its verified
+/// password doubles as the target password.
+enum ImportAuth {
+    Admin,
+    Mailbox { email: String, password: String },
+}
+
+async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<ImportAuth, (StatusCode, Json<Value>)> {
+    if panel_auth::is_admin_request(state, headers) {
+        return Ok(ImportAuth::Admin);
+    }
+    match crate::jmap::authenticate_credentials_with_state(state, headers).await {
+        Some((email, password)) => Ok(ImportAuth::Mailbox {
+            email: email.to_lowercase(),
+            password,
+        }),
+        None => Err(bad(
+            401,
+            "Authentication required: sign in as the target mailbox or an admin",
+        )),
+    }
+}
+
+/// JMAP keywords captured at parse time → IMAP flag atoms for APPEND.
+fn keywords_to_flags(keywords: &Value) -> Vec<String> {
+    let mut flags = Vec::new();
+    if let Some(map) = keywords.as_object() {
+        for (kw, on) in map {
+            if on.as_bool() != Some(true) {
+                continue;
+            }
+            flags.push(
+                match kw.as_str() {
+                    "$seen" => "\\Seen".to_string(),
+                    "$answered" => "\\Answered".to_string(),
+                    "$flagged" => "\\Flagged".to_string(),
+                    "$draft" => "\\Draft".to_string(),
+                    "$deleted" => "\\Deleted".to_string(),
+                    other => other.to_string(),
+                },
+            );
+        }
+    }
+    flags
+}
+
 async fn run_import(
     state: &AppState,
+    auth: &ImportAuth,
     kind: &str,
     target_email: &str,
     target_folder: &str,
@@ -467,6 +402,15 @@ async fn run_import(
     if !email.contains('@') || email.starts_with('@') || email.ends_with('@') {
         return Err(bad(400, "field targetEmail must be a valid email address"));
     }
+    // A mailbox caller may only import into its own mailbox.
+    if let ImportAuth::Mailbox { email: caller, .. } = auth {
+        if *caller != email {
+            return Err(bad(
+                403,
+                "You can only import into your own mailbox; sign in as the target mailbox or an admin",
+            ));
+        }
+    }
     if messages.is_empty() {
         return Err(bad(400, "no messages found to import"));
     }
@@ -474,42 +418,58 @@ async fn run_import(
         return Err(bad(400, "import exceeds 10000 messages"));
     }
 
-    // Password: supplied, or decrypt the stored vault (F-027 parity with PHP).
+    // Password: supplied, else the caller's verified mailbox password,
+    // else decrypt the stored vault (mail_users.secret_vault).
     let password = match target_password.filter(|p| !p.is_empty()) {
         Some(p) => p,
-        None => {
-            let vault = match crate::stats::pg_connect().await {
-                Some(pg) => pg
-                    .query_opt(
-                        "SELECT secret_vault FROM mailboxes WHERE lower(email) = $1",
-                        &[&email],
-                    )
-                    .await
-                    .ok()
-                    .flatten(),
-                None => None,
-            };
-            match vault {
-                Some(row) => {
-                    let v: Option<String> = row.get(0);
-                    match v.filter(|s| !s.is_empty()) {
-                        Some(blob) => vault_decrypt(&blob).map_err(|e| bad(400, e))?,
-                        None => {
-                            return Err(bad(400, "target mailbox not found in AffinMail or has no stored password; supply targetPassword"))
-                        }
+        None => match auth {
+            ImportAuth::Mailbox { password, .. } => password.clone(),
+            ImportAuth::Admin => {
+                let vault = match provision_db::connect_db().await {
+                    Ok(pg) => pg
+                        .query_opt(
+                            "SELECT secret_vault FROM mail_users WHERE lower(email) = $1",
+                            &[&email],
+                        )
+                        .await
+                        .ok()
+                        .flatten(),
+                    Err(_) => None,
+                };
+                match vault.and_then(|row| row.try_get::<_, Option<String>>(0).ok().flatten()) {
+                    Some(blob) if !blob.is_empty() => {
+                        vault_decrypt(&blob).map_err(|e| bad(400, e))?
+                    }
+                    _ => {
+                        return Err(bad(400, "target mailbox not found in AffinMail or has no stored password; supply targetPassword"))
                     }
                 }
-                None => {
-                    return Err(bad(400, "target mailbox not found in AffinMail or has no stored password; supply targetPassword"))
-                }
             }
-        }
+        },
     };
 
-    let (account_id, mailbox_id) =
-        resolve_target(&email, &password, target_folder)
-            .await
-            .map_err(|e| bad(400, e))?;
+    // Verify credentials + resolve the destination folder against the
+    // real folder list (role or name, case-insensitive). A named folder
+    // that does not exist yet is created by the APPEND path.
+    let folders = mail_imap::list_folders(email.clone(), password.clone())
+        .await
+        .map_err(|_| bad(400, "target mailbox authentication failed"))?;
+    let wanted = target_folder.trim();
+    let folder = if wanted.is_empty() {
+        folders
+            .iter()
+            .find(|f| f.role == "inbox")
+            .map(|f| f.name.clone())
+            .unwrap_or_else(|| "INBOX".to_string())
+    } else {
+        folders
+            .iter()
+            .find(|f| {
+                f.name.eq_ignore_ascii_case(wanted) || f.role.eq_ignore_ascii_case(wanted)
+            })
+            .map(|f| f.name.clone())
+            .unwrap_or_else(|| wanted.to_string())
+    };
 
     let job_id = format!("imp_{}", uuid::Uuid::new_v4().simple());
     let mut errors: Vec<Value> = Vec::new();
@@ -532,54 +492,29 @@ async fn run_import(
             skipped += 1;
             continue;
         }
-        // Server-side dedup: same Message-ID already in the target mailbox?
-        if !m.message_id.is_empty() {
-            if let Ok(q) = jmap_as_user(
-                &email,
-                &password,
-                "Email/query",
-                json!({
-                    "accountId": account_id,
-                    "filter": {"header": ["Message-ID", format!("<{}>", m.message_id)]},
-                    "limit": 1
-                }),
-            )
-            .await
-            {
-                let have = q.get("ids").and_then(|i| i.as_array()).map(|a| !a.is_empty()).unwrap_or(false);
-                if have {
-                    skipped += 1;
-                    continue;
-                }
-            }
+        // Server-side dedup: same Message-ID already anywhere in the account?
+        if !m.message_id.is_empty()
+            && mail_imap::message_id_exists(email.clone(), password.clone(), m.message_id.clone())
+                .await
+                .unwrap_or(false)
+        {
+            skipped += 1;
+            continue;
         }
-        let blob = match jmap_upload_blob(&email, &password, &account_id, m.raw.as_bytes()).await {
-            Ok(b) => b,
-            Err(e) => {
-                errors.push(json!({"messageId": key, "error": e}));
-                continue;
-            }
-        };
-        let res = jmap_as_user(
-            &email,
-            &password,
-            "Email/import",
-            json!({
-                "accountId": account_id,
-                "emails": {"i1": {
-                    "blobId": blob,
-                    "mailboxIds": {mailbox_id.clone(): true},
-                    "keywords": m.keywords,
-                    "receivedAt": m.received_at,
-                }}
-            }),
+        match mail_imap::append_message_full(
+            email.clone(),
+            password.clone(),
+            folder.clone(),
+            m.raw.clone().into_bytes(),
+            keywords_to_flags(&m.keywords),
+            Some(m.received_at.clone()),
         )
-        .await;
-        match res {
-            Ok(r) if r.get("created").and_then(|c| c.get("i1")).is_some() => imported += 1,
-            other => errors.push(json!({
+        .await
+        {
+            Ok(_) => imported += 1,
+            Err(e) => errors.push(json!({
                 "messageId": key,
-                "error": format!("email import rejected: {}", other.map(|o| o.to_string()).unwrap_or_default())
+                "error": format!("email import rejected: {e}")
             })),
         }
     }
@@ -589,7 +524,7 @@ async fn run_import(
         kind: kind.to_string(),
         status: "completed".into(),
         target_email: email.clone(),
-        target_folder: if target_folder.trim().is_empty() { None } else { Some(target_folder.to_string()) },
+        target_folder: if wanted.is_empty() { None } else { Some(folder.clone()) },
         total: imported + skipped + errors.len(),
         imported,
         skipped,
@@ -606,7 +541,7 @@ async fn run_import(
             "status": "success",
             "data": serde_json::to_value(&job).unwrap_or(Value::Null),
             "persisted": false,
-            "persistenceNote": "affinmail_stats has no privileges on import_jobs/imported_messages — job history is in-memory only until grants are applied.",
+            "persistenceNote": "Job history is in-memory only and clears on restart.",
         })),
     ))
 }
@@ -652,13 +587,15 @@ async fn read_upload(mut mp: Multipart) -> Result<(Vec<u8>, Option<String>, Opti
     Ok((file, target_email, target_folder, target_password))
 }
 
-pub async fn import_mbox(
-    State(state): State<AppState>,
+async fn import_upload(
+    state: AppState,
     headers: HeaderMap,
     mp: Multipart,
+    kind: &str,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
+    let auth = authenticate(&state, &headers).await?;
     let (file, email, folder, pass) = read_upload(mp).await?;
-    // F-092: brute-force throttle on import login attempts (same IP+email shape
+    // F-092: brute-force throttle on import attempts (same IP+email shape
     // as the panel/domain login endpoints). A locked key still returns 429.
     let throttle_key = format!("import|{}|{}", client_ip(&headers), email.as_deref().unwrap_or(""));
     match state.login_throttle.check(&throttle_key) {
@@ -674,8 +611,29 @@ pub async fn import_mbox(
         _ => {}
     }
     let raw = String::from_utf8_lossy(&file).to_string();
-    let messages = parse_mbox(&raw);
-    run_import(&state, "mbox", &email.unwrap_or_default(), &folder.unwrap_or_default(), pass, messages).await
+    let messages = if kind == "mbox" {
+        parse_mbox(&raw)
+    } else {
+        parse_eml(&raw)
+    };
+    run_import(
+        &state,
+        &auth,
+        kind,
+        &email.unwrap_or_default(),
+        &folder.unwrap_or_default(),
+        pass,
+        messages,
+    )
+    .await
+}
+
+pub async fn import_mbox(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mp: Multipart,
+) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
+    import_upload(state, headers, mp, "mbox").await
 }
 
 pub async fn import_eml(
@@ -683,45 +641,39 @@ pub async fn import_eml(
     headers: HeaderMap,
     mp: Multipart,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
-    let (file, email, folder, pass) = read_upload(mp).await?;
-    // F-092: brute-force throttle on import login attempts (same IP+email shape
-    // as the panel/domain login endpoints).
-    let throttle_key = format!("import|{}|{}", client_ip(&headers), email.as_deref().unwrap_or(""));
-    match state.login_throttle.check(&throttle_key) {
-        login_guard::Gate::Locked { .. } => {
-            return Err((
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(json!({"status":"error","error":"Too many import attempts; retry after 15m"})),
-            ));
-        }
-        login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
-            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
-        }
-        _ => {}
-    }
-    let raw = String::from_utf8_lossy(&file).to_string();
-    let messages = parse_eml(&raw);
-    run_import(&state, "eml", &email.unwrap_or_default(), &folder.unwrap_or_default(), pass, messages).await
+    import_upload(state, headers, mp, "eml").await
 }
 
-/// IMAP source import: not implemented in the Rust prototype (needs an IMAP
-/// client crate; deliberately not added — see module doc).
-pub async fn import_imap(Json(_body): Json<Value>) -> impl IntoResponse {
+/// IMAP source import: not implemented yet (mbox/eml upload is supported).
+/// Authenticated first so the endpoint never answers anonymous callers.
+pub async fn import_imap(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(_body): Json<Value>,
+) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
+    let _auth = authenticate(&state, &headers).await?;
     Err::<Json<Value>, (StatusCode, Json<Value>)>(bad(
         501,
-        "IMAP-source import is not implemented in the Rust backend yet. Use mbox/eml upload (fully supported). The legacy PHP API implemented this via a custom IMAP client.",
+        "IMAP-source import is not implemented in the Rust backend yet. Use mbox/eml upload (fully supported).",
     ))
 }
 
 pub async fn list_jobs(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Query(q): Query<JobQuery>,
-) -> impl IntoResponse {
+) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
+    let auth = authenticate(&state, &headers).await?;
+    // A mailbox caller only ever sees its own jobs.
+    let scope: Option<String> = match &auth {
+        ImportAuth::Admin => q.targetemail.clone(),
+        ImportAuth::Mailbox { email, .. } => Some(email.clone()),
+    };
     let jobs = state.import_jobs.lock().unwrap();
     let mut list: Vec<&ImportJob> = jobs
         .values()
         .filter(|j| {
-            q.targetemail
+            scope
                 .as_ref()
                 .map(|t| j.target_email.eq_ignore_ascii_case(t))
                 .unwrap_or(true)
@@ -734,22 +686,31 @@ pub async fn list_jobs(
         .map(|j| serde_json::to_value(j).unwrap_or(Value::Null))
         .collect();
     let count = out.len();
-    Json(json!({
+    Ok(Json(json!({
         "status": "success",
         "data": { "jobs": out, "count": count },
         "persisted": false,
-    }))
+    })))
 }
 
 pub async fn get_job(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
+    let auth = authenticate(&state, &headers).await?;
     match state.import_jobs.lock().unwrap().get(&id) {
-        Some(j) => Ok(Json(json!({
-            "status": "success",
-            "data": serde_json::to_value(j).unwrap_or(Value::Null),
-        }))),
+        Some(j) => {
+            if let ImportAuth::Mailbox { email, .. } = &auth {
+                if !j.target_email.eq_ignore_ascii_case(email) {
+                    return Err(bad(404, "import job not found"));
+                }
+            }
+            Ok(Json(json!({
+                "status": "success",
+                "data": serde_json::to_value(j).unwrap_or(Value::Null),
+            })))
+        }
         None => Err(bad(404, "import job not found")),
     }
 }
@@ -794,6 +755,14 @@ mod tests {
         assert_eq!(msgs[0].message_id, "a@x");
         assert!(msgs[0].raw.contains(">From escaped") || msgs[0].raw.contains("From escaped"));
         assert_eq!(msgs[1].message_id, "b@x");
+    }
+
+    #[test]
+    fn keywords_map_to_imap_flags() {
+        let flags = keywords_to_flags(&json!({"$seen": true, "$flagged": true, "$draft": false}));
+        assert!(flags.contains(&"\\Seen".to_string()));
+        assert!(flags.contains(&"\\Flagged".to_string()));
+        assert!(!flags.contains(&"\\Draft".to_string()));
     }
 
     #[test]

@@ -586,6 +586,143 @@ fn search_fields_b(
     Ok(uids)
 }
 
+/// Search several folders over ONE IMAP session. A Dovecot login costs
+/// ~0.3-0.4s here, so the old one-login-per-folder fan-out made a global
+/// webmail search take ~3.9s even on a near-empty mailbox (auth login +
+/// folder list + one login per folder + one login per fetched message).
+/// `folders: None` lists every folder on the same session first.
+/// A folder that cannot be selected/searched contributes no hits instead
+/// of failing the whole search (same tolerance as the old fan-out).
+fn search_fields_multi_b(
+    email: &str,
+    password: &str,
+    folders: Option<Vec<String>>,
+    fields: &[SearchField],
+    keyword: Option<&str>,
+) -> Result<Vec<(String, Vec<u32>)>, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    let folders = match folders {
+        Some(f) => f,
+        None => {
+            let names = s
+                .list(Some(""), Some("*"))
+                .map_err(|e| format!("imap list: {e}"))?;
+            folder_entries(&names).into_iter().map(|f| f.name).collect()
+        }
+    };
+    let criteria = build_search_criteria(fields, keyword);
+    let mut out = Vec::with_capacity(folders.len());
+    for folder in folders {
+        let uids = if s.select_valid(&folder).is_ok() {
+            let mut uids: Vec<u32> = s
+                .uid_search(&criteria)
+                .map(|set| set.into_iter().collect())
+                .unwrap_or_default();
+            uids.sort_unstable_by(|a, b| b.cmp(a));
+            uids
+        } else {
+            Vec::new()
+        };
+        out.push((folder, uids));
+    }
+    Ok(out)
+}
+
+/// True when a message with this Message-ID already exists in any folder,
+/// checked over one IMAP session (import dedup).
+fn message_id_exists_b(email: &str, password: &str, message_id: &str) -> Result<bool, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    let names = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?;
+    for entry in folder_entries(&names) {
+        if s.select_valid(&entry.name).is_ok()
+            && find_uid_by_message_id(&mut s, message_id).is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Fetch raw message + flags for many ids over ONE IMAP session, grouped
+/// by folder with a single UID FETCH per folder. Result order matches
+/// `ids`; a missing/unfetchable message yields None at its position.
+fn fetch_messages_b(
+    email: &str,
+    password: &str,
+    ids: &[(String, u32)],
+) -> Result<Vec<Option<(Vec<u8>, Vec<String>)>>, String> {
+    let mut out: Vec<Option<(Vec<u8>, Vec<String>)>> = ids.iter().map(|_| None).collect();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let mut s = SessionGuard::new(connect(email, password)?);
+    // Group positions by folder, keeping first-seen folder order.
+    let mut folders: Vec<String> = Vec::new();
+    for (folder, _) in ids {
+        if !folders.contains(folder) {
+            folders.push(folder.clone());
+        }
+    }
+    for folder in folders {
+        if s.select_valid(&folder).is_err() {
+            continue;
+        }
+        let positions: Vec<usize> = ids
+            .iter()
+            .enumerate()
+            .filter(|(_, (f, _))| *f == folder)
+            .map(|(i, _)| i)
+            .collect();
+        let set = positions
+            .iter()
+            .map(|&i| ids[i].1.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let fetches = match s.uid_fetch(&set, "(UID FLAGS BODY.PEEK[])") {
+            Ok(f) => f,
+            Err(_) => continue,
+        };
+        for fetch in fetches.iter() {
+            let (Some(uid), Some(body)) = (fetch.uid, fetch.body()) else {
+                continue;
+            };
+            let flags: Vec<String> = fetch.flags().iter().map(flag_name).collect();
+            for &i in &positions {
+                if ids[i].1 == uid {
+                    out[i] = Some((body.to_vec(), flags.clone()));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// (total, unseen) for many folders over ONE IMAP session (Mailbox/get).
+fn folder_counts_multi_b(
+    email: &str,
+    password: &str,
+    folders: &[String],
+) -> Result<Vec<(u64, u64)>, String> {
+    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut out = Vec::with_capacity(folders.len());
+    for folder in folders {
+        let counts = if s.select_valid(folder).is_ok() {
+            let total = s.uid_search("ALL").map(|set| set.len() as u64).unwrap_or(0);
+            let unseen = s
+                .uid_search("UNSEEN")
+                .map(|set| set.len() as u64)
+                .unwrap_or(0);
+            (total, unseen)
+        } else {
+            (0, 0)
+        };
+        out.push(counts);
+    }
+    Ok(out)
+}
+
 fn search_b(
     email: &str,
     password: &str,
@@ -691,12 +828,26 @@ fn extract_message_id(content: &[u8]) -> Option<String> {
 }
 
 fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result<u32, String> {
+    append_full_b(email, password, folder, content, &[], None)
+}
+
+/// Append preserving flags and internal date (mail import). `flags` are IMAP
+/// flag atoms (`\Seen`, `\Flagged`, custom keywords); `date_rfc3339` is the
+/// original received date when known.
+fn append_full_b(
+    email: &str,
+    password: &str,
+    folder: &str,
+    content: &[u8],
+    flags: &[String],
+    date_rfc3339: Option<&str>,
+) -> Result<u32, String> {
     if !imap_mailbox_ok(folder) {
         return Err("imap: invalid mailbox name".to_string());
     }
     let message_id = extract_message_id(content);
     let mut s = SessionGuard::new(connect(email, password)?);
-    match append_and_find_uid(&mut s, folder, content, message_id.as_deref()) {
+    match append_and_find_uid(&mut s, folder, content, message_id.as_deref(), flags, date_rfc3339) {
         Ok(uid) => Ok(uid),
         Err(e) => {
             // Dovecot answers APPEND to a missing mailbox with
@@ -711,9 +862,24 @@ fn append_b(email: &str, password: &str, folder: &str, content: &[u8]) -> Result
             if s.create(folder).is_err() {
                 return Err(e);
             }
-            append_and_find_uid(&mut s, folder, content, message_id.as_deref())
+            append_and_find_uid(&mut s, folder, content, message_id.as_deref(), flags, date_rfc3339)
         }
     }
+}
+
+fn imap_flag(flag: &str) -> Option<imap::types::Flag<'static>> {
+    use imap::types::Flag::*;
+    Some(match flag {
+        "\\Seen" => Seen,
+        "\\Answered" => Answered,
+        "\\Flagged" => Flagged,
+        "\\Deleted" => Deleted,
+        "\\Draft" => Draft,
+        other if imap_flag_ok(other) && !other.starts_with('\\') => {
+            Custom(std::borrow::Cow::Owned(other.to_string()))
+        }
+        _ => return None,
+    })
 }
 
 // M6+M7: append `content` to `folder`, then find the new message UID via its
@@ -723,11 +889,16 @@ fn append_and_find_uid(
     folder: &str,
     content: &[u8],
     message_id: Option<&str>,
+    flags: &[String],
+    date_rfc3339: Option<&str>,
 ) -> Result<u32, String> {
     if !imap_mailbox_ok(folder) {
         return Err("imap: invalid mailbox name".to_string());
     }
-    s.append(folder, content)
+    let flag_list: Vec<imap::types::Flag<'static>> =
+        flags.iter().filter_map(|f| imap_flag(f)).collect();
+    let date = date_rfc3339.and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok());
+    s.append_with_flags_and_date(folder, content, &flag_list, date)
         .map_err(|e| format!("imap append: {e}"))?;
     if let Some(mid) = message_id {
         // Best-effort UID lookup; never treat a select/search failure as an
@@ -1041,6 +1212,77 @@ pub async fn append_message(
     content: Vec<u8>,
 ) -> Result<u32, String> {
     task::spawn_blocking(move || append_b(&email, &password, &folder, &content))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+/// Append preserving flags/internal date (mail import).
+pub async fn append_message_full(
+    email: String,
+    password: String,
+    folder: String,
+    content: Vec<u8>,
+    flags: Vec<String>,
+    date_rfc3339: Option<String>,
+) -> Result<u32, String> {
+    task::spawn_blocking(move || {
+        append_full_b(
+            &email,
+            &password,
+            &folder,
+            &content,
+            &flags,
+            date_rfc3339.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+}
+
+/// Search many folders (or all when `folders` is None) on one IMAP session.
+pub async fn search_fields_multi(
+    email: String,
+    password: String,
+    folders: Option<Vec<String>>,
+    fields: Vec<SearchField>,
+    keyword: Option<String>,
+) -> Result<Vec<(String, Vec<u32>)>, String> {
+    task::spawn_blocking(move || {
+        search_fields_multi_b(&email, &password, folders, &fields, keyword.as_deref())
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+}
+
+/// Fetch many messages (raw + flags) on one IMAP session, order preserved.
+pub async fn fetch_messages(
+    email: String,
+    password: String,
+    ids: Vec<(String, u32)>,
+) -> Result<Vec<Option<(Vec<u8>, Vec<String>)>>, String> {
+    task::spawn_blocking(move || fetch_messages_b(&email, &password, &ids))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+/// (total, unseen) for many folders on one IMAP session.
+pub async fn folder_counts_multi(
+    email: String,
+    password: String,
+    folders: Vec<String>,
+) -> Result<Vec<(u64, u64)>, String> {
+    task::spawn_blocking(move || folder_counts_multi_b(&email, &password, &folders))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+/// Import dedup: does this Message-ID already exist anywhere in the account?
+pub async fn message_id_exists(
+    email: String,
+    password: String,
+    message_id: String,
+) -> Result<bool, String> {
+    task::spawn_blocking(move || message_id_exists_b(&email, &password, &message_id))
         .await
         .map_err(|e| format!("join: {e}"))?
 }

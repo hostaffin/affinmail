@@ -341,24 +341,13 @@ async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
             .unwrap_or_default(),
     };
 
-    // Counts are one IMAP connection per folder; run them concurrently or
-    // Mailbox/get alone takes seconds and every list refresh looks empty.
-    let mut count_tasks = tokio::task::JoinSet::new();
-    for (idx, f) in folders.iter().enumerate() {
-        let (email, password, name) = (email.to_string(), password.to_string(), f.name.clone());
-        count_tasks.spawn(async move {
-            let counts = mail_imap::folder_counts(email, password, name)
-                .await
-                .unwrap_or((0, 0));
-            (idx, counts)
-        });
-    }
-    let mut counts = vec![(0u64, 0u64); folders.len()];
-    while let Some(joined) = count_tasks.join_next().await {
-        if let Ok((idx, c)) = joined {
-            counts[idx] = c;
-        }
-    }
+    // Counts for every folder over ONE IMAP session: a login costs
+    // ~0.3-0.4s, so one connection per folder made Mailbox/get alone
+    // take ~2.6s on a near-empty mailbox.
+    let names: Vec<String> = folders.iter().map(|f| f.name.clone()).collect();
+    let counts = mail_imap::folder_counts_multi(email.to_string(), password.to_string(), names)
+        .await
+        .unwrap_or_else(|_| vec![(0u64, 0u64); folders.len()]);
     let mut list = Vec::with_capacity(folders.len());
     for (f, (total, unseen)) in folders.into_iter().zip(counts) {
         let role = if f.role == "other" {
@@ -528,7 +517,10 @@ fn imap_search_date(value: &str) -> Option<String> {
 /// Folders an Email/query searches: the named mailbox, or every mailbox
 /// when the filter has none (keyword folders like Starred/Snoozed and text
 /// search span the whole account). Defaulting to INBOX hid starred mail
-/// elsewhere and made global search silently inbox-only.
+/// elsewhere and made global search silently inbox-only. (The live path
+/// passes `None` to search_fields_multi, which lists folders itself;
+/// this stays as the documented/tested scope rule.)
+#[cfg(test)]
 fn query_folders(mailbox: Option<String>, all_folders: Vec<String>) -> Vec<String> {
     match mailbox {
         Some(folder) => vec![folder],
@@ -541,40 +533,27 @@ async fn email_query(email: &str, password: &str, args: &Value) -> Value {
     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
     let position = args.get("position").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
 
-    let all_folders = if mailbox.is_none() {
-        mail_imap::list_folders(email.to_string(), password.to_string())
-            .await
-            .map(|folders| folders.into_iter().map(|f| f.name).collect())
-            .unwrap_or_else(|_| vec!["INBOX".to_string()])
-    } else {
-        Vec::new()
-    };
-    // One IMAP connection per folder, concurrently: a text search spans
-    // every folder and serial searches took so long the UI showed empty.
-    let folders = query_folders(mailbox, all_folders);
-    let mut search_tasks = tokio::task::JoinSet::new();
-    for (idx, folder) in folders.iter().enumerate() {
-        let (email, password, folder, fields, keyword) = (
-            email.to_string(),
-            password.to_string(),
-            folder.clone(),
-            fields.clone(),
-            keyword.clone(),
-        );
-        search_tasks.spawn(async move {
-            let uids = mail_imap::search_fields(email, password, folder.clone(), fields, keyword)
-                .await
-                .unwrap_or_default();
-            (idx, folder, uids)
-        });
-    }
-    let mut per_folder: Vec<Vec<String>> = vec![Vec::new(); folders.len()];
-    while let Some(joined) = search_tasks.join_next().await {
-        if let Ok((idx, folder, uids)) = joined {
-            per_folder[idx] = uids.iter().map(|uid| format!("{}:{}", folder, uid)).collect();
-        }
-    }
-    let ids: Vec<String> = per_folder.into_iter().flatten().collect();
+    // Every folder searched over ONE IMAP session (folder list included
+    // when the filter names no mailbox). The old one-login-per-folder
+    // fan-out cost ~0.35s per folder and made global search take ~3.9s
+    // on a near-empty mailbox.
+    let folders = mailbox.map(|folder| vec![folder]);
+    let per_folder = mail_imap::search_fields_multi(
+        email.to_string(),
+        password.to_string(),
+        folders,
+        fields,
+        keyword,
+    )
+    .await
+    .unwrap_or_default();
+    let ids: Vec<String> = per_folder
+        .into_iter()
+        .flat_map(|(folder, uids)| {
+            uids.into_iter()
+                .map(move |uid| format!("{}:{}", folder, uid))
+        })
+        .collect();
 
     let total = ids.len();
     let ids: Vec<String> = ids.into_iter().skip(position).take(limit).collect();
@@ -601,60 +580,46 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
         })
         .unwrap_or_default();
 
+    // Parse ids first, then fetch every message + its flags over ONE
+    // IMAP session. The old loop opened two logins per message (fetch,
+    // then flags), so a 2-result search page cost ~1.8s in Email/get
+    // alone and a 50-result page would cost tens of seconds.
+    let mut parsed_ids: Vec<Option<(String, u32)>> = Vec::with_capacity(ids.len());
+    let mut fetch_ids: Vec<(String, u32)> = Vec::new();
+    for id in &ids {
+        let parsed = id
+            .split_once(':')
+            .and_then(|(folder, uid_str)| {
+                uid_str
+                    .parse::<u32>()
+                    .ok()
+                    .map(|uid| (folder.to_string(), uid))
+            });
+        if let Some(pair) = &parsed {
+            fetch_ids.push(pair.clone());
+        }
+        parsed_ids.push(parsed);
+    }
+    let fetched = mail_imap::fetch_messages(email.to_string(), password.to_string(), fetch_ids)
+        .await
+        .unwrap_or_default();
+    let mut fetched_iter = fetched.into_iter();
+
     let mut list = Vec::new();
     let mut not_found = Vec::new();
-
-    for id in ids {
-        let (folder, uid_str) = match id.split_once(':') {
-            Some(p) => p,
-            None => {
-                not_found.push(id);
-                continue;
-            }
+    for (id, parsed) in ids.into_iter().zip(parsed_ids) {
+        let Some((folder, uid)) = parsed else {
+            not_found.push(id);
+            continue;
         };
-        let uid: u32 = match uid_str.parse() {
-            Ok(u) => u,
-            Err(_) => {
-                not_found.push(id);
-                continue;
-            }
+        let Some(Some((rfc822, flags))) = fetched_iter.next() else {
+            not_found.push(id);
+            continue;
         };
-
-        let rfc822 = match mail_imap::fetch_message(
-            email.to_string(),
-            password.to_string(),
-            folder.to_string(),
-            uid,
-        )
-        .await
-        {
-            Ok(b) => b,
-            Err(_) => {
-                not_found.push(id);
-                continue;
-            }
-        };
-
-        let flags = match mail_imap::fetch_flags(
-            email.to_string(),
-            password.to_string(),
-            folder.to_string(),
-            uid,
-        )
-        .await
-        {
-            Ok(f) => f,
-            Err(_) => Vec::new(),
-        };
-
-        let parsed = match parse_rfc822_to_jmap(&rfc822, folder, uid, &flags) {
-            Some(e) => e,
-            None => {
-                not_found.push(id);
-                continue;
-            }
-        };
-        list.push(parsed);
+        match parse_rfc822_to_jmap(&rfc822, &folder, uid, &flags) {
+            Some(e) => list.push(e),
+            None => not_found.push(id),
+        }
     }
 
     json!({

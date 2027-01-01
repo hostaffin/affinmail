@@ -132,6 +132,10 @@ fn is_public(path: &str) -> bool {
         || path == "/api/v1/auth/sso-domain-exchange"
         || path == "/api/v1/domain/login"
         || path.starts_with("/jmap")
+        // Import endpoints authenticate in-handler: admin Bearer/session, or
+        // HTTP Basic mailbox credentials scoped to the target mailbox (the
+        // webmail Import view sends Basic, which this guard used to 401).
+        || path.starts_with("/api/v1/import/")
         // Quarantine endpoints authenticate with HTTP Basic (mailbox email:password)
         // via IMAP, same model as /jmap, so they sit outside the Bearer-token guard.
         || (path.starts_with("/api/v1/client/mailboxes/")
@@ -207,6 +211,38 @@ pub async fn auth_guard(
     }
 }
 
+/// True when the request carries machine/admin credentials the guard
+/// accepts (static ADMIN_TOKEN or a live admin session + its bound
+/// security token). For handlers that sit outside the guard because they
+/// also accept mailbox Basic auth (import).
+pub fn is_admin_request(state: &AppState, headers: &HeaderMap) -> bool {
+    let token = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or("");
+    if token.is_empty() {
+        return false;
+    }
+    if token == state.admin_token {
+        return true;
+    }
+    let sec_header = headers
+        .get("x-affinmail-security-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    state
+        .admin_sessions
+        .read()
+        .unwrap()
+        .get(token)
+        .map(|s| {
+            s.expires_at > chrono::Utc::now().timestamp()
+                && (s.security_token.is_empty() || s.security_token == sec_header)
+        })
+        .unwrap_or(false)
+}
+
 /// Username owning a session token (for change-password).
 pub fn session_username(state: &AppState, headers: &HeaderMap) -> Option<String> {
     let token = headers
@@ -226,6 +262,17 @@ pub fn session_username(state: &AppState, headers: &HeaderMap) -> Option<String>
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn import_paths_authenticate_in_handler() {
+        // Webmail import sends mailbox Basic auth; the guard must let it
+        // reach the handler, which scopes it to the target mailbox.
+        assert!(is_public("/api/v1/import/eml"));
+        assert!(is_public("/api/v1/import/mbox"));
+        assert!(is_public("/api/v1/import/jobs"));
+        assert!(!is_public("/api/v1/mailboxes"));
+        assert!(!is_public("/api/v1/import"));
+    }
 
     /// F2: an unknown username must still pay the bcrypt cost, so a known and
     /// an unknown account take comparable time. The dummy hash must itself be
