@@ -137,7 +137,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           }}
           className={`w-12 h-10 rounded-lg mx-auto flex items-center justify-center relative transition-colors group ${
             isActive
-              ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)]'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
               : IDLE_ROW
           }`}
           title={`${folder.name}${folder.count ? ` (${folder.count})` : ''}`}

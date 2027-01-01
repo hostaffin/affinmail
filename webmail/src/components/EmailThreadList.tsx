@@ -35,6 +35,7 @@ interface EmailThreadListProps {
   comparePickMode?: boolean;
   comparePickedIds?: Set<string>;
   loading?: boolean;
+  searchQuery?: string;
 }
 
 const TAB_BASE =
@@ -62,6 +63,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
   comparePickMode = false,
   comparePickedIds,
   loading = false,
+  searchQuery = '',
 }) => {
   const isInbox = currentFolder === 'inbox';
 
@@ -77,9 +79,9 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             <Inbox aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           )}
         </div>
-        <h3 className="font-medium text-base text-[var(--text)] dark:text-[var(--text)]">{loading ? 'Loading conversations…' : 'No conversations here'}</h3>
+        <h3 className="font-medium text-base text-[var(--text)] dark:text-[var(--text)]">{loading ? 'Loading conversations…' : searchQuery ? `No results for “${searchQuery}”` : 'No conversations here'}</h3>
         <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-2 max-w-sm">
-          {loading ? 'Searching the mail server, please wait.' : 'New messages for this folder appear here automatically.'}
+          {loading ? 'Searching the mail server, please wait.' : searchQuery ? 'Check the spelling, or try a different search.' : 'New messages for this folder appear here automatically.'}
         </p>
       </div>
     );

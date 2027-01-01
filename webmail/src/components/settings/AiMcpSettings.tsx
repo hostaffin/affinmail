@@ -355,7 +355,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                     {token.scopes.map((scope) => (
                       <span
                         key={scope}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--surface-muted)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)]"
+                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--surface-muted)] text-[var(--accent)]"
                       >
                         {scope}
                       </span>
@@ -405,7 +405,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               onClick={() => setAssistantTarget(target)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                 assistantTarget === target
-                  ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
               }`}
             >

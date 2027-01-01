@@ -1671,6 +1671,7 @@ export const App: React.FC = () => {
                   comparePickMode={comparePicking}
                   comparePickedIds={new Set(compareThreads.map((t) => t.id))}
                   loading={isRefreshing}
+                  searchQuery={debouncedSearch}
                 />
               )}
             </>

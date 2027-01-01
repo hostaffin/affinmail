@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, Inbox, Loader2, Server, Upload } from 'lucide-react';
 import { ImportJob, importEml, importImap, importMbox, listImportJobs } from '../lib/importApi';
 
@@ -41,6 +41,8 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
       setHistory([]);
     }
   };
+
+  useEffect(() => { void refreshHistory(); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,9 +114,9 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 key={s.id}
                 type="button"
                 onClick={() => setSource(s.id)}
-                className={`flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex items-center gap-2 h-10 px-3 rounded-lg text-[13px] font-medium transition-colors ${
                   source === s.id
-                    ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)] border border-transparent'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-transparent'
                     : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 border border-[var(--border)] dark:border-[var(--border)]'
                 }`}
               >
@@ -169,7 +171,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                   className="mt-1 block w-full text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--primary-text)] file:text-xs file:font-medium"
                 />
-                {file && <span className="mt-1 block text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{file.name} · {(file.size / 1024).toFixed(1)} KB</span>}
+                {file && <span className="mt-1 block text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{file.name} · {file.size >= 1024*1024 ? `${(file.size/1024/1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size/1024))} KB`}</span>}
               </label>
             )}
           </fieldset>
@@ -201,7 +203,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
           <button
             type="submit"
             disabled={running}
-            className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60 flex items-center gap-2"
+            className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60 flex items-center gap-2"
           >
             {running ? <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" /> : <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />}
             {running ? 'Importing…' : 'Start import'}

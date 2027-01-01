@@ -97,6 +97,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   const [displayName, setDisplayName] = useState('');
   const [identityEmail, setIdentityEmail] = useState(userEmail);
   const [savingName, setSavingName] = useState(false);
+  const [savedName, setSavedName] = useState('');
 
   // Password
   const [currentPassword, setCurrentPassword] = useState('');
@@ -121,6 +122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
       const identity = await getIdentity();
       if (identity) {
         setDisplayName(identity.name);
+        setSavedName(identity.name);
         setIdentityEmail(identity.email || userEmail);
       }
     } catch (err) {
@@ -147,6 +149,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
     setSavingName(true);
     try {
       await updateIdentityName(displayName.trim());
+      setSavedName(displayName.trim());
       onNotify('Display name updated', 'success');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Could not update profile', 'error');
@@ -294,7 +297,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               onClick={() => selectSection(s.id)}
               className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                 section === s.id
-                  ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
               }`}
             >
@@ -324,11 +327,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             </label>
             <label className={labelClass}>
               Email
-              <input value={identityEmail} readOnly className={`${inputClass} opacity-70`} />
+              <input value={identityEmail} readOnly aria-describedby="profile-email-hint" className={`${inputClass} opacity-70`} />
+              <span id="profile-email-hint" className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">Your email address cannot be changed here.</span>
             </label>
             <button
               type="submit"
-              disabled={savingName}
+              disabled={savingName || displayName.trim() === savedName || !displayName.trim()}
               className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
             >
               {savingName ? 'Saving…' : 'Save changes'}
