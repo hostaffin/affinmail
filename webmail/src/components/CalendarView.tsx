@@ -415,10 +415,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
       </div>
 
       {form && (
-        <div ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={form.id ? 'Edit event' : 'New event'}>
+        <div ref={dialogRef} className="am-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={form.id ? 'Edit event' : 'New event'}>
           <form
             onSubmit={submit}
-            className="w-full max-w-lg bg-white dark:bg-[#1E1F20] rounded-xl border border-[#E4E7EC] dark:border-[#333538] shadow-gmail-modal p-5 space-y-3 max-h-[90vh] overflow-y-auto"
+            className="am-sheet sm:am-pop w-full sm:max-w-lg bg-white dark:bg-[#1E1F20] rounded-t-2xl sm:rounded-xl border border-[#E4E7EC] dark:border-[#333538] shadow-gmail-modal p-5 space-y-3 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">

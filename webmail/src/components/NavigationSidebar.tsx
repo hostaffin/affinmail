@@ -12,7 +12,6 @@ import {
   Mail,
   Clock,
   ChevronDown,
-  ChevronUp,
   Bookmark,
   Calendar,
   CalendarDays,
@@ -93,12 +92,15 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
       if (e.key === 'Escape') onCloseMobile?.();
     };
     document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const first = dialogRef.current?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
     first?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [isOpenMobile, onCloseMobile]);
@@ -228,23 +230,18 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
           {!isMini && (
             <>
-              {isMoreExpanded && moreFolders.map((f) => renderFolderButton(f, false))}
+              <div className="am-collapse" data-open={isMoreExpanded} aria-hidden={!isMoreExpanded}>
+                <div className="flex flex-col gap-1">
+                  {moreFolders.map((f) => renderFolderButton(f, false))}
+                </div>
+              </div>
 
               <button
                 onClick={() => setIsMoreExpanded(!isMoreExpanded)}
                 className={`w-full flex items-center gap-4 pl-6 pr-4 h-10 md:h-8 rounded-r-full text-sm transition-colors ${IDLE_ROW}`}
               >
-                {isMoreExpanded ? (
-                  <>
-                    <ChevronUp aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                    <span>Less</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                    <span>More</span>
-                  </>
-                )}
+                <ChevronDown aria-hidden="true" className={`w-5 h-5 stroke-[1.5] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isMoreExpanded ? 'rotate-180' : ''}`} />
+                <span>{isMoreExpanded ? 'Less' : 'More'}</span>
               </button>
             </>
           )}
@@ -431,33 +428,39 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   return (
     <>
       <aside
-        className={`hidden md:flex flex-col justify-between bg-gmail-canvas dark:bg-gmail-dark-canvas select-none shrink-0 h-full ${
+        className={`hidden md:flex flex-col justify-between bg-gmail-canvas dark:bg-gmail-dark-canvas select-none shrink-0 h-full overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
         {renderContent(isCollapsed)}
       </aside>
 
-      {isOpenMobile && (
-        <div ref={dialogRef} className="fixed inset-0 z-50 md:hidden flex h-dvh" role="dialog" aria-modal="true" aria-label="Mobile navigation">
-          <div
-            className="absolute inset-0 bg-black/40 transition-opacity"
-            role="button"
-            aria-label="Close mobile navigation"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onCloseMobile?.()
-              }
-            }}
-            onClick={onCloseMobile}
-          />
-          <aside className="relative w-[min(320px,85vw)] bg-gmail-canvas dark:bg-gmail-dark-canvas h-full max-h-dvh shadow-gmail-modal z-10 flex flex-col justify-between overflow-y-auto">
-            {renderContent(false)}
-          </aside>
-        </div>
-      )}
+      <div
+        ref={dialogRef}
+        data-open={isOpenMobile}
+        aria-hidden={!isOpenMobile}
+        className={`am-drawer-wrap fixed inset-0 z-50 md:hidden flex h-dvh ${isOpenMobile ? '' : 'pointer-events-none'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation"
+      >
+        <div
+          className="am-drawer-backdrop absolute inset-0 bg-black/40"
+          role="button"
+          aria-label="Close mobile navigation"
+          tabIndex={isOpenMobile ? 0 : -1}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onCloseMobile?.()
+            }
+          }}
+          onClick={onCloseMobile}
+        />
+        <aside className="am-drawer-panel relative w-[min(320px,85vw)] bg-gmail-canvas dark:bg-gmail-dark-canvas h-full max-h-dvh shadow-gmail-modal z-10 flex flex-col justify-between overflow-y-auto overscroll-contain">
+          {renderContent(false)}
+        </aside>
+      </div>
     </>
   );
 };

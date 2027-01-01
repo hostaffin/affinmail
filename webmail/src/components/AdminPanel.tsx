@@ -326,7 +326,7 @@ const BTN: Record<BtnVariant, string> = {
     'bg-transparent hover:bg-[#FEF3F2] text-[#D92D20] border-transparent dark:hover:bg-[#D92D20]/10 dark:text-[#F97066]',
 };
 const btn = (variant: BtnVariant = 'outline', size: 'sm' | 'xs' = 'sm'): string =>
-  `inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition disabled:opacity-50 disabled:pointer-events-none ${
+  `inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-[background-color,color,border-color,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${
     size === 'sm' ? 'h-9 px-3.5 text-[13px]' : 'h-7 px-2.5 text-[12px] rounded-[7px]'
   } ${BTN[variant]}`;
 const btnIcon = (variant: BtnVariant = 'ghost'): string =>
@@ -346,7 +346,7 @@ const NAVCOUNT_WARN =
 const Bar: React.FC<{ value: number }> = ({ value }) => (
   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5] dark:bg-[#1B2740]">
     <div
-      className="h-full rounded-full bg-[#0B57D0] dark:bg-[#7FB0FF]"
+      className="h-full rounded-full bg-[#0B57D0] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#7FB0FF]"
       style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
     />
   </div>
@@ -561,14 +561,14 @@ const AdminModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0A0F1A]/50 p-4 backdrop-blur-[3px] sm:items-center"
+      className="am-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#0A0F1A]/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
         ref={dialogRef}
-        className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded-[18px] border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828]`}
+        className={`am-sheet sm:am-pop my-auto max-h-[92dvh] w-full overflow-y-auto overscroll-contain ${wide ? 'sm:max-w-3xl' : 'sm:max-w-md'} rounded-t-2xl border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828] sm:rounded-[18px]`}
       >
         <div className="flex items-start justify-between gap-3 px-6 pt-5">
           <div className="min-w-0">
@@ -699,7 +699,7 @@ const TABLE =
   'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
 /* For small tables inside half-width panels: fit the panel, never clip. */
 const TABLE_FIT =
-  'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
+  'am-table-fit w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
 const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82]';
 const TD = 'px-4 py-3 align-middle break-words';
 const CODE = 'font-mono text-[12.5px] tabular-nums';
@@ -724,12 +724,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (e.key === 'Escape') setIsMobileNavOpen(false);
     };
     document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const first = mobileNavDialogRef.current?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
     first?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [isMobileNavOpen]);
@@ -2264,27 +2267,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* Desktop sidebar */}
       <aside className="adm-sidebar hidden w-[250px] shrink-0 flex-col lg:flex">{sidebar}</aside>
 
-      {/* Mobile sidebar overlay */}
-      {isMobileNavOpen && (
-        <div ref={mobileNavDialogRef} className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
-          <div
-            className="absolute inset-0 bg-[#0A0F1A]/50"
-            role="button"
-            aria-label="Close mobile navigation"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                setIsMobileNavOpen(false)
-              }
-            }}
-            onClick={() => setIsMobileNavOpen(false)}
-          />
-          <aside className="adm-sidebar absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col">
-            {sidebar}
-          </aside>
-        </div>
-      )}
+      {/* Mobile sidebar drawer: always mounted so it slides both ways */}
+      <div
+        ref={mobileNavDialogRef}
+        data-open={isMobileNavOpen}
+        aria-hidden={!isMobileNavOpen}
+        className={`am-drawer-wrap fixed inset-0 z-50 lg:hidden ${isMobileNavOpen ? '' : 'pointer-events-none'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation"
+      >
+        <div
+          className="am-drawer-backdrop absolute inset-0 bg-[#0A0F1A]/50"
+          role="button"
+          aria-label="Close mobile navigation"
+          tabIndex={isMobileNavOpen ? 0 : -1}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setIsMobileNavOpen(false)
+            }
+          }}
+          onClick={() => setIsMobileNavOpen(false)}
+        />
+        <aside className="am-drawer-panel adm-sidebar absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col overscroll-contain">
+          {sidebar}
+        </aside>
+      </div>
 
       <div className="flex flex-col h-dvh min-w-0 flex-1 overflow-hidden">
         {/* Top bar */}
@@ -2414,7 +2423,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
           )}
-          <div className="w-full space-y-4 p-4 sm:p-6">
+          <div key={activeTab} className="am-page-in w-full space-y-4 p-4 sm:p-6">
             {/* ===================== TAB 1: DASHBOARD ===================== */}
             {activeTab === 'dashboard' && (
               <>
@@ -2436,7 +2445,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
 
                 {/* Metric cards */}
-                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                   {[
                     {
                       label: t('navDomains'),
@@ -2688,7 +2697,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Queue is empty — no mail is waiting to be delivered.
                     </p>
                   ) : (
-                    <table className={TABLE_FIT}>
+                    <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
                         <tr>
                           <th className={TH}>From</th>
@@ -2707,7 +2716,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   )}
                 </div>
 
@@ -2861,7 +2870,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Service checks
                     </SectionTitle>
-                    <table className={TABLE_FIT}>
+                    <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
                         <tr>
                           <th className={TH}>Service</th>
@@ -2885,7 +2894,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           );
                         })}
                       </tbody>
-                    </table>
+                    </table></div>
                     <div className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED} ${CODE}`}>
                       {healthData?.service ?? 'api'} {healthData?.version ?? ''}
                     </div>
@@ -2893,7 +2902,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className={`${PANEL} overflow-hidden`}>
                     <SectionTitle>Cluster protocols</SectionTitle>
-                    <table className={TABLE_FIT}>
+                    <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
                         <tr>
                           <th className={TH}>Port</th>
@@ -2917,7 +2926,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -2942,7 +2951,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Domains
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Domain</th>
@@ -3032,7 +3041,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -3074,7 +3083,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Email address</th>
@@ -3192,7 +3201,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -3253,7 +3262,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Aliases
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Alias address</th>
@@ -3298,7 +3307,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -3371,7 +3380,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     API keys
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Key ID</th>
@@ -3426,7 +3435,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -3461,7 +3470,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </span>
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Message ID</th>
@@ -3527,7 +3536,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                         {queueLoading && queueItems.length === 0 && <SkeletonRows cols={6} />}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
               </>
@@ -3639,7 +3648,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Outbound addresses
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>IP address</th>
@@ -3686,7 +3695,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
 
@@ -3816,7 +3825,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                   </form>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Domain</th>
@@ -3869,7 +3878,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 </div>
 
@@ -3879,7 +3888,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Outbound IPs — assignment & rDNS
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>IP</th>
@@ -3920,7 +3929,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                   <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
                     PTR records are stored here and forward-confirmed (PTR → A → IP). Provider APIs
@@ -3941,7 +3950,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Blacklist status — checked every 5 min
                     </SectionTitle>
-                    <table className={TABLE_FIT}>
+                    <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
                         <tr>
                           <th className={TH}>IP</th>
@@ -3973,7 +3982,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
 
                   <div className={`${PANEL} overflow-hidden`}>
@@ -4040,7 +4049,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         Bounce breakdown
                       </SectionTitle>
                       <div>
-                        <table className={TABLE}>
+                        <div className="am-table-scroll"><table className={TABLE}>
                           <thead>
                             <tr>
                               <th className={TH}>Domain</th>
@@ -4093,7 +4102,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               ))
                             )}
                           </tbody>
-                        </table>
+                        </table></div>
                       </div>
                     </div>
 
@@ -4154,7 +4163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Suspension breakdown
                     </SectionTitle>
                     <div>
-                      <table className={TABLE}>
+                      <div className="am-table-scroll"><table className={TABLE}>
                         <thead>
                           <tr>
                             <th className={TH}>Domain</th>
@@ -4198,7 +4207,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             );
                           })}
                         </tbody>
-                      </table>
+                      </table></div>
                     </div>
                   </div>
                 )}
@@ -4377,7 +4386,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                     <div className={`${PANEL} overflow-hidden`}>
                       <SectionTitle>Per-ISP caps</SectionTitle>
-                      <table className={TABLE_FIT}>
+                      <div className="am-table-scroll"><table className={TABLE_FIT}>
                         <thead>
                           <tr>
                             <th className={TH}>Destination</th>
@@ -4398,7 +4407,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </table></div>
                       <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
                         {rateLimits.note}
                       </p>
@@ -4691,7 +4700,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     DKIM signing keys
                   </SectionTitle>
                   <div>
-                    <table className={TABLE}>
+                    <div className="am-table-scroll"><table className={TABLE}>
                       <thead>
                         <tr>
                           <th className={TH}>Domain</th>
@@ -4748,7 +4757,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         )}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 border-t border-[#EAECF0] px-5 py-4">
                     <button
@@ -5017,7 +5026,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   >
                     Active admin sessions
                   </SectionTitle>
-                  <table className={TABLE_FIT}>
+                  <div className="am-table-scroll"><table className={TABLE_FIT}>
                     <thead>
                       <tr>
                         <th className={TH}>User</th>
@@ -5049,12 +5058,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
 
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Login history (this server run)</SectionTitle>
-                  <table className={TABLE}>
+                  <div className="am-table-scroll"><table className={TABLE}>
                     <thead>
                       <tr>
                         <th className={TH}>Time</th>
@@ -5090,7 +5099,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </table></div>
                   {loginGeoNote && (
                     <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
                       {loginGeoNote}
@@ -5144,7 +5153,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <p className={`text-[12px] ${MUTED}`}>Capacity information unavailable.</p>
                     )}
                   </div>
-                  <table className={TABLE_FIT}>
+                  <div className="am-table-scroll"><table className={TABLE_FIT}>
                     <tbody>
                       <tr className={T.row}>
                         <td className={`${TD} font-medium`}>Backend</td>
@@ -5155,7 +5164,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <td className={`${TD} ${CODE} ${MUTED} break-all`}>{storage?.local_path ?? '—'}</td>
                       </tr>
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               </>
             )}
@@ -5193,7 +5202,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Service checks
                     </SectionTitle>
-                    <table className={TABLE_FIT}>
+                    <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
                         <tr>
                           <th className={TH}>Service</th>
@@ -5212,7 +5221,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
 
                   <div className={`${PANEL} overflow-hidden`}>
@@ -5709,7 +5718,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {!delivLoading && deliv && (
               <>
                 <div className="overflow-hidden rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
-                  <table className={TABLE}>
+                  <div className="am-table-scroll"><table className={TABLE}>
                     <thead>
                       <tr>
                         <th className={TH}>Type</th>
@@ -5761,7 +5770,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
 
                 <div className="rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">

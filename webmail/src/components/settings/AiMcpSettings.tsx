@@ -501,7 +501,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
           </div>
         ) : (
           <div className="overflow-hidden border border-[#E4E7EC] dark:border-[#333538] rounded-lg">
-            <table className="w-full text-left text-xs">
+            <div className="am-table-scroll"><table className="am-table-fit w-full text-left text-xs">
               <thead className="bg-[#F4F5F7] dark:bg-[#131314] text-[#344054] dark:text-[#C4C7C5] border-b border-[#E4E7EC] dark:border-[#333538]">
                 <tr>
                   <th className="py-2 px-3 font-medium">Timestamp</th>
@@ -534,7 +534,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </div>

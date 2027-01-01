@@ -202,7 +202,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {/* Search filters */}
         {showSearchFilter && (
-          <div className="absolute top-14 left-0 right-0 bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-3 sm:p-4 z-50 text-xs space-y-3 max-h-[70dvh] overflow-y-auto">
+          <div className="absolute top-14 left-0 right-0 bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal am-pop p-3 sm:p-4 z-50 text-xs space-y-3 max-h-[70dvh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-[#344054] dark:text-[#C4C7C5] block mb-1">From</label>
@@ -319,7 +319,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
 
           {showAppsMenu && (
-            <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-2 z-50">
+            <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal am-pop p-2 z-50">
               <div className="text-xs font-medium text-[#344054] dark:text-[#C4C7C5] px-2 py-1.5">
                 Workspace
               </div>
@@ -417,7 +417,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
 
           {showAccountMenu && (
-            <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal p-4 z-50 text-center">
+            <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] bg-white dark:bg-gmail-dark-surface border border-gmail-border dark:border-gmail-dark-border rounded-xl shadow-gmail-modal am-pop p-4 z-50 text-center">
               <div className="text-xs text-[#344054] dark:text-[#C4C7C5] mb-3 truncate">
                 {user.email}
               </div>

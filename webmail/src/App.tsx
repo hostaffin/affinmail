@@ -1399,7 +1399,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E4E7EC] dark:border-[#333538]">
+        <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E4E7EC] dark:border-[#333538]">
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />
           ) : view === 'contacts' ? (

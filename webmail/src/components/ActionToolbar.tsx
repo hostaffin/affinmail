@@ -174,7 +174,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             </div>
 
             {isSelectMenuOpen && (
-              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
+              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal am-pop border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
                 <button onClick={() => handleSelectOption('all')} className={MENU_ITEM}>All</button>
                 <button onClick={() => handleSelectOption('none')} className={MENU_ITEM}>None</button>
                 <button onClick={() => handleSelectOption('read')} className={MENU_ITEM}>Read</button>
@@ -262,7 +262,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
                 <FolderInput aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               </button>
               {isMoveMenuOpen && moveTargets.length > 0 && (
-                <div className="absolute top-full left-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-1.5 z-40 text-xs">
+                <div className="absolute top-full left-0 mt-1 w-48 max-h-64 overflow-y-auto bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal am-pop border border-[#E4E7EC] dark:border-[#333538] py-1.5 z-40 text-xs">
                   {moveTargets.map((folder) => (
                     <button
                       key={folder.id}
@@ -294,7 +294,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             <MoreVertical aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
           </button>
           {isMoreMenuOpen && (
-            <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
+            <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal am-pop border border-[#E4E7EC] dark:border-[#333538] py-2 z-40 text-xs font-normal text-[#101828] dark:text-[#E3E3E3]">
               <button
                 onClick={() => {
                   onMarkRead();

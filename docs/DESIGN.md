@@ -1,6 +1,6 @@
 # AffinMail Design System
 
-Version 1.1 — 2027-01-01
+Version 1.2 — 2027-01-01
 Scope: Webmail, Admin console (2087), Domain Panel (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
@@ -151,11 +151,14 @@ Elevation:
 - Nothing in normal flow is glass: cards, sidebar, navbar, tables and forms are flat and opaque. No blur, no translucency, no decorative gradient.
 - Sticky navbar and table header: bottom border only, no shadow.
 
-Motion:
+Motion (owner rule, 2027-01-01: nothing moves hard; every movement is smooth):
 
-- 150ms transitions on border-color and background-color only. Never `transition: all`.
-- No page entrance animation. No fade-and-slide on sections.
-- Motion answers an action: menu open, modal open, toast in. Transform and opacity only.
+- Tokens: `--motion-fast: 150ms`, `--motion-base: 200ms`, `--motion-slow: 300ms`, one easing `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`. No other durations or curves.
+- Movement animates `transform` and `opacity` only. Colour, border and shadow fades are `--motion-fast`. Never `transition: all`; list properties.
+- Sidebar drawer (mobile): always mounted, slides in/out on `translateX` over `--motion-slow`, backdrop fades with it, Escape and backdrop click close, body scroll locks while open, focus returns to the opener. Desktop collapse animates width over `--motion-slow`.
+- Modal: backdrop fades `--motion-base`, panel pops (fade + 4px rise + scale 0.98) on desktop and rises as a bottom sheet on mobile. Menu/popover: fade + 4px rise. Toast: fade + 8px rise. Compose: sheet rise `--motion-slow`, minimise/maximise transition size and position smoothly.
+- Accordion/collapse: `grid-template-rows: 0fr -> 1fr` over `--motion-slow`, chevron rotates. Tab/page switch: one subtle fade + 4px rise, `--motion-base`. No section entrance choreography beyond that.
+- Buttons press to `scale(0.98)`. Hover/focus states fade, never snap.
 - `prefers-reduced-motion` disables all of it.
 
 ---
@@ -337,7 +340,10 @@ Same system, three labels. Identity comes from words, not from different colours
 - 1280px and up: full layout.
 - 1024px to 1279px: sidebar icons only in panels, brand pane still shown on login, webmail list 340px.
 - 768px to 1023px: login brand pane hidden, panel sidebar becomes drawer, webmail list and reading stack.
-- Below 768px: single column, 16px page padding, tables scroll sideways inside their card, modals become bottom sheets with 12px top radius, buttons in form footers stack full width.
+- Below 768px: single column, 16px page padding, modals become bottom sheets, buttons in form footers stack full width.
+- Tables: every table sits in a scroll wrapper (`overflow-x: auto`, contained overscroll) with a minimum width (640px, 480px for small fit tables) so columns never crush; below 768px the first column sticks while scrolling sideways. The page itself never scrolls sideways. Low-priority columns may hide at small widths instead.
+- Cards and stat grids: `minmax`/breakpoint stacking — stat cards two-up from 480px, one-up below; form grids stack below 640px; toolbars wrap, never clip.
+- Webmail below 768px: list and reading pane are one column; opening a thread and going back cross-fades with the page-switch motion.
 - Check 390px, 768px and desktop before calling any screen responsive. Report which widths were actually seen.
 
 ---

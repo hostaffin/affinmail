@@ -493,3 +493,94 @@ td { font-size: 13.5px; color: var(--am-ink-2); }
 ::-webkit-scrollbar-thumb { background: #D0D5DD; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #98A2B3; }
 .dark body, body.dark { color: #E6EAF2; }
+
+/* ---- Motion + responsive layer (docs/DESIGN.md section 9) ----
+   One easing curve, three durations. Transform + opacity only for
+   movement; colour/border fades are 150ms. Nothing jumps. */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes amFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes amPopIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes amSheetIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes amToastIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes amPageIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.am-fade { animation: amFadeIn var(--motion-base) var(--ease-out) both; }
+.am-pop { animation: amPopIn var(--motion-base) var(--ease-out) both; transform-origin: top center; }
+.am-sheet { animation: amSheetIn var(--motion-slow) var(--ease-out) both; }
+.am-toast-in { animation: amToastIn var(--motion-base) var(--ease-out) both; }
+.am-page-in { animation: amPageIn var(--motion-base) var(--ease-out) both; }
+
+/* Drawer: always mounted, slides on transform; backdrop fades.
+   visibility flips after the slide so closed drawers leave tab order. */
+.am-drawer-wrap { visibility: hidden; transition: visibility 0s linear var(--motion-slow); }
+.am-drawer-wrap[data-open="true"] { visibility: visible; transition-delay: 0s; }
+.am-drawer-backdrop { opacity: 0; transition: opacity var(--motion-slow) var(--ease-out); }
+.am-drawer-wrap[data-open="true"] .am-drawer-backdrop { opacity: 1; }
+.am-drawer-panel { transform: translateX(-100%); transition: transform var(--motion-slow) var(--ease-out); will-change: transform; }
+.am-drawer-wrap[data-open="true"] .am-drawer-panel { transform: translateX(0); }
+
+/* Smooth collapse (accordion / more-folders): grid-rows 0fr -> 1fr */
+.am-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-slow) var(--ease-out); }
+.am-collapse[data-open="true"] { grid-template-rows: 1fr; }
+.am-collapse > div { overflow: hidden; min-height: 0; }
+
+/* Tables scroll inside their card on small screens, never the page.
+   First column stays put so rows keep their identity while scrolling. */
+.am-table-scroll {
+  overflow-x: auto; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+.am-table-scroll > table { min-width: 640px; }
+.am-table-scroll > table.am-table-fit { min-width: 480px; }
+@media (max-width: 767px) {
+  .am-table-scroll > table th:first-child,
+  .am-table-scroll > table td:first-child {
+    position: sticky; left: 0; z-index: 1;
+    background: var(--surface); box-shadow: 1px 0 0 var(--border);
+  }
+  .dark .am-table-scroll > table th:first-child,
+  .dark .am-table-scroll > table td:first-child { background: #101828; }
+  .am-table-scroll th, .am-table-scroll td { padding-left: 12px; padding-right: 12px; }
+}
+
+/* Every control answers softly: colour/border/shadow fade, press settles. */
+:where(button, a, [role="button"], [role="tab"], [role="menuitem"], summary) {
+  transition: background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, [role="button"]):active:not(:disabled) { transform: scale(0.98); }
+:where(input, select, textarea) {
+  transition: border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+:where(tr) { transition: background-color var(--motion-fast) var(--ease-out); }
+img, svg { max-width: 100%; }
+:where(.grid, .flex) > * { min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .am-fade, .am-pop, .am-sheet, .am-toast-in, .am-page-in { animation: none !important; }
+  .am-drawer-panel, .am-drawer-backdrop, .am-collapse { transition-duration: 0.01ms !important; }
+}

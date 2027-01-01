@@ -560,7 +560,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={subject ? subject : 'New message'}
-      className={`fixed z-50 transition-[transform,opacity] duration-150 border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] flex flex-col shadow-gmail-modal select-none ${
+      className={`am-sheet fixed z-50 transition-[transform,opacity,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] flex flex-col shadow-gmail-modal select-none ${
         isMaximized
           ? 'inset-0 sm:inset-4 rounded-none sm:rounded-xl'
           : isMinimized
