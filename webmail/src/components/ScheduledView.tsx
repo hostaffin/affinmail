@@ -83,7 +83,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
           </button>
           <button
             onClick={onCompose}
-            className="h-8 px-3 rounded-md bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium"
+            className="h-8 px-3 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium"
           >
             New message
           </button>

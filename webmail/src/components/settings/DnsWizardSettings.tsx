@@ -105,7 +105,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
           <button
             onClick={verifyDns}
             disabled={verifying}
-            className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
+            className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
           >
             <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
             {verifying ? 'Verifying…' : 'Verify DNS Now'}

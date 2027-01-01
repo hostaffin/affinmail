@@ -781,7 +781,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 <button
                   onClick={handleSend}
                   disabled={isSending}
-                  className="bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-60 text-white text-xs font-medium px-3 sm:px-4 h-10 sm:h-9 rounded-l-lg flex items-center gap-1.5 transition-colors"
+                  className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-60 text-[var(--primary-text)] text-[13px] font-medium px-3 sm:px-4 h-10 sm:h-9 rounded-l-lg flex items-center gap-1.5 transition-colors"
                 >
                   <Send aria-hidden="true" className="w-3.5 h-3.5" />
                   <span>{isSending ? 'Sending…' : 'Send'}</span>
@@ -789,7 +789,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowScheduleMenu((prev) => !prev)}
-                  className="bg-gmail-blue hover:bg-gmail-blue-hover text-white h-10 sm:h-9 px-2 rounded-r-lg border-l border-white/20 flex items-center justify-center transition-colors"
+                  className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] h-10 sm:h-9 px-2 rounded-r-lg border-l border-[var(--primary-text)]/20 flex items-center justify-center transition-colors"
                   title="Schedule send" aria-label="Schedule send"
                 >
                   <ChevronDown aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -826,7 +826,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                       <button
                         onClick={handleCustomSchedule}
                         disabled={!customSchedule}
-                        className="w-full mb-1 px-3 py-1.5 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-50 text-white text-xs font-medium transition-colors"
+                        className="w-full mb-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 text-[var(--primary-text)] text-[13px] font-medium transition-colors"
                       >
                         {customSchedule
                           ? `Schedule for ${formatScheduleLabel(new Date(customSchedule))}`

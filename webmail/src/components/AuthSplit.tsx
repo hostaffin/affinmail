@@ -53,9 +53,9 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
 
       <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] leading-[1.45] text-[var(--text-muted)]">
         <span>© 2026 AffinMail</span>
-        <a href="#" className="auth-link rounded-[8px] py-1 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Privacy</a>
-        <a href="#" className="auth-link rounded-[8px] py-1 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Terms</a>
-        <a href="#" className="auth-link rounded-[8px] py-1 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Help</a>
+        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Privacy</a>
+        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Terms</a>
+        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Help</a>
       </footer>
     </section>
 
@@ -133,7 +133,7 @@ export const authButtonClass =
   'auth-primary flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--primary)] px-4 text-[14px] font-medium text-[var(--primary-text)] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--primary-hover)] active:bg-[var(--primary-hover)] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-0';
 
 export const authIconButtonClass =
-  'auth-icon-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-[background-color,color,box-shadow] duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-0';
+  'auth-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-[background-color,color,box-shadow] duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-0';
 
 export const authErrorClass =
   'flex items-start gap-2 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--danger-text)]';

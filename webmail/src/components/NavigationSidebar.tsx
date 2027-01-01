@@ -322,11 +322,11 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Folder name"
                   aria-label="Folder name"
-                  className="flex-1 h-8 px-2 rounded-md border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-xs text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="flex-1 h-8 px-2 rounded-md border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-xs text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
                 <button
                   type="submit"
-                  className="h-8 px-2 rounded-md bg-gmail-blue text-white text-xs font-medium"
+                  className="h-8 px-2 rounded-md bg-[var(--primary)] text-[var(--primary-text)] text-xs font-medium"
                 >
                   Add
                 </button>

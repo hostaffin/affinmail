@@ -23,13 +23,13 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => 
         <div
           key={toast.id}
           role={toast.type === 'error' ? 'alert' : 'status'}
-          className="w-full max-w-md bg-[var(--text)] dark:bg-[var(--surface)] text-white dark:text-[var(--text)] border border-white/10 dark:border-black/10 shadow-md text-xs py-2 px-3 rounded-lg flex items-center justify-between gap-3 pointer-events-auto am-toast-in"
+          className="w-full max-w-md bg-[var(--text)] dark:bg-[var(--surface)] text-white dark:text-[var(--text)] border border-white/10 dark:border-[var(--border-strong)] shadow-[0_8px_24px_rgba(9,9,11,0.16)] text-[13px] py-2.5 px-3.5 rounded-lg flex items-center justify-between gap-3 pointer-events-auto am-toast-in"
         >
           <div className="flex items-center gap-2 min-w-0">
-            {toast.type === 'error' && <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-400 dark:text-red-600 shrink-0" />}
-            {toast.type === 'success' && <CheckCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-green-400 dark:text-green-700 shrink-0" />}
+            {toast.type === 'error' && <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-400 dark:text-[var(--danger)] shrink-0" />}
+            {toast.type === 'success' && <CheckCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-green-400 dark:text-[var(--success)] shrink-0" />}
             {toast.type === 'info' && <Info aria-hidden="true" className="w-4 h-4 stroke-[1.5] opacity-70 shrink-0" />}
-            <span className="font-normal text-xs break-words min-w-0">{toast.message}</span>
+            <span className="font-normal text-[13px] leading-snug break-words min-w-0">{toast.message}</span>
           </div>
           <button
             onClick={() => onDismiss(toast.id)}

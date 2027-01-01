@@ -2013,7 +2013,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRestart = async () => {
     setConfirmRequest({
-      message: 'Restart stalwart.service? Mail delivery pauses for a few seconds.',
+      message: 'Restart the mail services (Postfix + Dovecot)? Mail delivery pauses for a few seconds.',
       actionText: 'Restart',
       run: async () => {
         try {
@@ -2140,7 +2140,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             onClick={onSwitchToWebmail}
-            className="auth-link rounded-[8px] py-1 font-medium text-[var(--accent)] underline-offset-4 transition-[color,box-shadow] duration-150 hover:underline"
+            className="auth-link rounded-[8px] px-1 py-2 font-medium text-[var(--accent)] underline-offset-4 transition-[color,box-shadow] duration-150 hover:underline"
           >
             Back to webmail
           </button>
@@ -2524,9 +2524,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       icon: <Users className="w-3.5 h-3.5" />,
                     },
                     {
-                      label: 'Cluster storage',
+                      label: 'Mailbox storage',
                       value: storageUsed,
-                      sub: storage?.storage_type ? `Engine: ${storage.storage_type}` : 'Maildir storage',
+                      sub: 'of allocated mailbox quota',
                       icon: <HardDrive className="w-3.5 h-3.5" />,
                     },
                     {
@@ -4526,7 +4526,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <>
                 <PageHeader
                   title="MTA configuration & migration"
-                  description="Stalwart config templates with diff + rollback, and domain migration jobs."
+                  description="Postfix/Dovecot config templates with diff + rollback, and domain migration jobs."
                 />
 
                 <div className={`${PANEL} overflow-hidden`}>
@@ -5250,15 +5250,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {activeTab === 'storage' && (
               <>
                 <PageHeader
-                  title="Storage engine"
-                  description="Live blob storage status reported by the admin API."
+                  title="Mailbox storage"
+                  description="Mailbox quota usage across all domains, reported by the admin API."
                 />
 
                 <div className={`${PANEL} grid grid-cols-3 divide-x divide-[var(--border)]`}>
                   {[
                     ['Used', storage ? fmtBytes(storage.used_bytes) : '—'],
                     ['Free', storage ? fmtBytes(storage.free_bytes) : '—'],
-                    ['Total', storage ? fmtBytes(storage.total_bytes) : '—'],
+                    ['Allocated quota', storage ? fmtBytes(storage.total_bytes) : '—'],
                   ].map(([label, value]) => (
                     <div key={label} className="px-5 py-4">
                       <div className={`text-xs font-medium ${MUTED}`}>{label}</div>
@@ -5297,8 +5297,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <td className={`${TD} ${CODE} ${MUTED}`}>{storage?.storage_type ?? '—'}</td>
                       </tr>
                       <tr className={T.row}>
-                        <td className={`${TD} font-medium`}>Path</td>
-                        <td className={`${TD} ${CODE} ${MUTED} break-all`}>{storage?.local_path ?? '—'}</td>
+                        <td className={`${TD} font-medium`}>Mail store</td>
+                        <td className={`${TD} ${CODE} ${MUTED} break-all`}>{storage ? 'Maildir (Dovecot)' : '—'}</td>
                       </tr>
                     </tbody>
                   </table></div>
@@ -5372,7 +5372,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       CLI management
                     </SectionTitle>
                     <div className={`${CODE} space-y-0.5 border-t border-[var(--border)] bg-[var(--canvas)] p-4 dark:border-[var(--border)] dark:bg-[var(--canvas)]`}>
-                      {['status', 'restart', 'update', 'backup', 'logs stalwart'].map((cmd) => (
+                      {['status', 'restart', 'update', 'backup', 'logs mail'].map((cmd) => (
                         <p key={cmd} className="text-gray-700 dark:text-gray-300">
                           <span className="select-none text-gray-400">$ </span>
                           affinmail {cmd}
@@ -5433,7 +5433,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddDomainModal(false)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateDomain();
@@ -5446,7 +5446,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <input
                 id="new-domain"
                 type="text"
-                placeholder="acme-corp.com"
+                placeholder="acme-corp.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url"
                 value={newDomainName}
                 onChange={(e) => setNewDomainName(e.target.value)}
                 className={INPUT}
@@ -5493,7 +5493,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddMailboxModal(false)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateMailbox();
@@ -5506,7 +5506,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <input
                 id="new-mailbox-user"
                 type="text"
-                placeholder="john"
+                placeholder="john" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 value={newMailboxUser}
                 onChange={(e) => setNewMailboxUser(e.target.value)}
                 className={INPUT}
@@ -5583,7 +5583,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           }}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleResetPassword();
@@ -5634,7 +5634,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setQuotaTarget(null)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveQuota();
@@ -5674,7 +5674,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddIpModal(false)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateIpPool();
@@ -5741,7 +5741,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAssignModal(null)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleAssignIp(assignModal.domain, assignModal.ip);
@@ -5790,7 +5790,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setRdnsEdit(null)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveRdns();
@@ -5988,7 +5988,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setShowAddNodeModal(false)}
         >
           <form
-            className="space-y-[18px]"
+            className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void handleCreateNode();

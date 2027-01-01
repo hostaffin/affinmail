@@ -122,7 +122,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
             </div>
             <button
               onClick={handleDownloadMobileConfig}
-              className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors"
+              className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
             >
               <Download aria-hidden="true" className="w-4 h-4" />
               Download .mobileconfig

@@ -112,7 +112,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               </button>
               <button
                 onClick={() => setDraft({ ...EMPTY_DRAFT })}
-                className="flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium transition-colors whitespace-nowrap"
+                className="flex items-center gap-1.5 h-10 md:h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium transition-colors whitespace-nowrap"
               >
                 <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 New contact
@@ -182,7 +182,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                 <input
                   value={(draft[field] as string | undefined) ?? ''}
                   onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
-                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
               </label>
             ))}
@@ -191,7 +191,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               <input
                 value={draft.emails.join(', ')}
                 onChange={(e) => setList('emails', e.target.value)}
-                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>
             <label className="block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
@@ -199,7 +199,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               <input
                 value={draft.phones.join(', ')}
                 onChange={(e) => setList('phones', e.target.value)}
-                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>
             <label className="block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
@@ -208,7 +208,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
                 value={draft.notes ?? ''}
                 onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                 rows={4}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-none"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)] resize-none"
               />
             </label>
             <div className="flex items-center justify-end gap-2 pt-1">
@@ -219,7 +219,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               >
                 Cancel
               </button>
-              <button type="submit" className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium">
+              <button type="submit" className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium">
                 {draft.id ? 'Save' : 'Create'}
               </button>
             </div>

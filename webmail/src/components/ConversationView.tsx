@@ -567,7 +567,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={handleSend}
-                className="bg-gmail-blue hover:bg-gmail-blue-hover text-white text-sm font-medium px-5 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
+                className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-sm font-medium px-5 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
               >
                 <span>Send</span>
               </button>

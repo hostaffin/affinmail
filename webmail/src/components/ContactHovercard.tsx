@@ -146,7 +146,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
                 onComposeTo?.(senderEmail);
                 setIsOpen(false);
               }}
-              className="flex-1 flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium transition-colors"
+              className="flex-1 flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium transition-colors"
               title="Send email" aria-label="Send email"
             >
               <Mail aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />

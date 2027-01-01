@@ -10,7 +10,7 @@ interface ImportViewProps {
 type SourceType = 'imap' | 'mbox' | 'eml';
 
 const inputClass =
-  'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue';
+  'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
 const labelClass = 'block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 const fieldsetClass = 'rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3';
 
@@ -167,7 +167,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                   type="file"
                   accept={source === 'eml' ? '.eml,message/rfc822' : '.mbox,application/mbox,text/plain,*/*'}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="mt-1 block w-full text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-gmail-blue file:text-white file:text-xs file:font-medium"
+                  className="mt-1 block w-full text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--primary-text)] file:text-xs file:font-medium"
                 />
                 {file && <span className="mt-1 block text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{file.name} · {(file.size / 1024).toFixed(1)} KB</span>}
               </label>
@@ -201,7 +201,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
           <button
             type="submit"
             disabled={running}
-            className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60 flex items-center gap-2"
+            className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60 flex items-center gap-2"
           >
             {running ? <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" /> : <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />}
             {running ? 'Importing…' : 'Start import'}

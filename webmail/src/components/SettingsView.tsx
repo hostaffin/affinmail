@@ -279,7 +279,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   ];
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
   const labelClass = 'block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 
   return (
@@ -329,7 +329,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <button
               type="submit"
               disabled={savingName}
-              className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60"
+              className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
             >
               {savingName ? 'Saving…' : 'Save changes'}
             </button>
@@ -375,7 +375,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <button
               type="submit"
               disabled={savingPassword}
-              className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60"
+              className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
             >
               {savingPassword ? 'Updating…' : 'Update password'}
             </button>
@@ -447,13 +447,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                 onChange={(e) => setScriptBody(e.target.value)}
                 rows={12}
                 spellCheck={false}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-[var(--canvas)] dark:bg-[var(--canvas)] font-mono text-xs leading-relaxed text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-y"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-[var(--canvas)] dark:bg-[var(--canvas)] font-mono text-xs leading-relaxed text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)] resize-y"
               />
             </label>
             <button
               onClick={saveScript}
               disabled={savingScript}
-              className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60"
+              className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
             >
               {savingScript ? <Loader2 className="w-3.5 h-3.5 stroke-[1.5] animate-spin" /> : <Save aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
               {scriptId ? 'Save filter' : 'Create filter'}
@@ -505,7 +505,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                   onChange={(e) => setVacationState({ ...vacation, textBody: e.target.value })}
                   placeholder="Thank you for your message. I am currently out of the office with limited access to email..."
                   rows={6}
-                  className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-none"
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)] resize-none"
                 />
               </label>
 
@@ -534,7 +534,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <button
               type="submit"
               disabled={savingVacation}
-              className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60 flex items-center gap-1.5"
+              className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60 flex items-center gap-1.5"
             >
               {savingVacation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
               {savingVacation ? 'Saving…' : 'Save Vacation Responder'}

@@ -595,3 +595,9 @@ img, svg { max-width: 100%; }
 
 /* Empty state inside a scrolling table stays in view on small screens */
 .am-table-scroll td[colspan] { position: sticky; left: 0; }
+
+/* Touch: admin console controls get a 40px minimum target on coarse pointers */
+@media (pointer: coarse) {
+  .adm-root button, .adm-root [role='button'] { min-height: 40px; }
+  .adm-root input, .adm-root select, .adm-root textarea { min-height: 40px; }
+}

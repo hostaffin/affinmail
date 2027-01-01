@@ -1620,7 +1620,7 @@ export const App: React.FC = () => {
                   <button
                     onClick={() => setComparePicking(false)}
                     disabled={compareThreads.length < 2}
-                    className="h-8 px-3 rounded-md bg-gmail-blue hover:bg-gmail-blue-hover disabled:opacity-40 text-white text-xs font-medium transition-colors"
+                    className="h-8 px-3 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--primary-text)] text-[13px] font-medium transition-colors"
                   >
                     View side by side
                   </button>

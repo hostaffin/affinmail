@@ -272,7 +272,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
           </div>
           <button
             onClick={() => openCreate()}
-            className="flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover text-white text-xs font-medium"
+            className="flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium"
           >
             <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
             <span>New event</span>
@@ -435,7 +435,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 autoFocus
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>
 
@@ -446,7 +446,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
               </label>
               <label className="block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
@@ -455,7 +455,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   type="time"
                   value={form.time}
                   onChange={(e) => setForm({ ...form, time: e.target.value })}
-                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
               </label>
               <label className="block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
@@ -466,7 +466,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   step={5}
                   value={form.minutes}
                   onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}
-                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
               </label>
               <label className="block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
@@ -474,7 +474,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 <select
                   value={form.recurrence}
                   onChange={(e) => setForm({ ...form, recurrence: e.target.value as FormState['recurrence'] })}
-                  className="mt-1 w-full h-9 px-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 >
                   <option value="none">None</option>
                   <option value="daily">Daily</option>
@@ -493,7 +493,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                   min={1}
                   value={form.count}
                   onChange={(e) => setForm({ ...form, count: e.target.value })}
-                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
               </label>
             )}
@@ -503,7 +503,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
               <input
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
-                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>
 
@@ -513,7 +513,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 value={form.invitees}
                 onChange={(e) => setForm({ ...form, invitees: e.target.value })}
                 placeholder="bob@affinmail.local"
-                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue"
+                className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>
 
@@ -523,7 +523,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 rows={3}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-none"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)] resize-none"
               />
             </label>
 
@@ -554,7 +554,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="h-9 px-4 rounded-lg bg-gmail-blue hover:bg-gmail-blue-hover transition-colors text-white text-xs font-medium disabled:opacity-60"
+                  className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
                 >
                   {busy ? 'Saving…' : form.id ? 'Save' : 'Create event'}
                 </button>
