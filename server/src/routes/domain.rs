@@ -688,3 +688,95 @@ pub async fn dkim_rotate(
     body["note"] = json!("Publish the TXT record below at your DNS provider. Verification is live and will turn verified once it propagates.");
     Ok(Json(body))
 }
+
+/* ---------- organization branding (Workspace Admin) ---------- */
+
+fn branding_json(domain: &str, b: &crate::branding::Branding) -> Value {
+    json!({
+        "domain": domain,
+        "brand_name": b.brand_name,
+        "logo": b.logo,
+        "favicon": b.favicon,
+        "footer_text": b.footer_text,
+        "effective_name": b.effective_name(),
+        "is_custom": b.is_custom(),
+    })
+}
+
+/// GET /api/v1/domain/branding — own domain only (session).
+pub async fn get_branding(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    let b = crate::branding::get_for_domain(&client, c.domain_id)
+        .await
+        .map_err(|e| err(500, e))?;
+    Ok(Json(branding_json(&c.domain, &b)))
+}
+
+#[derive(Deserialize)]
+pub struct BrandingPayload {
+    pub brand_name: Option<String>,
+    pub logo: Option<String>,
+    pub favicon: Option<String>,
+    pub footer_text: Option<String>,
+}
+
+/// PUT /api/v1/domain/branding — own domain only (session, not API key).
+/// Full replace: omitted/empty fields fall back to AffinMail defaults.
+pub async fn put_branding(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<BrandingPayload>,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let b = crate::branding::validate_branding(crate::branding::Branding {
+        brand_name: payload.brand_name,
+        logo: payload.logo,
+        favicon: payload.favicon,
+        footer_text: payload.footer_text,
+    })
+    .map_err(|e| err(400, e))?;
+    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    crate::branding::set_for_domain(&client, c.domain_id, &b)
+        .await
+        .map_err(|e| err(500, e))?;
+    Ok(Json(branding_json(&c.domain, &b)))
+}
+
+/// DELETE /api/v1/domain/branding — reset own domain to AffinMail defaults.
+pub async fn delete_branding(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    crate::branding::reset_for_domain(&client, c.domain_id)
+        .await
+        .map_err(|e| err(500, e))?;
+    Ok(Json(branding_json(
+        &c.domain,
+        &crate::branding::Branding::default(),
+    )))
+}
+
+/// GET /jmap/branding — webmail user (Basic mailbox auth, same as /jmap)
+/// reads their own domain's branding after login. No domain parameter is
+/// accepted, so a user can only ever see their own organization's brand.
+pub async fn webmail_branding(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let (email, _password) =
+        crate::jmap::authenticate_credentials_with_state(&state, &headers)
+            .await
+            .ok_or_else(|| err(401, "Authentication required"))?;
+    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    let b = crate::branding::get_for_email_domain(&client, &email)
+        .await
+        .map_err(|e| err(500, e))?;
+    let domain = email.rsplit('@').next().unwrap_or("").to_string();
+    Ok(Json(branding_json(&domain, &b)))
+}

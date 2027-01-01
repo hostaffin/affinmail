@@ -20,6 +20,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { navigate, parsePath, useRoute } from './lib/router';
 import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } from './types';
 import { subscribeStateChanges } from './lib/collab';
+import { Branding, DEFAULT_BRANDING, applyBrandingToDocument, fetchBranding } from './lib/branding';
 import {
   createAndSubmit,
   createMailbox,
@@ -192,6 +193,26 @@ export const App: React.FC = () => {
 
   // Auth state
   const [authEmail, setAuthEmail] = useState<string | null>(() => getAuth()?.email ?? null);
+  const [branding, setBranding] = useState<Branding>(DEFAULT_BRANDING);
+
+  // Organization branding (Workspace Admin): after login, this domain's
+  // logo/name/favicon/footer replace the AffinMail defaults.
+  useEffect(() => {
+    if (!authEmail) {
+      setBranding(DEFAULT_BRANDING);
+      applyBrandingToDocument(DEFAULT_BRANDING);
+      return;
+    }
+    let cancelled = false;
+    fetchBranding()
+      .then((b) => {
+        if (cancelled) return;
+        setBranding(b);
+        applyBrandingToDocument(b);
+      })
+      .catch(() => { /* defaults stay */ });
+    return () => { cancelled = true; };
+  }, [authEmail]);
 
   // One-time admin SSO link (/sso?token=...): exchange the token for the
   // mailbox credential via the admin API, sign in, then reload into the
@@ -1348,6 +1369,7 @@ export const App: React.FC = () => {
         }}
         searchInputRef={searchInputRef}
         user={currentUser}
+        branding={branding}
         quota={quota}
         onLogout={handleLogout}
         onOpenSettings={() => navigate({ kind: 'settings' })}
@@ -1382,6 +1404,7 @@ export const App: React.FC = () => {
           draftCount={mailboxes.find((m) => m.role === 'drafts')?.totalEmails}
           sentCount={mailboxes.find((m) => m.role === 'sent')?.totalEmails}
           quota={quota}
+          footerText={branding.footer_text}
           isCollapsed={isSidebarCollapsed}
           isOpenMobile={isMobileNavOpen}
           onCloseMobile={() => setIsMobileNavOpen(false)}

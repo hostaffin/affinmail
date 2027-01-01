@@ -35,6 +35,7 @@ interface NavigationSidebarProps {
   draftCount?: number;
   sentCount?: number;
   quota: PlanQuota | null;
+  footerText?: string | null;
   isCollapsed?: boolean;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
@@ -65,6 +66,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   draftCount,
   sentCount,
   quota,
+  footerText,
   isCollapsed = false,
   isOpenMobile = false,
   onCloseMobile,
@@ -403,6 +405,12 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
           </div>
         )}
       </div>
+
+      {!isMini && footerText && (
+        <div className="px-6 py-3 border-t border-gmail-border dark:border-gmail-dark-border text-xs text-[#475467] dark:text-[#98A2B3] break-words">
+          {footerText}
+        </div>
+      )}
 
       {/* Storage */}
       {!isMini && quota && (

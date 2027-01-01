@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="147 124 960 960" width="960" height="960" role="img" aria-label="AffinMail logo">
+  <path d="M743 352 Q723 318 688 318 H600 V422 L694 578 H880 Z" fill="#0B57D0"/>
+  <path d="M513 352 Q533 318 568 318 H690 Q719 318 706 339 L562 578 H376 Z" fill="#0B57D0"/>
+  <path d="M376 578 L188 890 H330 C378 890 400 862 412 826 L562 578 Z" fill="#0B57D0"/>
+  <path d="M880 578 L1068 890 H926 C878 890 856 862 844 826 L694 578 Z" fill="#0B57D0"/>
+  <rect x="400" y="578" width="456" height="238" fill="#0842A0"/>
+  <rect x="408" y="600" width="440" height="212" rx="18" fill="#FFFFFF"/>
+  <path d="M424 622 L628 742 L832 622" stroke="#0842A0" stroke-width="30" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

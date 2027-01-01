@@ -7,6 +7,7 @@ pub mod security_keys;
 pub mod spam_prefs;
 pub mod panel_auth;
 pub mod domain_panel;
+pub mod branding;
 pub mod login_guard;
 pub mod stats;
 pub mod state;
@@ -561,6 +562,13 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/v1/domain/api-keys/{id}", delete(routes::domain::delete_api_key))
         .route("/api/v1/domain/dkim", get(routes::domain::dkim_state))
         .route("/api/v1/domain/dkim/rotate", post(routes::domain::dkim_rotate))
+        .route(
+            "/api/v1/domain/branding",
+            get(routes::domain::get_branding)
+                .put(routes::domain::put_branding)
+                .delete(routes::domain::delete_branding),
+        )
+        .route("/jmap/branding", get(routes::domain::webmail_branding))
         .route("/api/v1/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/admin/domains/{id}/owner", post(routes::domain::admin_set_owner))
         .route("/api/v1/api-keys", get(routes::api_keys::list_api_keys).post(routes::api_keys::create_api_key))

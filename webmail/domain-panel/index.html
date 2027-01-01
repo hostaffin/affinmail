@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>AffinMail — Workspace Admin</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/favicon.png">
+<meta name="theme-color" content="#0B57D0">
 <style>
 :root{
   --ink:#101828; --ink-soft:#344054; --muted:#667085; --muted-2:#98a2b3;
@@ -278,6 +282,21 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
 .app.sidebar-open .scrim{opacity:1;visibility:visible;transition:opacity var(--motion-slow) var(--ease-out)}
 .app.sidebar-open .sidebar{box-shadow:0 8px 32px rgba(9,9,11,.18)}
 
+
+/* ---------- branding ---------- */
+.brand-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.brand-upload{display:flex;gap:16px;align-items:flex-start}
+.brand-preview{width:72px;height:72px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted);overflow:hidden}
+.brand-preview img{max-width:100%;max-height:100%;object-fit:contain}
+.brand-preview.favicon{width:48px;height:48px;border-radius:8px}
+.brand-preview .none{font-size:11px;color:var(--text-muted);text-align:center;padding:4px}
+.brand-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.brand-hint{font-size:12px;color:var(--text-muted);margin:6px 0 0;line-height:1.5}
+.brand-preview-bar{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-top:16px;flex-wrap:wrap}
+.brand-preview-bar img{height:34px;max-width:160px;object-fit:contain}
+.brand-preview-bar .pb-name{font-size:20px;font-weight:600;color:var(--text)}
+.brand-preview-bar .pb-foot{width:100%;font-size:12px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:12px}
+@media (max-width:860px){.brand-grid{grid-template-columns:1fr}}
 /* ---------- responsive ---------- */
 @media (max-width:860px){
   .sidebar{transform:translateX(-100%)}
@@ -399,6 +418,10 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       <button class="nav-item" data-view="dkim">
         <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
         <span>DKIM</span>
+      </button>
+      <button class="nav-item" data-view="branding">
+        <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c-1.5-2 .5-3.5 2-4.5"/></svg></span>
+        <span>Branding</span>
       </button>
     </nav>
     <div class="side-foot">
@@ -585,6 +608,65 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
           <div class="msg" id="dkimMsg"></div>
         </div>
       </section>
+      <!-- branding -->
+      <section id="view-branding" class="view hidden">
+        <div class="card pad">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Organization branding</h3>
+              <p class="card-desc">Your logo, name and footer in webmail for everyone on this domain — like Google Workspace. Leave a field empty to keep the AffinMail default.</p>
+            </div>
+            <span class="tag tag-warn" id="brandTag">Loading</span>
+          </div>
+          <form id="brandForm">
+            <div class="field">
+              <label for="brandName">Organization / brand name</label>
+              <input id="brandName" type="text" maxlength="80" placeholder="AffinMail">
+              <p class="brand-hint">Shown in the webmail header and browser tab title after login.</p>
+            </div>
+            <div class="brand-grid">
+              <div class="field">
+                <label>Logo</label>
+                <div class="brand-upload">
+                  <div class="brand-preview" id="logoPreview"><span class="none">Default</span></div>
+                  <div>
+                    <input id="logoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" aria-label="Upload logo">
+                    <div class="brand-actions"><button class="btn btn-sm btn-ghost" type="button" id="logoClear">Remove logo</button></div>
+                    <p class="brand-hint">PNG, JPG or SVG, up to 512 KB. Wide logos work best.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <label>Favicon</label>
+                <div class="brand-upload">
+                  <div class="brand-preview favicon" id="faviconPreview"><span class="none">Default</span></div>
+                  <div>
+                    <input id="faviconFile" type="file" accept="image/png,image/jpeg,image/svg+xml,image/x-icon,.ico" aria-label="Upload favicon">
+                    <div class="brand-actions"><button class="btn btn-sm btn-ghost" type="button" id="faviconClear">Remove favicon</button></div>
+                    <p class="brand-hint">PNG, JPG, SVG or ICO, up to 512 KB. Square works best.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="brandFooter">Footer text</label>
+              <input id="brandFooter" type="text" maxlength="300" placeholder="e.g. © 2027 Your Organization">
+              <p class="brand-hint">Shown at the bottom of the webmail sidebar.</p>
+            </div>
+            <div class="brand-preview-bar" aria-label="Branding preview">
+              <span id="pbLogo"></span><span class="pb-name" id="pbName">AffinMail</span>
+              <span class="pb-foot" id="pbFooter">Footer preview</span>
+            </div>
+            <div class="reveal-row" style="margin-top:16px">
+              <button class="btn btn-primary" id="brandSave" type="submit">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="m5 12 5 5L19 7"/></svg> Save branding
+              </button>
+              <button class="btn btn-ghost" id="brandReset" type="button">Reset to AffinMail default</button>
+            </div>
+            <div class="msg" id="brandMsg" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
 </div>
@@ -657,9 +739,10 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     mailboxes: ['Mailboxes', 'Create and manage mailboxes for this domain.'],
     aliases: ['Aliases', 'Forward an address to one or more destinations.'],
     keys: ['API Keys', 'Issue credentials for programmatic access.'],
-    dkim: ['DKIM', 'Sign outgoing mail and publish the DNS record.']
+    dkim: ['DKIM', 'Sign outgoing mail and publish the DNS record.'],
+    branding: ['Branding', 'Your organization logo, name and footer in webmail.']
   };
-  var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys', 'dkim'];
+  var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys', 'dkim', 'branding'];
 
   function showView(name) {
     if (VIEWS.indexOf(name) < 0) name = 'overview';
@@ -673,6 +756,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     var views = document.querySelector('.views');
     if (views) { views.style.animation = 'none'; void views.offsetWidth; views.style.animation = ''; }
     if (name === 'dkim') loadDkim().catch(function (e) { setMsg('dkimMsg', e.message, false); });
+    if (name === 'branding') loadBranding().catch(function (e) { setMsg('brandMsg', e.message, false); });
   }
 
   function closeSidebar() {
@@ -759,6 +843,79 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     renderAliases(res[2].aliases || []);
     renderKeys(res[3].api_keys || []);
   }
+
+
+  /* ---------- branding ---------- */
+  var brandState = { logo: null, favicon: null };
+  function renderBrandPreview() {
+    var name = $('brandName').value.trim() || 'AffinMail';
+    $('pbName').textContent = name;
+    $('pbFooter').textContent = $('brandFooter').value.trim() || 'Footer preview';
+    $('pbLogo').innerHTML = brandState.logo ? '<img alt="" src="' + brandState.logo + '">' : '';
+    $('logoPreview').innerHTML = brandState.logo ? '<img alt="Logo preview" src="' + brandState.logo + '">' : '<span class="none">Default</span>';
+    $('faviconPreview').innerHTML = brandState.favicon ? '<img alt="Favicon preview" src="' + brandState.favicon + '">' : '<span class="none">Default</span>';
+  }
+  function applyBranding(b) {
+    brandState.logo = b.logo || null;
+    brandState.favicon = b.favicon || null;
+    $('brandName').value = b.brand_name || '';
+    $('brandFooter').value = b.footer_text || '';
+    var tag = $('brandTag');
+    tag.textContent = b.is_custom ? 'Custom branding' : 'AffinMail default';
+    tag.className = 'tag ' + (b.is_custom ? 'tag-ok' : 'tag-warn');
+    renderBrandPreview();
+  }
+  async function loadBranding() {
+    applyBranding(await api('/domain/branding'));
+  }
+  function readImage(file, label) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return resolve(null);
+      if (file.size > 512 * 1024) return reject(new Error(label + ' is larger than 512 KB.'));
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result)); };
+      r.onerror = function () { reject(new Error('Could not read the ' + label.toLowerCase() + ' file.')); };
+      r.readAsDataURL(file);
+    });
+  }
+  $('logoFile').addEventListener('change', async function () {
+    try { var v = await readImage(this.files[0], 'Logo'); if (v) { brandState.logo = v; renderBrandPreview(); } }
+    catch (e) { setMsg('brandMsg', e.message, false); }
+    this.value = '';
+  });
+  $('faviconFile').addEventListener('change', async function () {
+    try { var v = await readImage(this.files[0], 'Favicon'); if (v) { brandState.favicon = v; renderBrandPreview(); } }
+    catch (e) { setMsg('brandMsg', e.message, false); }
+    this.value = '';
+  });
+  $('logoClear').addEventListener('click', function () { brandState.logo = null; renderBrandPreview(); });
+  $('faviconClear').addEventListener('click', function () { brandState.favicon = null; renderBrandPreview(); });
+  $('brandName').addEventListener('input', renderBrandPreview);
+  $('brandFooter').addEventListener('input', renderBrandPreview);
+  $('brandForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    busy($('brandSave'), true);
+    try {
+      var b = await api('/domain/branding', { method: 'PUT', body: JSON.stringify({
+        brand_name: $('brandName').value.trim() || null,
+        logo: brandState.logo,
+        favicon: brandState.favicon,
+        footer_text: $('brandFooter').value.trim() || null
+      }) });
+      applyBranding(b);
+      setMsg('brandMsg', 'Branding saved. Webmail users on this domain will see it after login.', true);
+    } catch (err) { setMsg('brandMsg', err.message, false); }
+    busy($('brandSave'), false);
+  });
+  $('brandReset').addEventListener('click', async function () {
+    if (!confirm('Reset branding to the AffinMail default for this domain?')) return;
+    busy($('brandReset'), true);
+    try {
+      applyBranding(await api('/domain/branding', { method: 'DELETE' }));
+      setMsg('brandMsg', 'Branding reset to the AffinMail default.', true);
+    } catch (err) { setMsg('brandMsg', err.message, false); }
+    busy($('brandReset'), false);
+  });
 
   /* ---------- DKIM ---------- */
   var DKIM_TAG = {

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PlanQuota, UserProfile } from '../types';
 import { AffinMailLogo } from './AffinMailLogo';
+import type { Branding } from '../lib/branding';
 
 interface HeaderBarProps {
   theme: 'light' | 'dark';
@@ -41,6 +42,7 @@ interface HeaderBarProps {
   onSearchSubmit?: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   user: UserProfile;
+  branding?: Branding;
   quota: PlanQuota | null;
   onSwitchToAdmin?: () => void;
   onToggleSidebar?: () => void;
@@ -70,6 +72,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onSearchSubmit,
   searchInputRef,
   user,
+  branding,
   quota,
   onSwitchToAdmin,
   onToggleSidebar,
@@ -139,12 +142,27 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               window.location.reload()
             }
           }}
-          title="AffinMail home"
-          aria-label="AffinMail home"
+          title={`${branding?.effective_name ?? 'AffinMail'} home`}
+          aria-label={`${branding?.effective_name ?? 'AffinMail'} home`}
         >
-          {/* Mark alone on phones: the wordmark would push the account button off a 320px header */}
-          <AffinMailLogo variant="icon" size="md" className="sm:hidden" />
-          <AffinMailLogo variant="full" size="md" className="hidden sm:flex" />
+          {branding?.logo || branding?.brand_name ? (
+            <span className="flex items-center gap-2.5 min-w-0">
+              {branding.logo ? (
+                <img src={branding.logo} alt="" className="h-[34px] max-w-[160px] object-contain shrink-0" />
+              ) : (
+                <AffinMailLogo variant="icon" size="md" />
+              )}
+              <span className="hidden sm:block text-xl font-medium leading-none truncate text-[#101828] dark:text-[#E3E3E3]">
+                {branding.effective_name}
+              </span>
+            </span>
+          ) : (
+            <>
+              {/* Mark alone on phones: the wordmark would push the account button off a 320px header */}
+              <AffinMailLogo variant="icon" size="md" className="sm:hidden" />
+              <AffinMailLogo variant="full" size="md" className="hidden sm:flex" />
+            </>
+          )}
         </div>
       </div>
 

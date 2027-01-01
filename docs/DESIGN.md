@@ -1,6 +1,6 @@
 # AffinMail Design System
 
-Version 1.2 — 2027-01-01
+Version 1.3 — 2027-01-01
 Scope: Webmail, Admin console (2087), Workspace Admin (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
@@ -364,3 +364,13 @@ Same system, three labels. Identity comes from words, not from different colours
 - Framework component classes are overridden completely or not used. Half-overridden classes cause double rings and wrong radii.
 - Before any UI work is called done: audit against the six UI unslop steps (section 0) and report pass/fix per step; click every input, tick every checkbox, submit empty forms, check hover and focus, screenshot desktop and mobile widths, compare against this file.
 - New pattern needed: add it to this file first with tokens, sizes and states, then build it once, then reuse it.
+
+---
+
+## 11. Favicon and organization branding
+
+- Every surface ships the AffinMail favicon: SVG first (`/favicon.svg`, same blue A/envelope geometry as the logo), PNG fallback, ICO where supported, apple-touch-icon. Workspace Admin (2083) serves its own copies from `webmail/domain-panel/` because Caddy roots that port there, not in `dist`.
+- Branding is per organization (per domain), Google Workspace style. Workspace Admin → Branding sets brand name (max 80 chars), logo (PNG/JPG/SVG, max 512 KB), favicon (PNG/JPG/SVG/ICO, max 512 KB) and footer text (max 300 chars). Empty fields keep AffinMail defaults; Reset removes the custom row entirely.
+- Applied in webmail only after login (the domain is unknown before): header logo + brand name replace the AffinMail lockup, document title becomes the brand name, favicon swaps dynamically, footer text sits at the sidebar bottom above storage. Login pages always show AffinMail.
+- Uploads are validated server-side (type, magic bytes, size, SVG script/event-handler rejection) and stored as data URLs in `domain_branding`; a domain session can only read/write its own row, and a webmail user can only read their own domain's row.
+- Preview before save: logo/favicon previews plus a header/footer preview bar in Workspace Admin, using the same tokens, type scale and motion as every other card.
