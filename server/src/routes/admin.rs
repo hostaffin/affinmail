@@ -42,6 +42,9 @@ pub struct AdminCreateMailboxPayload {
     /// Optional; derived from the email when absent.
     pub domain_name: Option<String>,
     pub email: String,
+    /// Password chosen in the admin panel; when absent a random one is
+    /// generated and returned once as `temporary_password`.
+    pub password: Option<String>,
     #[serde(alias = "displayName")]
     pub display_name: Option<String>,
     #[serde(alias = "quotaLimitMb", alias = "quota_mb")]
@@ -1161,8 +1164,17 @@ pub async fn create_mailbox(
                     .into_response());
             }
         }
-        // Generate a random password for admin-created mailboxes
-        let password = uuid::Uuid::new_v4().to_string();
+        // Use the password the admin typed; only generate (and return once)
+        // when none was supplied. Previously the supplied password was
+        // silently discarded, so the new mailbox could never sign in.
+        let supplied = payload.password.as_deref().map(str::trim).filter(|p| !p.is_empty());
+        if let Some(pw) = supplied {
+            if pw.len() < 8 {
+                return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, "Password must be at least 8 characters"))).into_response());
+            }
+        }
+        let generated = supplied.is_none();
+        let password = supplied.map(str::to_string).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let created = match crate::provision_db::create_mailbox(&client, domain_id, &email, &password, quota as i32).await {
             Ok(m) => m,
             Err(e) => {
@@ -1174,7 +1186,10 @@ pub async fn create_mailbox(
             }
         };
         let mbox = created.to_api(&domain_name);
-        return Ok((StatusCode::CREATED, Json(json!({ "mailbox": mbox }))).into_response());
+        return Ok((StatusCode::CREATED, Json(json!({
+            "mailbox": mbox,
+            "temporary_password": if generated { Some(password) } else { None },
+        }))).into_response());
     }
     let mut mailboxes = state.mailboxes.write().unwrap();
     if mailboxes.values().any(|m| m.email == email) {

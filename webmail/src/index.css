@@ -607,3 +607,6 @@ img, svg { max-width: 100%; }
   button { min-height: 40px; }
   footer a, .login-foot a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; }
 }
+
+/* audit12-checkbox */
+@media (max-width:767px){label:has(>input[type=checkbox]),label:has(input[type=checkbox]){min-height:40px;display:inline-flex;align-items:center}}
