@@ -385,7 +385,28 @@ fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, Strin
 // Standard role folders every mailbox should have. Names match `role_for`
 // (Drafts/Sent/Junk/Trash) so the webmail can resolve role ids on a fresh
 // account instead of failing with "Mailbox with role drafts not found".
-const STANDARD_FOLDERS: [&str; 4] = ["Drafts", "Sent", "Junk", "Trash"];
+// Each entry is (folder to create, role it satisfies): a mailbox that already
+// has a folder for the role under another name (Spam for junk, Sent Items
+// for sent, Deleted Items for trash) must not get a duplicate empty folder.
+const STANDARD_FOLDERS: [(&str, &str); 4] = [
+    ("Drafts", "drafts"),
+    ("Sent", "sent"),
+    ("Junk", "junk"),
+    ("Trash", "trash"),
+];
+
+/// Standard folders missing from `existing`, by role (not just exact name).
+fn missing_standard_folders(existing: &[FolderEntry]) -> Vec<&'static str> {
+    STANDARD_FOLDERS
+        .iter()
+        .filter(|(name, role)| {
+            !existing
+                .iter()
+                .any(|f| f.role == *role || f.name.eq_ignore_ascii_case(name))
+        })
+        .map(|(name, _)| *name)
+        .collect()
+}
 
 fn folder_entries(
     names: &imap::types::ZeroCopy<Vec<imap::types::Name>>,
@@ -405,18 +426,16 @@ fn folder_entries(
 
 fn ensure_standard_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
     let mut s = SessionGuard::new(connect(email, password)?);
-    let existing: std::collections::HashSet<String> = s
-        .list(Some(""), Some("*"))
-        .map_err(|e| format!("imap list: {e}"))?
-        .iter()
-        .map(|n| decode_modified_utf7(n.name()))
-        .collect();
-    for folder in STANDARD_FOLDERS {
-        if !existing.contains(folder) {
-            // Best-effort: a concurrent create (or a server that refuses) is
-            // harmless; the re-list below reports the truth.
-            let _ = s.create(folder);
-        }
+    let existing = {
+        let names = s
+            .list(Some(""), Some("*"))
+            .map_err(|e| format!("imap list: {e}"))?;
+        folder_entries(&names)
+    };
+    for folder in missing_standard_folders(&existing) {
+        // Best-effort: a concurrent create (or a server that refuses) is
+        // harmless; the re-list below reports the truth.
+        let _ = s.create(folder);
     }
     let names = s
         .list(Some(""), Some("*"))
@@ -1514,5 +1533,57 @@ mod search_tests {
         assert!(!imap_flag_ok(""));
         assert!(!imap_flag_ok(r"\"));
         assert!(!imap_flag_ok(r"Seen) (\Deleted"));
+    }
+}
+
+#[cfg(test)]
+mod standard_folder_tests {
+    use super::*;
+
+    fn entry(name: &str) -> FolderEntry {
+        FolderEntry {
+            name: name.to_string(),
+            role: role_for(name).to_string(),
+        }
+    }
+
+    #[test]
+    fn fresh_mailbox_needs_all_standard_folders() {
+        let existing = vec![entry("INBOX")];
+        assert_eq!(
+            missing_standard_folders(&existing),
+            vec!["Drafts", "Sent", "Junk", "Trash"]
+        );
+    }
+
+    #[test]
+    fn complete_mailbox_needs_none() {
+        let existing = vec![
+            entry("INBOX"),
+            entry("Drafts"),
+            entry("Sent"),
+            entry("Junk"),
+            entry("Trash"),
+        ];
+        assert!(missing_standard_folders(&existing).is_empty());
+    }
+
+    #[test]
+    fn alternate_role_names_satisfy_the_role() {
+        // Spam/Sent Items/Deleted Items already serve junk/sent/trash, so
+        // only Drafts is created — no duplicate empty Junk beside Spam.
+        let existing = vec![
+            entry("INBOX"),
+            entry("Spam"),
+            entry("Sent Items"),
+            entry("Deleted Items"),
+        ];
+        assert_eq!(missing_standard_folders(&existing), vec!["Drafts"]);
+    }
+
+    #[test]
+    fn case_variant_names_satisfy_the_role() {
+        let existing = vec![entry("INBOX"), entry("junk"), entry("SENT")];
+        assert_eq!(missing_standard_folders(&existing), vec!["Drafts", "Trash"]);
     }
 }

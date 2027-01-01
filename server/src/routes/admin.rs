@@ -3,7 +3,7 @@ use crate::provision_db;
 use crate::security_keys;
 use crate::state::{AppState, Notification};
 use crate::stats::parse_bounce_kind;
-use crate::types::{Domain, ErrorResponse, IpPool, Mailbox, QueueMessage, SuspensionRecord};
+use crate::types::{Domain, ErrorResponse, Mailbox, QueueMessage, SuspensionRecord};
 use std::collections::HashMap;
 use axum::{
     extract::{Path, Query, State},
@@ -82,10 +82,19 @@ impl StatusPutPayload {
     }
 }
 
+/// POST /api/v1/ip-pools body. The admin panel sends
+/// `{ ip_address, pool_type?, rdns_hostname, max_allocations? }`
+/// (webmail/src/lib/adminApi.ts createIpPool); the legacy `{ name, ips }`
+/// shape is still accepted, with rdns_hostname then required alongside.
 #[derive(Deserialize)]
 pub struct CreateIpPoolPayload {
-    pub name: String,
-    pub ips: Vec<String>,
+    pub ip_address: Option<String>,
+    pub pool_type: Option<String>,
+    pub rdns_hostname: Option<String>,
+    pub max_allocations: Option<i32>,
+    // Legacy shape (pre-DB endpoint).
+    pub name: Option<String>,
+    pub ips: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -139,31 +148,26 @@ async fn db_client() -> Result<tokio_postgres::Client, (StatusCode, Json<ErrorRe
     })
 }
 
-/// The live Stalwart DKIM signature for a domain (selector + public key +
-/// DNS TXT record). Returns None when Stalwart is unreachable.
+/// The live DKIM signature for a domain (selector + public key + DNS TXT
+/// record), read from the Rspamd `affin` key file Rspamd signs with — the
+/// same shared state the Workspace/Server Admin DKIM panels use. Returns
+/// None when no signing key is installed for the domain.
 async fn live_dkim(domain: &str) -> Option<Value> {
-    let dom = crate::routes::security::stalwart_domain_pub(domain).await?;
-    let dom_id = dom.get("id").and_then(|v| v.as_str()).unwrap_or("b").to_string();
-    let sigs = crate::routes::security::stalwart_dkim_pub().await?;
-    let sig = sigs
-        .into_iter()
-        .find(|s| s.get("domainId").and_then(|v| v.as_str()) == Some(&dom_id))?;
-    let selector = sig.get("selector").and_then(|v| v.as_str()).unwrap_or("");
-    let pubkey = sig.get("publicKey").and_then(|v| v.as_str()).unwrap_or("");
-    let algo = sig
-        .get("@type")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Dkim1RsaSha256");
-    let is_ed = algo.contains("Ed25519");
+    let state = crate::routes::domain::dkim_state_value(domain).await;
+    if state.get("enabled").and_then(|v| v.as_bool()) != Some(true) {
+        return None;
+    }
+    let selector = state.get("selector").and_then(|v| v.as_str()).unwrap_or("");
+    let pubkey = state.get("public_key").and_then(|v| v.as_str()).unwrap_or("");
     Some(json!({
         "selector": selector,
         "publicKey": pubkey,
-        "algorithm": if is_ed { "ed25519" } else { "rsa" },
-        "stage": sig.get("stage").cloned().unwrap_or(Value::Null),
-        "createdAt": sig.get("createdAt").cloned().unwrap_or(Value::Null),
-        "dnsHost": format!("{}._domainkey.{}", selector, domain),
-        "dnsRecord": format!("v=DKIM1; k={}; p={}", if is_ed { "ed25519" } else { "rsa" }, pubkey),
-        "source": "stalwart",
+        "algorithm": "rsa",
+        "stage": "active",
+        "createdAt": Value::Null,
+        "dnsHost": state.get("dns_host").cloned().unwrap_or(Value::Null),
+        "dnsRecord": state.get("dns_record").cloned().unwrap_or(Value::Null),
+        "source": "rspamd",
     }))
 }
 
@@ -516,8 +520,9 @@ pub async fn delete_domain(
     })))
 }
 
-// GET /api/v1/domains/:id/dns — records derived from live data: Stalwart's
-// own zone file when reachable, otherwise the locally generated DKIM key.
+// GET /api/v1/domains/:id/dns — records derived from live data: the DKIM
+// record is the live Rspamd `affin` key (shared dkim_state_value), the
+// exact key outbound mail is signed with.
 pub async fn get_domain_dns(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -527,8 +532,13 @@ pub async fn get_domain_dns(
         let Some(row) = resolve_db_domain(&client, &id).await? else {
             return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
         };
-        // Real stored key; generated+stored only when missing/placeholder.
-        let (selector, public_key) =
+        // Live Rspamd `affin` key is the source of truth (shared
+        // dkim_state_value via live_dkim) — never the stored mirror, whose
+        // selector is the dated selector of the last rotation. A domain
+        // with no installed key gets one installed on the same Rspamd path
+        // (ensure_domain_dkim), then the state is re-read.
+        let mut dkim = live_dkim(&row.domain).await;
+        if dkim.is_none() {
             crate::provision_db::ensure_domain_dkim(&client, &row.domain)
                 .await
                 .map_err(|e| {
@@ -537,24 +547,35 @@ pub async fn get_domain_dns(
                         Json(ErrorResponse::new(500, crate::routes::db_error(e))),
                     )
                 })?;
-        let records = vec![
+            dkim = live_dkim(&row.domain).await;
+        }
+        let mut records = vec![
             json!({ "type": "MX", "host": "@", "value": format!("mail.{}", row.domain), "priority": 10 }),
             json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::SERVER_IP) }),
-            json!({
-                "type": "TXT",
-                "host": format!("{}._domainkey.{}", selector, row.domain),
-                "value": crate::security_keys::dkim_dns_record(&public_key),
-                "selector": selector,
-                "source": "stored",
-            }),
             json!({ "type": "TXT", "host": "_dmarc", "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", row.domain) }),
             json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", row.domain) }),
             json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", row.domain) }),
         ];
+        let dkim_note = match &dkim {
+            Some(dk) => {
+                records.insert(
+                    2,
+                    json!({
+                        "type": "TXT",
+                        "host": dk["dnsHost"].as_str().unwrap_or_default(),
+                        "value": dk["dnsRecord"].as_str().unwrap_or_default(),
+                        "selector": dk["selector"],
+                        "source": dk["source"],
+                    }),
+                );
+                ""
+            }
+            None => " No DKIM signing key is installed for this domain yet — rotate its DKIM key to enable signing, then publish the TXT record shown.",
+        };
         return Ok(Json(json!({
             "domain": row.domain,
             "records": records,
-            "note": "Publish these records at your DNS provider. No DNS API is connected, so records cannot be pushed automatically (F-065 prerequisite).",
+            "note": format!("Publish these records at your DNS provider. No DNS API is connected, so records cannot be pushed automatically (F-065 prerequisite).{dkim_note}"),
         })));
     }
     let dom = {
@@ -576,7 +597,7 @@ pub async fn get_domain_dns(
         json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", d.domain_name) }),
     ];
 
-    // Live DKIM from Stalwart wins; local demo key shown honestly otherwise.
+    // Live DKIM from Rspamd wins; local demo key shown honestly otherwise.
     if let Some(dk) = live_dkim(&d.domain_name).await {
         records.insert(
             2,
@@ -585,7 +606,7 @@ pub async fn get_domain_dns(
                 "host": dk["dnsHost"].as_str().unwrap_or_default(),
                 "value": dk["dnsRecord"].as_str().unwrap_or_default(),
                 "selector": dk["selector"],
-                "source": "stalwart",
+                "source": dk["source"],
             }),
         );
     } else if !crate::provision_db::dkim_key_is_placeholder(&d.dkim_public_key) {
@@ -680,15 +701,18 @@ pub async fn get_domain_deliverability(
         "expectedIp": crate::stats::SERVER_IP,
     });
 
-    // --- DKIM: stored real key first, Stalwart as fallback ---
-    let dk = match &stored_dkim {
-        Some((selector, public_key)) => Some(json!({
-            "selector": selector,
-            "publicKey": public_key,
-            "dnsHost": format!("{}._domainkey.{}", selector, dm),
-            "source": "stored",
-        })),
-        None => live_dkim(&dm).await,
+    // --- DKIM: live Rspamd `affin` key first (what mail is signed with);
+    // the stored mirror is only a fallback when no key is installed. ---
+    let dk = match live_dkim(&dm).await {
+        Some(dk) => Some(dk),
+        None => stored_dkim.as_ref().map(|(selector, public_key)| {
+            json!({
+                "selector": selector,
+                "publicKey": public_key,
+                "dnsHost": format!("{}._domainkey.{}", selector, dm),
+                "source": "stored",
+            })
+        }),
     };
     let dkim_status = match &dk {
         None => "unknown",
@@ -869,58 +893,59 @@ pub async fn put_domain_catch_all(
     }
 }
 
-// POST /api/v1/domains/:id/dkim-rotate — real rotation through Stalwart.
+// POST /api/v1/domains/:id/dkim-rotate — real rotation on the live Rspamd
+// path (shared routes::domain::rotate_dkim_key, same signer the Workspace
+// and Server Admin panels drive): fresh keypair atomically installed as
+// /var/lib/rspamd/dkim/<domain>.affin.key plus the `domains` DB mirror.
 pub async fn rotate_domain_dkim(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let dm = {
+    let dm = if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            ));
+        };
+        row.domain
+    } else {
         let domains = state.domains.read().unwrap();
-        find_domain(&domains, &id).map(|d| d.domain_name.clone())
-    };
-    let Some(dm) = dm else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Domain not found")),
-        ));
+        let Some(dm) = find_domain(&domains, &id).map(|d| d.domain_name.clone()) else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            ));
+        };
+        dm
     };
 
-    let dom = crate::routes::security::stalwart_domain_pub(&dm)
+    let mut body = crate::routes::domain::rotate_dkim_key(&dm)
         .await
-        .ok_or_else(|| {
+        .map_err(|e| {
             (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ErrorResponse::new(503, "Stalwart admin API unreachable — cannot rotate DKIM keys")),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(500, e)),
             )
         })?;
-    let dom_id = dom.get("id").and_then(|v| v.as_str()).unwrap_or("b").to_string();
-
-    let res = crate::stats::stalwart_jmap(json!([
-        ["x:DkimSignature/set", {
-            "accountId": "admin",
-            "create": { "rotate": { "domainId": dom_id, "selector": "", "@type": "Dkim1RsaSha256", "stage": "keygen" } }
-        }, "0"]
-    ]))
-    .await;
-
-    match res {
-        Some(r) if r.get("notCreated").is_none() => {
-            Ok(Json(json!({
-                "status": "rotating",
-                "domain": dm,
-                "next": "Stalwart generates the key and promotes it through publish → active per dkimManagement (48h propagation, 7d old-key overlap).",
-                "stalwart": r,
-            })))
-        }
-        Some(r) => Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse::new(400, format!("Stalwart rejected rotation: {}", r))),
-        )),
-        None => Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse::new(503, "Stalwart admin API unreachable")),
-        )),
-    }
+    // Server Admin aliases alongside the shared state fields, including the
+    // { selector, record } shape the panel's rotateDkim() reads.
+    body["source"] = json!("rspamd");
+    body["algorithm"] = json!("rsa");
+    body["publicKey"] = body["public_key"].clone();
+    body["dnsHost"] = body["dns_host"].clone();
+    body["dnsRecord"] = body["dns_record"].clone();
+    body["record"] = json!({
+        "type": "TXT",
+        "name": body["dns_host"],
+        "host": body["dns_host"],
+        "value": body["dns_record"],
+        "selector": body["selector"],
+        "source": "rspamd",
+    });
+    body["next"] = json!("Publish the new TXT record at your DNS provider now — outbound mail is already signed with the new key, and verification turns verified once the record propagates.");
+    Ok(Json(body))
 }
 
 // GET /api/v1/domains/:id/send-limits — F-033.
@@ -1656,139 +1681,125 @@ pub async fn track_delivery(Query(params): Query<std::collections::HashMap<Strin
     Json(json!({ "query": term, "hours": hours, "records": records, "lines": lines, "count": count }))
 }
 
+/// Read the Postfix log the bounce/auto-suspend stats are computed from:
+/// the rotated file first, then the current one, so a queue id whose qmgr
+/// `from=<>` line sits in mail.log.1 still attributes its delivery lines in
+/// mail.log. Returns (text, files actually read). The service user is in
+/// the `adm` group, which owns /var/log/mail.log (syslog:adm 0640) live.
+fn read_mail_log() -> (String, Vec<&'static str>) {
+    let mut text = String::new();
+    let mut read = Vec::new();
+    for path in ["/var/log/mail.log.1", "/var/log/mail.log"] {
+        if let Ok(data) = std::fs::read(path) {
+            text.push_str(&String::from_utf8_lossy(&data));
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            read.push(path);
+        }
+    }
+    (text, read)
+}
+
 /// GET /api/v1/admin/bounces?days=<n>
-/// Per-domain bounce stats over a sliding window (default 30 days).
-/// Returns sent count, hard/soft/policy bounce counts + rates,
-/// and an alert flag when a domain's hard bounce rate exceeds 3%.
+/// Per-sender-domain bounce stats over a sliding window (default 30 days,
+/// clamped 1..=90; the log on disk only reaches back ~2 rotations).
+/// Counts are attributed to the *sending* domain: Postfix delivery lines
+/// carry only the recipient, so the sender is joined from the qmgr
+/// `from=<>` line by queue id (stats::SenderDomainTracker). Rates are over
+/// delivery attempts (delivered + bounced), so a domain whose mail all
+/// bounces does not read as 0%. Alert when hard bounce rate exceeds 3%
+/// on at least 20 attempts.
 pub async fn get_admin_bounces(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
     let days: i64 = params
         .get("days")
-        .map(|v| v.parse().unwrap_or(30))
-        .unwrap_or(30);
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30)
+        .clamp(1, 90);
     let since = chrono::Utc::now() - chrono::Duration::days(days);
-    let path = "/var/log/mail.log";
-    let data = match std::fs::read(path) {
-        Ok(d) => d,
-        Err(_) => return Ok(Json(json!({ "domains": [], "alert": false }))),
-    };
-    let text = String::from_utf8_lossy(&data);
-    let lines: Vec<&str> = text.lines().collect();
+    let (text, log_files) = read_mail_log();
+    if log_files.is_empty() {
+        return Ok(Json(json!({
+            "domains": [], "alert": false, "days": days, "total_domains": 0,
+            "log_files": log_files,
+        })));
+    }
 
-    // --- Count sent events per domain within the window ---
     let mut sent_per_domain: HashMap<String, i64> = HashMap::new();
-    // --- Count bounces per domain+kind within the window ---
     let mut bounce_counts: HashMap<(String, &'static str), i64> = HashMap::new();
+    let mut tracker = crate::stats::SenderDomainTracker::default();
 
-    for line in &lines {
-        // Skip lines outside the time window (first token is ISO timestamp)
-        let ts = line.split_whitespace().next();
-        let within_window = match ts {
-            Some(t) => {
-                if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(t) {
-                    dt.with_timezone(&chrono::Utc) >= since
-                } else {
-                    true
-                }
-            }
-            None => true,
-        };
+    for line in text.lines() {
+        tracker.observe(line);
+        let within_window = crate::stats::log_timestamp(line)
+            .map(|dt| dt >= since && dt <= chrono::Utc::now() + chrono::Duration::hours(1))
+            .unwrap_or(false);
         if !within_window {
             continue;
         }
-
-        // Count sent events: extract first recipient and its domain
-        if line.contains("status=sent") {
-            if let Some(recipient) = extract_first_recipient(line) {
-                if let Some(dom) = addr_domain(&recipient) {
-                    *sent_per_domain.entry(dom).or_insert(0) += 1;
-                }
-            }
+        let is_sent = line.contains("status=sent");
+        let is_bounced = line.contains("status=bounced");
+        if !is_sent && !is_bounced {
+            continue;
         }
-
-        // Classify bounces
-        if line.contains("status=bounced") {
+        // Unattributed (no qmgr line in the log / null sender): skip rather
+        // than blame the recipient domain.
+        let Some(dom) = tracker.sender_domain(line) else { continue };
+        if is_sent {
+            *sent_per_domain.entry(dom.clone()).or_insert(0) += 1;
+        }
+        if is_bounced {
             if let Some(kind) = parse_bounce_kind(line) {
-                // Extract domain from the line: try recipient addr, then any word
-                let dom = crate::stats::extract_domain_from_line(line);
-                if let Some(d) = dom {
-                    *bounce_counts.entry((d, kind)).or_insert(0) += 1;
-                }
+                *bounce_counts.entry((dom, kind)).or_insert(0) += 1;
             }
         }
     }
 
-    // --- Collect per-domain summary ---
+    let mut all_domains: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for d in sent_per_domain.keys() {
+        all_domains.insert(d.clone());
+    }
+    for (d, _) in bounce_counts.keys() {
+        all_domains.insert(d.clone());
+    }
+
     let mut domains: Vec<Value> = Vec::new();
     let mut any_alert = false;
-
-    // Gather all domains that appear in sent or bounce data
-    let mut all_domains: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for (d, _) in &sent_per_domain {
-        all_domains.insert(d.clone());
-    }
-    for ((d, _), _) in &bounce_counts {
-        all_domains.insert(d.clone());
-    }
-
-    let mut sorted_domains: Vec<String> = all_domains.into_iter().collect();
-    sorted_domains.sort();
-
-    for dom in sorted_domains {
+    for dom in all_domains {
         let sent = *sent_per_domain.get(&dom).unwrap_or(&0);
-        let mut hard = 0i64;
-        let mut soft = 0i64;
-        let mut policy = 0i64;
-        let mut abuse = 0i64;
-        for ((d, k), count) in &bounce_counts {
-            if d == &dom {
-                match *k {
-                    "hard" => hard += *count,
-                    "soft" => soft += *count,
-                    "policy" => policy += *count,
-                    "abuse" => abuse += *count,
-                    _ => {}
-                }
-            }
-        }
-
-        let sent_f = sent as f64;
-        let hard_f = hard as f64;
-        let soft_f = soft as f64;
-        let policy_f = policy as f64;
-        let abuse_f = abuse as f64;
-
-        let bounce_rate = if sent_f > 0.0 { hard_f / sent_f * 100.0 } else { 0.0 };
-        let soft_rate = if sent_f > 0.0 { soft_f / sent_f * 100.0 } else { 0.0 };
-        let policy_rate = if sent_f > 0.0 { policy_f / sent_f * 100.0 } else { 0.0 };
-        let complaint_rate = if sent_f > 0.0 { abuse_f / sent_f * 100.0 } else { 0.0 };
-
-        if sent_f > 0.0 && hard_f / sent_f > 0.03 {
+        let count = |kind: &str| *bounce_counts.get(&(dom.clone(), kind)).unwrap_or(&0);
+        let (hard, soft, policy, abuse) =
+            (count("hard"), count("soft"), count("policy"), count("abuse"));
+        let attempts = sent + hard + soft + policy;
+        let rate = |n: i64| {
+            if attempts > 0 { n as f64 / attempts as f64 * 100.0 } else { 0.0 }
+        };
+        if attempts >= 20 && rate(hard) > 3.0 {
             any_alert = true;
         }
-
         domains.push(json!({
             "domain": dom,
             "sent": sent,
+            "attempts": attempts,
             "hard_bounces": hard,
             "soft_bounces": soft,
             "policy_bounces": policy,
             "abuse_bounces": abuse,
-            "bounce_rate_pct": round1(bounce_rate),
-            "soft_rate_pct": round1(soft_rate),
-            "policy_rate_pct": round1(policy_rate),
-            "complaint_rate_pct": round1(complaint_rate),
+            "bounce_rate_pct": round1(rate(hard)),
+            "soft_rate_pct": round1(rate(soft)),
+            "policy_rate_pct": round1(rate(policy)),
+            "complaint_rate_pct": round1(rate(abuse)),
         }));
     }
-
     domains.sort_by(|a, b| {
         b["bounce_rate_pct"]
             .as_f64()
             .unwrap_or(0.0)
             .partial_cmp(&a["bounce_rate_pct"].as_f64().unwrap_or(0.0))
-            .unwrap()
+            .unwrap_or(std::cmp::Ordering::Equal)
     });
 
     Ok(Json(json!({
@@ -1796,26 +1807,9 @@ pub async fn get_admin_bounces(
         "alert": any_alert,
         "days": days,
         "total_domains": domains.len(),
+        "log_files": log_files,
     })))
 }
-
-/// --- Helper: extract first recipient from a Postfix-style mail.log line ---
-fn extract_first_recipient(line: &str) -> Option<String> {
-    let start = line.find("to = [\"")? + 7;
-    let end = line[start..].find('"')? + start;
-    Some(line[start..end].to_string())
-}
-
-/// --- Helper: extract domain from an email address ---
-fn addr_domain(addr: &str) -> Option<String> {
-    let d = addr.rsplit('@').next()?.trim().to_lowercase();
-    if d.is_empty() || !d.contains('.') {
-        return None;
-    }
-    Some(d)
-}
-
-/// --- Helper: extract a domain from a bounce/log line ---
 
 /// Round to 1 decimal place (matching existing `round1` in stats.rs)
 fn round1(x: f64) -> f64 {
@@ -1840,30 +1834,244 @@ pub async fn system_logs() -> impl IntoResponse {
     }))
 }
 
-// GET /api/v1/ip-pools
-pub async fn list_ip_pools(State(state): State<AppState>) -> impl IntoResponse {
-    let pools = state.ip_pools.read().unwrap();
-    let list: Vec<IpPool> = pools.values().cloned().collect();
-    Json(json!({ "ip_pools": list, "count": list.len() }))
+/* ------------------------------------------------------------------ */
+/* IP pools (PostgreSQL ip_pools — one row per outbound IP)           */
+/* ------------------------------------------------------------------ */
+
+/// Column list shared by list/create so both return the exact field names
+/// the frontend IpPool type reads (webmail/src/lib/adminApi.ts):
+/// id, ip_address, ip_version, pool_type, rdns_hostname, is_active,
+/// is_blacklisted, current_allocations, max_allocations,
+/// reputation_score, createdAt. current_allocations is counted live from
+/// domain assignments — the stored column is never updated on assign.
+const IP_POOL_SELECT: &str = "SELECT p.id::text, host(p.ip_address), p.ip_version::int, \
+    p.pool_type::text, p.rdns_hostname, p.is_active, p.is_blacklisted, \
+    (SELECT count(*) FROM domains d WHERE d.assigned_ip_id = p.id)::int, \
+    p.max_allocations, p.reputation_score::float8, \
+    to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') \
+    FROM ip_pools p";
+
+fn ip_pool_row_json(r: &tokio_postgres::Row) -> Value {
+    json!({
+        "id": r.get::<_, String>(0),
+        "ip_address": r.get::<_, String>(1),
+        "ip_version": r.get::<_, i32>(2),
+        "pool_type": r.get::<_, String>(3),
+        "rdns_hostname": r.get::<_, String>(4),
+        "is_active": r.get::<_, bool>(5),
+        "is_blacklisted": r.get::<_, bool>(6),
+        "current_allocations": r.get::<_, i32>(7),
+        "max_allocations": r.get::<_, i32>(8),
+        "reputation_score": r.get::<_, f64>(9),
+        "createdAt": r.get::<_, String>(10),
+        "created_at": r.get::<_, String>(10),
+    })
 }
 
-// POST /api/v1/ip-pools
-pub async fn create_ip_pool(
-    State(state): State<AppState>,
-    Json(payload): Json<CreateIpPoolPayload>,
-) -> impl IntoResponse {
-    let id = format!("pool_{}", uuid::Uuid::new_v4().simple());
-    let pool = IpPool {
-        id: id.clone(),
-        pool_name: payload.name,
-        ip_addresses: payload.ips,
-        is_blacklisted: false,
-        reputation_score: 10.0,
-        created_at: chrono::Utc::now().to_rfc3339(),
-    };
+struct ValidatedIpPool {
+    ip: std::net::IpAddr,
+    pool_type: String,
+    rdns_hostname: String,
+    max_allocations: i32,
+}
 
-    state.ip_pools.write().unwrap().insert(id, pool.clone());
-    (StatusCode::CREATED, Json(json!({ "ip_pool": pool })))
+/// Validate one create request (pure, unit-tested): parseable, bindable IP;
+/// pool_type shared|dedicated; a real rDNS hostname; sane allocation cap.
+fn validate_ip_pool(
+    ip_raw: &str,
+    pool_type: Option<&str>,
+    rdns_raw: Option<&str>,
+    max_allocations: Option<i32>,
+) -> Result<ValidatedIpPool, String> {
+    let ip: std::net::IpAddr = ip_raw
+        .trim()
+        .parse()
+        .map_err(|_| format!("ip_address '{}' is not a valid IP address", ip_raw.trim()))?;
+    if ip.is_unspecified() || ip.is_loopback() || ip.is_multicast() {
+        return Err(format!("ip_address '{ip}' cannot be an outbound sending IP"));
+    }
+    if let std::net::IpAddr::V4(v4) = ip {
+        if v4.is_broadcast() {
+            return Err(format!("ip_address '{ip}' cannot be an outbound sending IP"));
+        }
+    }
+    let pool_type = pool_type.unwrap_or("shared").trim().to_lowercase();
+    if pool_type != "shared" && pool_type != "dedicated" {
+        return Err("pool_type must be 'shared' or 'dedicated'".to_string());
+    }
+    let rdns = rdns_raw
+        .map(|r| r.trim().trim_end_matches('.').to_lowercase())
+        .unwrap_or_default();
+    let valid_label = |l: &str| {
+        !l.is_empty()
+            && l.len() <= 63
+            && !l.starts_with('-')
+            && !l.ends_with('-')
+            && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
+    let labels: Vec<&str> = rdns.split('.').collect();
+    if rdns.len() > 253
+        || labels.len() < 2
+        || !labels.iter().all(|l| valid_label(l))
+        || !labels[labels.len() - 1].chars().all(|c| c.is_ascii_alphabetic())
+    {
+        return Err("rdns_hostname must be a valid hostname, e.g. mail.example.com".to_string());
+    }
+    let max_allocations = max_allocations.unwrap_or(if pool_type == "dedicated" { 1 } else { 100 });
+    if !(1..=10_000).contains(&max_allocations) {
+        return Err("max_allocations must be between 1 and 10000".to_string());
+    }
+    Ok(ValidatedIpPool { ip, pool_type, rdns_hostname: rdns, max_allocations })
+}
+
+// GET /api/v1/ip-pools — DB rows, frontend IpPool field names. An empty
+// list (not a fake seed row) when PostgreSQL is unavailable, matching
+// GET /api/v1/ips; `configured` says which case it is.
+pub async fn list_ip_pools(State(_state): State<AppState>) -> impl IntoResponse {
+    let mut list: Vec<Value> = Vec::new();
+    let mut configured = false;
+    if let Some(pg) = crate::stats::pg_connect().await {
+        if let Ok(rows) = pg
+            .query(&format!("{IP_POOL_SELECT} ORDER BY p.ip_address"), &[])
+            .await
+        {
+            configured = true;
+            list = rows.iter().map(ip_pool_row_json).collect();
+        }
+    }
+    Json(json!({ "ip_pools": list, "count": list.len(), "configured": configured }))
+}
+
+// POST /api/v1/ip-pools — insert into ip_pools and return the created row
+// in the frontend IpPool shape (top level, plus `ip_pool` for older
+// clients). Duplicate IP -> 409, invalid input -> 400, no DB -> 503.
+pub async fn create_ip_pool(
+    State(_state): State<AppState>,
+    Json(payload): Json<CreateIpPoolPayload>,
+) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<ErrorResponse>)> {
+    let err = |code: u16, msg: String| {
+        let status = StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST);
+        (status, Json(ErrorResponse::new(code, msg)))
+    };
+    // One address from the panel shape, or several from the legacy shape.
+    let raw_ips: Vec<String> = match (&payload.ip_address, &payload.ips) {
+        (Some(ip), _) if !ip.trim().is_empty() => vec![ip.clone()],
+        (_, Some(ips)) if !ips.is_empty() => ips.clone(),
+        _ => return Err(err(400, "ip_address is required".to_string())),
+    };
+    let mut validated = Vec::new();
+    for raw in &raw_ips {
+        validated.push(
+            validate_ip_pool(
+                raw,
+                payload.pool_type.as_deref(),
+                payload.rdns_hostname.as_deref(),
+                payload.max_allocations,
+            )
+            .map_err(|m| err(400, m))?,
+        );
+    }
+    // Duplicate within the request itself.
+    let mut seen = std::collections::HashSet::new();
+    for v in &validated {
+        if !seen.insert(v.ip) {
+            return Err(err(409, format!("ip_address '{}' is duplicated in the request", v.ip)));
+        }
+    }
+    let Some(pg) = crate::stats::pg_connect().await else {
+        return Err(err(503, "PostgreSQL unavailable — IP pools need the platform database".to_string()));
+    };
+    // Duplicate against the table, checked for every address before any
+    // insert so a multi-IP request cannot half-apply (the unique
+    // constraint remains the race guard).
+    for v in &validated {
+        let ip_text = v.ip.to_string();
+        let exists: i64 = pg
+            .query_one("SELECT count(*) FROM ip_pools WHERE host(ip_address) = $1", &[&ip_text])
+            .await
+            .map(|r| r.get(0))
+            .unwrap_or(0);
+        if exists > 0 {
+            return Err(err(409, format!("ip_address '{ip_text}' already exists in the pool")));
+        }
+    }
+    let mut created: Vec<Value> = Vec::new();
+    for v in &validated {
+        let ip_text = v.ip.to_string();
+        let ip_version: i32 = if v.ip.is_ipv4() { 4 } else { 6 };
+        // RETURNING (not a CTE join): a data-modifying CTE and the outer
+        // SELECT share one snapshot, so the outer SELECT cannot see the
+        // just-inserted row. current_allocations is 0 for a new row.
+        let row = pg
+            .query_one(
+                "INSERT INTO ip_pools (ip_address, ip_version, pool_type, rdns_hostname, \
+                    is_active, current_allocations, max_allocations) \
+                 VALUES (inet($1), $2::int::smallint, \
+                    CASE WHEN $3 = 'dedicated' THEN 'dedicated'::ip_pool_type \
+                         ELSE 'shared'::ip_pool_type END, \
+                    $4, true, 0, $5) \
+                 RETURNING id::text, host(ip_address), ip_version::int, pool_type::text, \
+                    rdns_hostname, is_active, is_blacklisted, 0, max_allocations, \
+                    reputation_score::float8, \
+                    to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+                &[&ip_text, &ip_version, &v.pool_type, &v.rdns_hostname, &v.max_allocations],
+            )            .await;
+        match row {
+            Ok(r) => created.push(ip_pool_row_json(&r)),
+            Err(e) if e.code().map(|c| c.code()) == Some("23505") => {
+                return Err(err(409, format!("ip_address '{ip_text}' already exists in the pool")));
+            }
+            Err(e) => {
+                return Err(err(500, format!("IP pool create failed: {}", crate::routes::db_error(e))));
+            }
+        }
+    }
+    let first = created.first().cloned().unwrap_or(Value::Null);
+    let mut body = first.clone();
+    if let Some(obj) = body.as_object_mut() {
+        obj.insert("ip_pool".to_string(), first);
+        obj.insert("ip_pools".to_string(), json!(created));
+    }
+    Ok((StatusCode::CREATED, Json(body)))
+}
+
+#[cfg(test)]
+mod ip_pool_tests {
+    use super::validate_ip_pool;
+
+    #[test]
+    fn valid_shared_and_dedicated() {
+        let v = validate_ip_pool("203.0.113.10", None, Some("Mail.Example.COM."), None).unwrap();
+        assert_eq!(v.pool_type, "shared");
+        assert_eq!(v.rdns_hostname, "mail.example.com");
+        assert_eq!(v.max_allocations, 100);
+        let v = validate_ip_pool("2001:db8::1", Some("dedicated"), Some("mail6.example.com"), None).unwrap();
+        assert!(v.ip.is_ipv6());
+        assert_eq!(v.max_allocations, 1);
+    }
+
+    #[test]
+    fn invalid_ip_rejected() {
+        for bad in ["", "not-an-ip", "999.1.1.1", "203.0.113.10/32", "0.0.0.0", "127.0.0.1", "::1", "255.255.255.255"] {
+            assert!(
+                validate_ip_pool(bad, None, Some("mail.example.com"), None).is_err(),
+                "expected rejection for {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_pool_type_rdns_and_cap_rejected() {
+        assert!(validate_ip_pool("203.0.113.10", Some("premium"), Some("mail.example.com"), None).is_err());
+        for bad in [None, Some(""), Some("localhost"), Some("-bad.example.com"), Some("mail..example.com"), Some("mail.example.123")] {
+            assert!(
+                validate_ip_pool("203.0.113.10", None, bad, None).is_err(),
+                "expected rdns rejection for {bad:?}"
+            );
+        }
+        assert!(validate_ip_pool("203.0.113.10", None, Some("mail.example.com"), Some(0)).is_err());
+        assert!(validate_ip_pool("203.0.113.10", None, Some("mail.example.com"), Some(100_000)).is_err());
+    }
 }
 
 // POST /api/v1/ippools/assign
@@ -2079,40 +2287,45 @@ pub async fn auto_suspend_evaluate(
             .collect(),
     };
 
-    // Blacklist data. ip_pools are NOT mapped to domains yet, so a blacklisted
-    // pool flags EVERY domain (documented F-052 gap 3). We report the real pool
-    // IP/reputation; the trigger never fabricates values.
-    let (bl_ip, bl_rep, any_blacklisted) = {
-        let pools = state.ip_pools.read().unwrap();
-        let mut ip = None;
-        let mut rep = None;
-        let mut any = false;
-        for p in pools.values() {
-            if p.is_blacklisted {
-                any = true;
-                if ip.is_none() {
-                    ip = p.ip_addresses.first().cloned();
-                    rep = Some(p.reputation_score);
+    // Blacklist data, attributed per domain through its assigned IP
+    // (domains.assigned_ip_id -> ip_pools). A blacklisted pool flags only
+    // the domains actually assigned to that IP — the old in-memory seed
+    // flagged every domain for any pool (and, being a fake seed row, in
+    // practice never fired at all). Domains with no assigned IP get no
+    // blacklist trigger: mass-suspending every client for a shared/server
+    // IP listing is an admin decision, not an automatic one.
+    let mut blacklist_map: HashMap<String, auto_suspend::BlacklistInfo> = HashMap::new();
+    if let Some(client) = &db {
+        if let Ok(rows) = client
+            .query(
+                "SELECT d.domain_name, host(p.ip_address), p.is_blacklisted, \
+                        p.reputation_score::float8 \
+                 FROM domains d JOIN ip_pools p ON p.id = d.assigned_ip_id",
+                &[],
+            )
+            .await
+        {
+            let wanted: HashMap<String, String> = domain_names
+                .iter()
+                .map(|d| (d.to_lowercase(), d.clone()))
+                .collect();
+            for r in rows {
+                let domain_name: String = r.get(0);
+                if let Some(dom) = wanted.get(&domain_name.to_lowercase()) {
+                    blacklist_map.insert(
+                        dom.clone(),
+                        auto_suspend::BlacklistInfo {
+                            blacklisted: r.get::<_, bool>(2),
+                            ip: Some(r.get::<_, String>(1)),
+                            reputation_score: Some(r.get::<_, f64>(3)),
+                        },
+                    );
                 }
             }
         }
-        (ip, rep, any)
-    };
-    let blacklist_map: HashMap<String, auto_suspend::BlacklistInfo> = domain_names
-        .iter()
-        .map(|d| {
-            (
-                d.clone(),
-                auto_suspend::BlacklistInfo {
-                    blacklisted: any_blacklisted,
-                    ip: bl_ip.clone(),
-                    reputation_score: bl_rep,
-                },
-            )
-        })
-        .collect();
+    }
 
-    let mail_log = std::fs::read_to_string("/var/log/mail.log").unwrap_or_default();
+    let (mail_log, _log_files) = read_mail_log();
     let stats_list = auto_suspend::compute_domain_stats(&mail_log, &domain_names, &blacklist_map);
     let trigger_results = auto_suspend::evaluate_all_triggers(&stats_list);
 
@@ -2165,7 +2378,7 @@ pub async fn auto_suspend_evaluate(
             Some(Utc::now() + chrono::Duration::hours(24))
         };
         let reason = format!(
-            "Auto-suspended: {} (hard bounce rate: {}%, complaint rate: {}%, {} prior suspensions)",
+            "Auto-suspended: {} (hard bounce rate: {:.1}%, complaint rate: {:.2}%, {} prior suspensions)",
             trigger,
             stats.map(|s| s.bounce_rate_pct).unwrap_or(0.0),
             stats.map(|s| s.complaint_rate_pct).unwrap_or(0.0),

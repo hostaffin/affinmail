@@ -37,16 +37,26 @@ async fn wipe(client: &tokio_postgres::Client, domain: &str) {
 }
 
 fn hard_bounce_log(domain: &str) -> String {
-    // 100 sent, 6 hard bounces = 6% > 5% threshold.
+    // Real Postfix shape: sender on the qmgr from=<> line, recipient on the
+    // smtp delivery lines, joined by queue id. 100 delivered + 6 hard
+    // bounces = 6/106 attempts = 5.7% > 5% threshold. Timestamps anchored
+    // to now so the 24h window in compute_domain_stats keeps them.
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let mut log = String::new();
-    for _ in 0..100 {
+    for i in 0..100 {
         log.push_str(&format!(
-            "2026-12-03T00:00:00+00:00 status=sent to = [\"u@{domain}\"]\n"
+            "{now} s postfix/qmgr[1]: {i:010X}: from=<alice@{domain}>, size=100, nrcpt=1 (queue active)\n"
+        ));
+        log.push_str(&format!(
+            "{now} s postfix/smtp[2]: {i:010X}: to=<bob@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=2.0.0, status=sent (250 2.0.0 Ok)\n"
         ));
     }
-    for _ in 0..6 {
+    for i in 100..106 {
         log.push_str(&format!(
-            "2026-12-03T00:00:00+00:00 to=<u@{domain}> status=bounced 550 user unknown\n"
+            "{now} s postfix/qmgr[1]: {i:010X}: from=<alice@{domain}>, size=100, nrcpt=1 (queue active)\n"
+        ));
+        log.push_str(&format!(
+            "{now} s postfix/smtp[2]: {i:010X}: to=<gone@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=5.1.1, status=bounced (host mx.recipient.example said: 550 5.1.1 User unknown)\n"
         ));
     }
     log

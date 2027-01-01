@@ -548,6 +548,10 @@ pub fn create_app(state: AppState) -> Router {
             put(routes::domain::set_mailbox_password),
         )
         .route(
+            "/api/v1/domain/mailboxes/{id}",
+            delete(routes::domain::delete_mailbox),
+        )
+        .route(
             "/api/v1/domain/mailboxes/{id}/sso",
             post(routes::domain::mailbox_sso),
         )

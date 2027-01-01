@@ -1513,15 +1513,28 @@ fn find_folder_role(folders: &[crate::mail_imap::FolderEntry], role: &str) -> Op
     folders.iter().find(|f| f.role == role).map(|f| f.name.clone())
 }
 
-// F-091: quarantine is a view over the mailbox's Junk folder — spam lands there
-// natively (Stalwart). Resolve the Junk and INBOX folder names via IMAP LIST.
-async fn get_mailbox_folders(email: &str, password: &str) -> Result<(String, String), String> {
-    let folders = mail_imap::list_folders(email.to_string(), password.to_string()).await?;
-    let junk = find_folder_role(&folders, "junk")
+/// Resolve the (junk, inbox) folder names quarantine operates on. Junk must
+/// exist (the caller ensures the standard folders first); INBOX falls back
+/// to its canonical IMAP name, which always exists even when a server's
+/// LIST omits it, so list/delete are never blocked by a missing INBOX entry.
+fn resolve_quarantine_folders(
+    folders: &[crate::mail_imap::FolderEntry],
+) -> Result<(String, String), String> {
+    let junk = find_folder_role(folders, "junk")
         .ok_or_else(|| "Junk folder not found".to_string())?;
-    let inbox = find_folder_role(&folders, "inbox")
-        .ok_or_else(|| "INBOX folder not found".to_string())?;
+    let inbox = find_folder_role(folders, "inbox").unwrap_or_else(|| "INBOX".to_string());
     Ok((junk, inbox))
+}
+
+// F-091: quarantine is a view over the mailbox's Junk folder — spam is filed
+// there by the mail server. A fresh mailbox may have no Junk folder yet, so
+// ensure the standard folders (Drafts/Sent/Junk/Trash, by role) exist first;
+// only then resolve the Junk and INBOX names. Without this, quarantine
+// list/release/delete 404'd on every mailbox that had never opened webmail.
+async fn get_mailbox_folders(email: &str, password: &str) -> Result<(String, String), String> {
+    let folders =
+        mail_imap::ensure_standard_folders(email.to_string(), password.to_string()).await?;
+    resolve_quarantine_folders(&folders)
 }
 
 /// Pure mapping: "6.5" -> Some(6.5), "" -> None, garbage -> None.
@@ -2742,6 +2755,46 @@ mod quarantine_tests {
             FolderEntry { name: "Sent".into(), role: "sent".into() },
         ];
         assert_eq!(find_folder_role(&folders, "junk"), None);
+    }
+
+    #[test]
+    fn test_resolve_quarantine_folders_after_ensure() {
+        // What ensure_standard_folders returns for a fresh mailbox once it
+        // has created the missing standard folders: Junk now resolves
+        // instead of the old "Junk folder not found" 404.
+        let folders = vec![
+            FolderEntry { name: "INBOX".into(), role: "inbox".into() },
+            FolderEntry { name: "Drafts".into(), role: "drafts".into() },
+            FolderEntry { name: "Sent".into(), role: "sent".into() },
+            FolderEntry { name: "Junk".into(), role: "junk".into() },
+            FolderEntry { name: "Trash".into(), role: "trash".into() },
+        ];
+        assert_eq!(
+            resolve_quarantine_folders(&folders),
+            Ok(("Junk".to_string(), "INBOX".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_resolve_quarantine_folders_spam_and_missing_inbox() {
+        // A Spam folder serves the junk role (no duplicate Junk is created),
+        // and a LIST without INBOX still resolves via the canonical name.
+        let folders = vec![FolderEntry { name: "Spam".into(), role: "junk".into() }];
+        assert_eq!(
+            resolve_quarantine_folders(&folders),
+            Ok(("Spam".to_string(), "INBOX".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_resolve_quarantine_folders_no_junk_still_errors() {
+        // If the server refused to create Junk, stay honest instead of
+        // pretending quarantine is empty.
+        let folders = vec![FolderEntry { name: "INBOX".into(), role: "inbox".into() }];
+        assert_eq!(
+            resolve_quarantine_folders(&folders),
+            Err("Junk folder not found".to_string())
+        );
     }
 
     #[test]

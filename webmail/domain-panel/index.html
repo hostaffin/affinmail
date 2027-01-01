@@ -143,6 +143,8 @@ input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0
 .btn-ghost:hover{background:var(--bg);border-color:#c2ccd9}
 .btn-danger{background:#fff;border-color:var(--bad-line);color:var(--bad)}
 .btn-danger:hover{background:var(--bad-bg)}
+.btn-danger-solid{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn-danger-solid:hover{background:var(--danger-text);border-color:var(--danger-text)}
 .btn-sm{height:32px;padding:0 12px;font-size:13px;gap:6px}
 .btn-block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -687,6 +689,20 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   </div>
 </dialog>
 
+<!-- ============ DELETE MAILBOX DIALOG ============ -->
+<dialog id="delDialog" class="dialog" aria-labelledby="delTitle">
+  <div class="pad">
+    <h3 id="delTitle">Delete mailbox</h3>
+    <p class="sub" id="delWho">Delete this mailbox?</p>
+    <p class="sub">All mail in this mailbox will be removed and the address will stop receiving mail. This cannot be undone.</p>
+    <div class="msg" id="delMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" id="delCancel" type="button">Cancel</button>
+      <button class="btn btn-danger-solid" id="delSubmit" type="button">Delete mailbox</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 (function () {
   "use strict";
@@ -807,6 +823,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   });
 
   /* ---------- data loading ---------- */
+  var ownerEmail = '';
   function renderMailboxes(list) {
     setEmpty('mbWrap', 'mbEmpty', list.length > 0);
     $('mbCount').textContent = list.length;
@@ -818,7 +835,11 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
         + '<td class="cell-actions"><button class="btn btn-sm btn-primary" data-action="open-webmail" data-id="' + esc(m.id) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'
         + '<button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
-        + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button></td></tr>';
+        + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button>'
+        + (ownerEmail && m.email.toLowerCase() === ownerEmail.toLowerCase() ? '' :
+          '<button class="btn btn-sm btn-danger" data-action="del-mailbox" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
+          + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7v13h12V7"/><path d="M10 11v6M14 11v6"/></svg> Delete</button>')
+        + '</td></tr>';
     }).join('');
   }
   function renderAliases(list) {
@@ -862,6 +883,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       ? fmtBytes(pu.storage_used_bytes) + ' / ' + fmtBytes(pu.storage_limit_bytes)
       : '–';
     $('statOwner').textContent = ov.email;
+    ownerEmail = ov.email || '';
     renderMailboxes(res[1].mailboxes || []);
     renderAliases(res[2].aliases || []);
     renderKeys(res[3].api_keys || []);
@@ -1046,7 +1068,30 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       return;
     }
     var b = e.target.closest('[data-action="reset"]');
-    if (b) openReset(b.dataset.id, b.dataset.email);
+    if (b) { openReset(b.dataset.id, b.dataset.email); return; }
+    var d = e.target.closest('[data-action="del-mailbox"]');
+    if (d) openDelete(d.dataset.id, d.dataset.email);
+  });
+
+  var delTarget = null;
+  function openDelete(id, email) {
+    delTarget = id;
+    $('delWho').textContent = 'Delete ' + email + '?';
+    setMsg('delMsg', '', true);
+    $('delDialog').showModal();
+    $('delCancel').focus();
+  }
+  $('delCancel').addEventListener('click', function () { $('delDialog').close(); });
+  $('delSubmit').addEventListener('click', async function () {
+    if (!delTarget) return;
+    busy(this, true);
+    try {
+      await api('/domain/mailboxes/' + encodeURIComponent(delTarget), { method: 'DELETE' });
+      $('delDialog').close();
+      setMsg('mbMsg', 'Mailbox deleted.', true);
+      loadAll();
+    } catch (e) { setMsg('delMsg', e.message, false); }
+    busy(this, false);
   });
   $('alBody').addEventListener('click', async function (e) {
     var b = e.target.closest('[data-action="del-alias"]');

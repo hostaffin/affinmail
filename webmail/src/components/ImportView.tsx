@@ -15,7 +15,7 @@ const labelClass = 'block text-xs text-[var(--text-secondary)] dark:text-[var(--
 const fieldsetClass = 'rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3';
 
 export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) => {
-  const [source, setSource] = useState<SourceType>('imap');
+  const [source, setSource] = useState<SourceType>('eml');
   const [targetEmail, setTargetEmail] = useState(userEmail);
   const [targetFolder, setTargetFolder] = useState('');
   const [targetPassword, setTargetPassword] = useState('');
@@ -89,9 +89,9 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
   };
 
   const sourceOptions: { id: SourceType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'imap', label: 'IMAP server', icon: Server },
-    { id: 'mbox', label: 'mbox file', icon: Inbox },
     { id: 'eml', label: '.eml file', icon: FileText },
+    { id: 'mbox', label: 'mbox file', icon: Inbox },
+    { id: 'imap', label: 'IMAP server', icon: Server },
   ];
 
   return (

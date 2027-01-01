@@ -4778,7 +4778,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <>
                 <PageHeader
                   title="Mail security"
-                  description="DKIM, DMARC, MTA-STS, TLS-RPT, ARC, certificates, spam and brute-force protection — live from Stalwart."
+                  description="DKIM, DMARC, MTA-STS, TLS-RPT, ARC, certificates, spam and brute-force protection — DKIM signing live from Rspamd."
                 />
 
                 <div className={`${PANEL} overflow-hidden`}>
@@ -4812,10 +4812,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle
                     actions={
                       secDkim ? (
-                        secDkim.stalwartReachable ? (
-                          <span className={BADGE_OK}>Stalwart live</span>
+                        secDkim.rspamdReachable ? (
+                          <span className={BADGE_OK}>Rspamd live</span>
                         ) : (
-                          <span className={BADGE_BAD}>Stalwart unreachable</span>
+                          <span className={BADGE_BAD}>Rspamd unreachable</span>
                         )
                       ) : undefined
                     }

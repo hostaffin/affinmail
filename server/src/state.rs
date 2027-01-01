@@ -266,18 +266,13 @@ impl AppState {
             },
         );
 
-        let mut ip_pools = HashMap::new();
-        ip_pools.insert(
-            "pool_default".to_string(),
-            IpPool {
-                id: "pool_default".to_string(),
-                pool_name: "Shared Clean Outbound Pool".to_string(),
-                ip_addresses: vec!["198.51.100.10".to_string(), "198.51.100.11".to_string()],
-                is_blacklisted: false,
-                reputation_score: 9.8,
-                created_at: now.clone(),
-            },
-        );
+        // IP pools live in PostgreSQL (ip_pools table) — the admin list/create
+        // endpoints are DB-backed. No in-memory seed: the old fake
+        // "Shared Clean Outbound Pool" (198.51.100.10/.11, TEST-NET-2) row
+        // rendered as a blank row in the panel and masked the real DB rows.
+        // The field stays for the rotation endpoints that still read it;
+        // it starts empty rather than inventing addresses.
+        let ip_pools = HashMap::new();
 
         let mut queue = HashMap::new();
         queue.insert(

@@ -1176,7 +1176,7 @@ export interface DkimKeyRow {
 }
 export interface SecurityDkim {
   source: string;
-  stalwartReachable: boolean;
+  rspamdReachable: boolean;
   keys: DkimKeyRow[];
   note: string;
 }

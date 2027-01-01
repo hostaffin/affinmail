@@ -397,11 +397,12 @@ async fn test_admin_and_queue_operations() {
         )
         .await
         .unwrap();
-    // Stalwart admin API may be unavailable in test environment;
-    // endpoint honestly returns 503 when Stalwart is unreachable.
+    // Rotation installs a fresh key on the live Rspamd path; the key store
+    // (/var/lib/rspamd/dkim) is not writable in the test environment, so
+    // the endpoint honestly returns 500 there instead of faking success.
     assert!(
         response.status() == StatusCode::OK
-            || response.status() == StatusCode::SERVICE_UNAVAILABLE,
+            || response.status() == StatusCode::INTERNAL_SERVER_ERROR,
         "DKIM rotation returned unexpected status: {}",
         response.status()
     );

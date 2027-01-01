@@ -1,11 +1,11 @@
 //! Module D — Email Authentication & Security (F-035..F-046).
 //!
-//! DKIM truth comes from Stalwart itself over the admin JMAP API
-//! (`urn:stalwart:jmap`): `x:DkimSignature` holds the live signing keys and
-//! `x:Domain.dnsZoneFile` the DNS records Stalwart expects published. The
-//! PostgreSQL `domains` mirror keeps DEMO keys and is never presented as the
-//! live source. External checks (DNS lookup via Google DoH) are real; when a
-//! service is unreachable the API says so instead of fabricating data.
+//! DKIM truth is the live Rspamd signing key: selector `affin`, key file
+//! `/var/lib/rspamd/dkim/<domain>.affin.key` (see routes::domain, whose
+//! `dkim_state_value`/`rotate_dkim_key` this module shares). The PostgreSQL
+//! `domains.dkim_*` columns are only a mirror of that key. External checks
+//! (DNS lookup via Google DoH) are real; when a service is unreachable the
+//! API says so instead of fabricating data.
 
 use crate::state::AppState;
 use axum::{
@@ -25,11 +25,6 @@ fn err(status: StatusCode, code: u16, msg: impl Into<String>) -> (StatusCode, Js
 /* Live Stalwart data helpers                                          */
 /* ------------------------------------------------------------------ */
 
-/// All DKIM signatures registered in Stalwart (the live signing keys).
-pub async fn stalwart_dkim_pub() -> Option<Vec<Value>> {
-    stalwart_dkim().await
-}
-
 /// Pub wrapper for admin.rs: resolve DNS records via DoH.
 pub async fn dns_query_pub(name: &str, rtype: &str) -> Option<Vec<String>> {
     dns_query(name, rtype).await
@@ -38,25 +33,6 @@ pub async fn dns_query_pub(name: &str, rtype: &str) -> Option<Vec<String>> {
 /// Pub wrapper for admin.rs: the registered Stalwart domain object.
 pub async fn stalwart_domain_pub(name: &str) -> Option<Value> {
     stalwart_domain(name).await
-}
-
-async fn stalwart_dkim() -> Option<Vec<Value>> {    let ids = crate::stats::stalwart_jmap(json!([
-        ["x:DkimSignature/query", { "accountId": "admin" }, "0"]
-    ]))
-    .await?
-    .get("ids")?
-    .as_array()?
-    .clone();
-    if ids.is_empty() {
-        return Some(Vec::new());
-    }
-    crate::stats::stalwart_jmap(json!([
-        ["x:DkimSignature/get", { "accountId": "admin", "ids": ids }, "0"]
-    ]))
-    .await?
-    .get("list")?
-    .as_array()
-    .cloned()
 }
 
 /// The registered Stalwart domain object (matched by name).
@@ -116,82 +92,110 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-/// Extract the bare key from a DNS TXT DKIM value (strip quotes/parts).
-fn txt_bare(v: &str) -> String {
-    v.replace('"', "").replace(' ', "").replace('\n', "")
+/* ------------------------------------------------------------------ */
+/* F-035/F-036 — DKIM keys (Rspamd, selector `affin`)                  */
+/* ------------------------------------------------------------------ */
+
+/// Map one domain's shared DKIM state (routes::domain::dkim_state_value,
+/// derived from the live Rspamd key file) onto the Server Admin row shape.
+/// A domain with no installed key is reported unsigned with empty key
+/// fields — never with a placeholder or another domain's key.
+fn dkim_key_row(state: &Value) -> Value {
+    let domain = state.get("domain").and_then(|v| v.as_str()).unwrap_or("");
+    let selector = state
+        .get("selector")
+        .and_then(|v| v.as_str())
+        .unwrap_or(crate::routes::domain::DKIM_LIVE_SELECTOR);
+    let enabled = state.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+    let verification = state
+        .get("verification")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unknown");
+    json!({
+        "id": Value::Null,
+        "domain": domain,
+        "selector": selector,
+        "algorithm": "rsa",
+        "stage": if enabled { "active" } else { "unsigned" },
+        "createdAt": Value::Null,
+        "enabled": enabled,
+        "publicKey": state.get("public_key").and_then(|v| v.as_str()).unwrap_or(""),
+        "dnsHost": state.get("dns_host").and_then(|v| v.as_str())
+            .map(|h| h.to_string())
+            .unwrap_or_else(|| format!("{}._domainkey.{}", selector, domain)),
+        "dnsRecord": state.get("dns_record").and_then(|v| v.as_str()).unwrap_or(""),
+        "dnsStatus": match verification {
+            "verified" => "published",
+            "missing" | "unsigned" => "missing",
+            "mismatch" => "mismatch",
+            _ => "unknown",
+        },
+        "verification": verification,
+        "verificationDetail": state.get("verification_detail").cloned().unwrap_or(Value::Null),
+        "source": "rspamd",
+    })
 }
 
-/* ------------------------------------------------------------------ */
-/* F-035/F-036 — DKIM keys                                             */
-/* ------------------------------------------------------------------ */
-
-/// GET /api/v1/security/dkim — live DKIM keys from Stalwart + DNS publication
-/// status (real DoH lookup).
-pub async fn dkim_overview(State(_state): State<AppState>) -> impl IntoResponse {
-    let mut keys = Vec::new();
-    let mut stalwart_ok = true;
-    if let Some(sigs) = stalwart_dkim().await {
-        for s in sigs {
-            let selector = s.get("selector").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let domain_id = s
-                .get("domainId")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            // Resolve the domain name for this signature.
-            let domain = crate::stats::stalwart_jmap(json!([
-                ["x:Domain/get", { "accountId": "admin", "ids": [domain_id] }, "0"]
-            ]))
-            .await
-            .and_then(|r| {
-                r.get("list")
-                    .and_then(|l| l.get(0))
-                    .and_then(|d| d.get("name"))
-                    .and_then(|n| n.as_str())
-                    .map(|s| s.to_string())
-            })
-            .unwrap_or_default();
-            let algo = s
-                .get("@type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("Dkim1RsaSha256")
-                .to_string();
-            let pubkey = s
-                .get("publicKey")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let host = format!("{}._domainkey.{}", selector, domain);
-            let published = dns_query(&host, "TXT").await;
-            let found = published
-                .as_ref()
-                .map(|recs| recs.iter().any(|r| txt_bare(r).contains(&pubkey)));
-            keys.push(json!({
-                "id": s.get("id").cloned().unwrap_or(Value::Null),
-                "domain": domain,
-                "selector": selector,
-                "algorithm": if algo.contains("Ed25519") { "ed25519" } else { "rsa" },
-                "stage": s.get("stage").and_then(|v| v.as_str()).unwrap_or("active"),
-                "createdAt": s.get("createdAt").cloned().unwrap_or(Value::Null),
-                "publicKey": pubkey,
-                "dnsHost": host,
-                "dnsRecord": format!("v=DKIM1; k={}; p={}", if algo.contains("Ed25519") { "ed25519" } else { "rsa" }, pubkey),
-                "dnsStatus": match (&published, found) {
-                    (None, _) => "unknown",          // DNS lookup failed
-                    (Some(_), Some(true)) => "published",
-                    (Some(_), Some(false)) => "mismatch",
-                    (Some(_), None) => "missing",
-                },
-            }));
+/// Every known domain name: `mail_domains` plus any legacy `domains` mirror
+/// rows, deduplicated. When the DB is not configured (or unreachable) the
+/// in-memory domain list is used and the reason is returned alongside, so
+/// callers can tell "no such domain" apart from "could not check".
+async fn all_domain_names(state: &AppState) -> (Vec<String>, Option<String>) {
+    let mut names = std::collections::BTreeSet::new();
+    let mut unavailable: Option<String> = None;
+    if crate::provision_db::database_configured() {
+        match crate::provision_db::connect_db().await {
+            Ok(client) => {
+                match crate::provision_db::list_domains(&client).await {
+                    Ok(rows) => names.extend(rows.into_iter().map(|r| r.domain)),
+                    Err(e) => unavailable = Some(format!("domain list unavailable: {e}")),
+                }
+                if let Ok(rows) = client
+                    .query("SELECT domain_name FROM domains", &[])
+                    .await
+                {
+                    names.extend(rows.iter().map(|r| r.get::<_, String>(0)));
+                }
+            }
+            Err(e) => unavailable = Some(format!("domain list unavailable: {e}")),
         }
-    } else {
-        stalwart_ok = false;
+    }
+    if names.is_empty() && (!crate::provision_db::database_configured() || unavailable.is_some()) {
+        let domains = state.domains.read().unwrap();
+        names.extend(domains.values().map(|d| d.domain_name.clone()));
+    }
+    (
+        names.into_iter().map(|d| d.to_lowercase()).collect(),
+        unavailable,
+    )
+}
+
+/// GET /api/v1/security/dkim — live DKIM state for every domain, read from
+/// each domain's Rspamd `affin` key file (the key Rspamd actually signs
+/// with) plus real DNS publication status via DoH.
+pub async fn dkim_overview(State(state): State<AppState>) -> impl IntoResponse {
+    let (domains, unavailable) = all_domain_names(&state).await;
+
+    // Per-domain state includes a DNS lookup; run them concurrently so the
+    // overview does not serialise one resolver round-trip per domain.
+    let mut handles = Vec::new();
+    for domain in &domains {
+        let domain = domain.clone();
+        handles.push(tokio::spawn(async move {
+            crate::routes::domain::dkim_state_value(&domain).await
+        }));
+    }
+    let mut keys = Vec::new();
+    for handle in handles {
+        if let Ok(state) = handle.await {
+            keys.push(dkim_key_row(&state));
+        }
     }
 
-    // PostgreSQL `domains.dkim_*` holds the stored real keypair per domain
-    // (mirrored from / generated into the Rspamd `affin` key file). Rows
-    // whose public key is still a placeholder are flagged, never presented
-    // as live. Private keys are never selected here.
+    // PostgreSQL `domains.dkim_*` mirrors the installed keypair per domain
+    // (selector = the dated selector of the last rotation; the live signing
+    // selector is always `affin`). Placeholder rows are flagged, never
+    // presented as live. Private keys are never selected here.
     let mirror_note;
     let mut mirror: Vec<Value> = Vec::new();
     if let Some(pg) = crate::stats::pg_connect().await {
@@ -214,7 +218,7 @@ pub async fn dkim_overview(State(_state): State<AppState>) -> impl IntoResponse 
                         "placeholder": placeholder,
                     }));
                 }
-                mirror_note = "Stored DKIM keys from PostgreSQL domains.dkim_* (Rspamd affin selector). Placeholder rows are flagged and must be regenerated via the domain DNS endpoint.".to_string();
+                mirror_note = "Stored DKIM keys mirrored in PostgreSQL domains.dkim_*; the live signing selector is affin and the key file is the source of truth. Placeholder rows must be regenerated by rotating the domain's DKIM key.".to_string();
             }
             Err(e) => mirror_note = format!("PostgreSQL mirror unavailable: {e}"),
         }
@@ -222,79 +226,77 @@ pub async fn dkim_overview(State(_state): State<AppState>) -> impl IntoResponse 
         mirror_note = "PostgreSQL unavailable".to_string();
     }
 
+    let key_store_ok = std::path::Path::new("/var/lib/rspamd/dkim").is_dir();
     Json(json!({
-        "source": if stalwart_ok { "stalwart" } else { "unavailable" },
-        "stalwartReachable": stalwart_ok,
+        "source": "rspamd",
+        "rspamdReachable": key_store_ok,
+        "selector": crate::routes::domain::DKIM_LIVE_SELECTOR,
         "keys": keys,
         "pgMirror": { "rows": mirror, "note": mirror_note },
-        "note": if stalwart_ok {
-            "Keys are Stalwart's live auto-generated DKIM signatures. Publish the DNS records shown; rotation happens in Stalwart (rotateAfter 90d)."
+        "note": if !key_store_ok {
+            "Rspamd DKIM key store (/var/lib/rspamd/dkim) is not present on this server — domains shown unsigned are not being signed.".to_string()
+        } else if let Some(reason) = unavailable {
+            format!("Keys are read from the live Rspamd affin key files. {reason}; the domain list may be incomplete.")
         } else {
-            "Stalwart admin API unreachable — DKIM state unknown, not fabricated."
+            "Keys are read from the live Rspamd affin key files — the exact keys outbound mail is signed with. Publish each DNS record shown; rotating a domain installs a fresh key immediately, so update its TXT record right after rotation.".to_string()
         }
     }))
 }
 
-/// POST /api/v1/security/dkim/rotate — rotate via Stalwart (new selector per
-/// its template) or honestly report why not.
+/// POST /api/v1/security/dkim/rotate — install a fresh DKIM key for one
+/// domain on the live Rspamd path (shared with Workspace Admin rotate):
+/// new keypair, atomic replace of /var/lib/rspamd/dkim/<domain>.affin.key,
+/// and a `domains` DB mirror via provision_db::upsert_domain_dkim.
 #[derive(Deserialize)]
 pub struct RotateBody {
     pub domain: String,
-    pub algorithm: Option<String>, // rsa | ed25519
+    pub algorithm: Option<String>, // rsa only; the affin signer is RSA
 }
 
 pub async fn dkim_rotate(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Json(body): Json<RotateBody>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
     let domain = body.domain.trim().trim_end_matches('.').to_lowercase();
-    let dom = stalwart_domain(&domain).await.ok_or_else(|| {
-        err(StatusCode::NOT_FOUND, 404, format!("Domain '{}' not registered in Stalwart", domain))
-    })?;
-    let dom_id = dom.get("id").and_then(|v| v.as_str()).unwrap_or("b").to_string();
-    let algo = match body.algorithm.as_deref() {
-        Some("ed25519") => "Dkim1Ed25519Sha256",
-        _ => "Dkim1RsaSha256",
-    };
-
-    // Stage a new signature in "keygen" stage; Stalwart promotes it through
-    // publish → active per the domain's dkimManagement schedule.
-    let created = crate::stats::stalwart_jmap(json!([
-        ["x:DkimSignature/set", {
-            "accountId": "admin",
-            "create": {
-                "rotate-1": {
-                    "domainId": dom_id,
-                    "selector": "",           // empty = use domain selectorTemplate
-                    "@type": algo,
-                    "stage": "keygen",
-                }
-            }
-        }, "0"]
-    ]))
-    .await;
-
-    match created {
-        Some(r) if r.get("notCreated").is_none() || r.get("created").is_some() => {
-            Ok(Json(json!({
-                "status": "rotating",
-                "domain": domain,
-                "algorithm": if algo == "Dkim1Ed25519Sha256" { "ed25519" } else { "rsa" },
-                "next": "Stalwart generates the key (keygen), then publishes → activates it per dkimManagement (48h propagation, 7d retire overlap). Fetch /security/dkim to see the new selector and its DNS record.",
-                "result": r,
-            })))
-        }
-        Some(r) => Err(err(
+    if !crate::routes::valid_domain_name(&domain) {
+        return Err(err(
             StatusCode::BAD_REQUEST,
             400,
-            format!("Stalwart rejected the rotation request: {}", r),
-        )),
-        None => Err(err(
-            StatusCode::SERVICE_UNAVAILABLE,
-            503,
-            "Stalwart admin API unreachable — rotation not performed",
-        )),
+            format!("'{}' is not a valid domain name", domain),
+        ));
     }
+    if let Some(algo) = body.algorithm.as_deref() {
+        if !algo.eq_ignore_ascii_case("rsa") {
+            return Err(err(
+                StatusCode::BAD_REQUEST,
+                400,
+                format!("Unsupported DKIM algorithm '{algo}': the Rspamd affin signer uses RSA"),
+            ));
+        }
+    }
+    let (domains, unavailable) = all_domain_names(&state).await;
+    if !domains.iter().any(|d| d == &domain) {
+        return Err(match unavailable {
+            Some(reason) => err(StatusCode::SERVICE_UNAVAILABLE, 503, reason),
+            None => err(
+                StatusCode::NOT_FOUND,
+                404,
+                format!("Domain '{}' not found", domain),
+            ),
+        });
+    }
+
+    let mut body = crate::routes::domain::rotate_dkim_key(&domain)
+        .await
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, 500, e))?;
+    // Server Admin row-shape aliases alongside the shared state fields.
+    body["algorithm"] = json!("rsa");
+    body["source"] = json!("rspamd");
+    body["publicKey"] = body["public_key"].clone();
+    body["dnsHost"] = body["dns_host"].clone();
+    body["dnsRecord"] = body["dns_record"].clone();
+    body["next"] = json!("Publish the new TXT record at your DNS provider now — outbound mail is already signed with the new key, and verification turns verified once the record propagates.");
+    Ok(Json(body))
 }
 
 /* ------------------------------------------------------------------ */
@@ -576,4 +578,76 @@ pub async fn bruteforce(State(_state): State<AppState>) -> impl IntoResponse {
         "whitelistedIps": allowed.unwrap_or(Value::Null),
         "note": "Ban thresholds are Stalwart's (x:Security.authBanRate etc.). Progressive escalation and geo-restriction are not configured on this instance.",
     }))
+}
+
+#[cfg(test)]
+mod dkim_row_tests {
+    use super::*;
+
+    #[test]
+    fn signed_domain_maps_to_published_row() {
+        let state = json!({
+            "domain": "example.com",
+            "selector": "affin",
+            "enabled": true,
+            "dns_host": "affin._domainkey.example.com",
+            "dns_record": "v=DKIM1; k=rsa; p=ABC",
+            "public_key": "ABC",
+            "verification": "verified",
+            "verification_detail": "Published TXT matches the signing key.",
+        });
+        let row = dkim_key_row(&state);
+        assert_eq!(row["domain"], "example.com");
+        assert_eq!(row["selector"], "affin");
+        assert_eq!(row["algorithm"], "rsa");
+        assert_eq!(row["stage"], "active");
+        assert_eq!(row["publicKey"], "ABC");
+        assert_eq!(row["dnsHost"], "affin._domainkey.example.com");
+        assert_eq!(row["dnsRecord"], "v=DKIM1; k=rsa; p=ABC");
+        assert_eq!(row["dnsStatus"], "published");
+        assert_eq!(row["source"], "rspamd");
+    }
+
+    #[test]
+    fn unsigned_domain_is_honest_not_placeholder() {
+        let state = json!({
+            "domain": "example.org",
+            "selector": "affin",
+            "enabled": false,
+            "dns_host": Value::Null,
+            "dns_record": Value::Null,
+            "public_key": Value::Null,
+            "verification": "unsigned",
+            "verification_detail": "No signing key is installed for this domain yet.",
+        });
+        let row = dkim_key_row(&state);
+        assert_eq!(row["stage"], "unsigned");
+        assert_eq!(row["enabled"], false);
+        assert_eq!(row["publicKey"], "");
+        assert_eq!(row["dnsRecord"], "");
+        assert_eq!(row["dnsHost"], "affin._domainkey.example.org");
+        assert_eq!(row["dnsStatus"], "missing");
+    }
+
+    #[test]
+    fn verification_states_map_to_dns_status() {
+        for (verification, expected) in [
+            ("verified", "published"),
+            ("missing", "missing"),
+            ("mismatch", "mismatch"),
+            ("unknown", "unknown"),
+        ] {
+            let state = json!({
+                "domain": "example.net",
+                "selector": "affin",
+                "enabled": true,
+                "dns_host": "affin._domainkey.example.net",
+                "dns_record": "v=DKIM1; k=rsa; p=XYZ",
+                "public_key": "XYZ",
+                "verification": verification,
+                "verification_detail": "",
+            });
+            assert_eq!(dkim_key_row(&state)["dnsStatus"], expected, "{verification}");
+        }
+    }
 }

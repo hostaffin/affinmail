@@ -62,6 +62,8 @@ interface DockedComposeModalProps {
   initialSubject?: string;
   initialBody?: string;
   initialHtml?: string;
+  /** Files carried into the composer (forwarded / resumed-draft attachments). */
+  initialAttachments?: File[];
   initialDraftId?: string;
 }
 
@@ -222,6 +224,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   initialSubject,
   initialBody,
   initialHtml,
+  initialAttachments,
   initialDraftId,
 }) => {
   const [isMinimized, setIsMinimized] = useState(false);
@@ -292,11 +295,11 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
     setBccInput('');
     setSubject(initialSubject ?? '');
     setBody(initialBody ?? '');
-    setAttachments([]);
+    setAttachments(initialAttachments ?? []);
     setDraftId(initialDraftId);
     draftIdRef.current = initialDraftId;
     lastSavedSigRef.current = '';
-  }, [isOpen, initialDraftId, initialTo, initialCc, initialSubject, initialBody]);
+  }, [isOpen, initialDraftId, initialTo, initialCc, initialSubject, initialBody, initialAttachments]);
 
   // The editor is created asynchronously (immediatelyRender: false); seed it
   // when it becomes available, using HTML when we have it.

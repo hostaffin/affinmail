@@ -442,35 +442,100 @@ pub(crate) fn addr_domain(addr: &str) -> Option<String> {
     Some(d)
 }
 
-/// Extract a domain from a bounce/log line (Postfix to=<...> or Stalwart to=["..."]).
-pub(crate) fn extract_domain_from_line(line: &str) -> Option<String> {
-    // Postfix style: to=<user@domain.com>
-    if let Some(start) = line.find("to=<") {
-        let rest = &line[start + 4..];
+/// Postfix queue id of a log line, e.g. `postfix/smtp[123]: 04B10C54C7: to=<...>`.
+/// Delivery lines (smtp/local/virtual/lmtp) carry only the *recipient*; the
+/// sender is on the separate `postfix/qmgr[...]: <id>: from=<sender>, ...`
+/// line for the same queue id, so bounce/sent attribution must join on it.
+pub(crate) fn postfix_queue_id(line: &str) -> Option<&str> {
+    let after = line.split("postfix/").nth(1)?;
+    let rest = after.split_once("]: ")?.1;
+    let id = rest.split(':').next()?;
+    if id.len() >= 6 && id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        Some(id)
+    } else {
+        None
+    }
+}
+
+/// Sender domain stated on this line itself: Postfix qmgr `from=<a@b>`
+/// (empty `from=<>` is a DSN/null sender and yields None) or a Stalwart-style
+/// `from = "a@b"`. Never falls back to the recipient — a bounce rate belongs
+/// to the sending domain, not to whoever the mail was addressed to.
+pub(crate) fn extract_sender_domain_from_line(line: &str) -> Option<String> {
+    if let Some(start) = line.find("from=<") {
+        let rest = &line[start + 6..];
         if let Some(end) = rest.find('>') {
-            let addr = &rest[..end];
-            if let Some(dom) = addr_domain(addr) {
-                return Some(dom);
+            return addr_domain(&rest[..end]);
+        }
+    }
+    extract_quoted(line, "from").and_then(|a| addr_domain(&a))
+}
+
+/// Streaming queue-id -> sender-domain tracker for a mail.log scan. Feed
+/// every line in file order (including lines outside the counting window, so
+/// a qmgr line just before the window still attributes its delivery lines);
+/// `sender_domain` then resolves a delivery/bounce line to its sender.
+/// Entries are dropped on `postfix/qmgr[...]: <id>: removed` so a recycled
+/// queue id cannot inherit the previous message's sender.
+#[derive(Default)]
+pub(crate) struct SenderDomainTracker {
+    by_queue_id: HashMap<String, String>,
+}
+
+impl SenderDomainTracker {
+    pub(crate) fn observe(&mut self, line: &str) {
+        let Some(id) = postfix_queue_id(line) else { return };
+        if line.contains(": removed") {
+            self.by_queue_id.remove(id);
+            return;
+        }
+        if line.contains("from=<") {
+            if let Some(dom) = extract_sender_domain_from_line(line) {
+                self.by_queue_id.insert(id.to_string(), dom);
             }
         }
     }
-    // Stalwart style: to = ["user@domain.com"]
-    if let Some(start) = line.find("to = [\"") {
-        let rest = &line[start + 7..];
-        if let Some(end) = rest.find('"') {
-            let addr = &rest[..end];
-            if let Some(dom) = addr_domain(addr) {
-                return Some(dom);
-            }
-        }
-    }
-    // Fallback: any whitespace-delimited word containing @domain
-    for word in line.split_whitespace() {
-        if let Some(dom) = addr_domain(word) {
+
+    pub(crate) fn sender_domain(&self, line: &str) -> Option<String> {
+        if let Some(dom) = extract_sender_domain_from_line(line) {
             return Some(dom);
         }
+        let id = postfix_queue_id(line)?;
+        self.by_queue_id.get(id).cloned()
     }
-    None
+}
+
+/// Timestamp of a mail.log line. Live rsyslog writes ISO-8601 with offset
+/// (`2027-01-01T20:55:04.369991+06:00 host postfix/...`); classic syslog
+/// (`Jan  1 20:55:01 host ...`, no year/zone) is accepted as UTC with the
+/// current year, rolling back a year when that lands in the future.
+/// Unparseable lines return None and must not be counted in a time window.
+pub(crate) fn log_timestamp(line: &str) -> Option<chrono::DateTime<Utc>> {
+    let first = line.split_whitespace().next()?;
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(first) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    let mut parts = line.split_whitespace();
+    let month = match parts.next()? {
+        "Jan" => 1, "Feb" => 2, "Mar" => 3, "Apr" => 4, "May" => 5, "Jun" => 6,
+        "Jul" => 7, "Aug" => 8, "Sep" => 9, "Oct" => 10, "Nov" => 11, "Dec" => 12,
+        _ => return None,
+    };
+    let day: u32 = parts.next()?.parse().ok()?;
+    let time = chrono::NaiveTime::parse_from_str(parts.next()?, "%H:%M:%S").ok()?;
+    let now = Utc::now();
+    use chrono::Datelike as _;
+    let year = now.year();
+    let build = |y: i32| {
+        chrono::NaiveDate::from_ymd_opt(y, month, day)
+            .map(|d| chrono::DateTime::<Utc>::from_naive_utc_and_offset(d.and_time(time), Utc))
+    };
+    let dt = build(year)?;
+    if dt > now + chrono::Duration::days(1) {
+        build(year - 1)
+    } else {
+        Some(dt)
+    }
 }
 
 /// Detect postfix delivery status from a mail.log line.
@@ -510,55 +575,99 @@ fn classify(event: &str) -> Option<&'static str> {
 }
 
 /// Classify a bounce line (status=bounced) into hard / soft / policy / abuse / none.
-// Returns one of: "hard" (permanent, never retry), "soft" (retry per schedule),
+/// Returns one of: "hard" (permanent), "soft" (temporary / quota),
 /// "policy" (rejection / blacklisting), "abuse" (spam complaint / junk report),
 /// or None (e.g. auto-reply / out-of-office).
+///
+/// Real Postfix shape:
+/// `postfix/smtp[pid]: ID: to=<a@b>, relay=..., delay=..., dsn=5.1.1,
+///  status=bounced (host mx said: 550 5.1.1 <a@b>: Recipient address rejected:
+///  User unknown ...)` — so classification keys off the `dsn=X.Y.Z` enhanced
+/// status code first and case-insensitive phrases second. (The old exact
+/// phrases like "550 user unknown" never match that line, and dsn=5.4.4
+/// host/domain-not-found fell through to "soft".)
 pub(crate) fn parse_bounce_kind(line: &str) -> Option<&'static str> {
-    // Hard bounces: permanent failures (550 user unknown, 550 domain not found)
-    if line.contains("550 user unknown") || line.contains("550 domain not found") {
-        return Some("hard");
+    let lower = line.to_lowercase();
+    // Enhanced status code dsn=<class>.<subject>.<detail>, when present.
+    // It outranks phrase checks: a recipient literally named "vacation@..."
+    // must not turn a dsn=5.1.1 hard bounce into an auto-reply.
+    let dsn: Option<(u32, u32, u32)> = lower.split("dsn=").nth(1).and_then(|rest| {
+        let mut it = rest
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .next()?
+            .split('.');
+        Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?))
+    });
+    if let Some((class, subject, detail)) = dsn {
+        return Some(match (class, subject, detail) {
+            // 5.7.x: policy / reputation / auth rejection (SPF, DMARC, RBL).
+            (5, 7, _) => "policy",
+            // Mailbox-full is retryable even though the class is permanent.
+            (5, 2, 2) => "soft",
+            // Any other 5.x.x (5.1.1 user unknown, 5.1.2/5.4.4 domain not
+            // found, 5.2.1 disabled, 5.0.0 generic permanent) is hard.
+            (5, _, _) => "hard",
+            // 4.x.x reached status=bounced only after the queue lifetime
+            // expired (4.4.7) or a temporary failure was finalised.
+            (4, _, _) => "soft",
+            _ => "hard",
+        });
     }
-    if line.contains("dsn=5.1.1") || line.contains("dsn=5.1.2") {
-        return Some("hard");
-    }
-    // Soft bounces: temporary failures (450 try later, 452 over quota, 421 too many connections)
-    if line.contains("450 try later") || line.contains("450 deferred") {
-        return Some("soft");
-    }
-    if line.contains("dsn=4.5.2") || line.contains("dsn=4.4.7") || line.contains("452 over quota") {
-        return Some("soft");
-    }
-    if line.contains("421 too many connections") {
-        return Some("soft");
-    }
-    // Policy blocks: reputation / blocking (550 blocked by policy, 554 blacklisted)
-    if line.contains("550 blocked by policy") || line.contains("554 blacklisted") {
-        return Some("policy");
-    }
-    if line.contains("dsn=5.7.1") || line.contains("550 5.7.1") || line.contains("554 5.7.1") {
-        return Some("policy");
-    }
-    // Explicitly NOT bounces: auto-reply / out-of-office / vacation
-    if line.contains("auto-reply")
-        || line.contains("out-of-office")
-        || line.contains("auto_response")
-        || line.contains("vacation")
-        || line.contains("OOO")
-        || line.contains("out of office")
+    // Explicitly NOT bounces: auto-reply / out-of-office / vacation.
+    if lower.contains("auto-reply")
+        || lower.contains("out-of-office")
+        || lower.contains("auto_response")
+        || lower.contains("vacation")
+        || lower.contains("out of office")
     {
         return None;
     }
-    // Spam complaints / abuse reports (recipient marked as junk)
-    if line.contains("spam report")
-        || line.contains("abuse complaint")
-        || line.contains("reported as spam")
-        || line.contains("feedback-id")
+    // Spam complaints / abuse reports (recipient marked as junk).
+    if lower.contains("spam report")
+        || lower.contains("abuse complaint")
+        || lower.contains("reported as spam")
+        || lower.contains("feedback-id")
     {
         return Some("abuse");
     }
-    // Fallback: if it's a bounce but we can't classify, treat as soft
-    if line.contains("status=bounced") {
-        Some("soft")
+    // No dsn=: fall back to phrases / bare SMTP codes in the relay reply.
+    if lower.contains("blacklisted")
+        || lower.contains("blocked by policy")
+        || lower.contains("spamhaus")
+        || lower.contains("reputation")
+        || lower.contains(" 5.7.")
+    {
+        return Some("policy");
+    }
+    if lower.contains("over quota")
+        || lower.contains("mailbox full")
+        || lower.contains("try later")
+        || lower.contains("too many connections")
+        || lower.contains("greylist")
+        || lower.contains("said: 421")
+        || lower.contains("said: 450")
+        || lower.contains("said: 451")
+        || lower.contains("said: 452")
+    {
+        return Some("soft");
+    }
+    if lower.contains("user unknown")
+        || lower.contains("domain not found")
+        || lower.contains("host or domain name not found")
+        || lower.contains("no such user")
+        || lower.contains("said: 550")
+        || lower.contains("said: 551")
+        || lower.contains("said: 553")
+        || lower.contains("said: 554")
+        || lower.contains("said: 5")
+    {
+        return Some("hard");
+    }
+    // Postfix only writes status=bounced for a permanent failure (temporary
+    // failures stay status=deferred), so an unclassifiable bounce is hard,
+    // not soft.
+    if lower.contains("status=bounced") {
+        Some("hard")
     } else {
         None
     }
@@ -1768,4 +1877,61 @@ mod tests {
         let line = "status=bounced out of office auto-reply";
         assert_eq!(parse_bounce_kind(line), None);
     }
+    #[test]
+    fn test_real_postfix_hard_bounce_550_5_1_1() {
+        let line = "2027-01-01T20:55:04.369991+06:00 s postfix/smtp[1234]: 04B10C54C7: to=<gone@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=0.77, delays=0.59/0.08/0.11/0, dsn=5.1.1, status=bounced (host mx.recipient.example[192.0.2.1] said: 550 5.1.1 <gone@recipient.example>: Recipient address rejected: User unknown in virtual mailbox table (in reply to RCPT TO command))";
+        assert_eq!(parse_bounce_kind(line), Some("hard"));
+    }
+
+    #[test]
+    fn test_real_postfix_hard_bounce_dsn_5_4_4_domain_not_found() {
+        // The dominant live bounce shape: DNS host/domain not found.
+        let line = "2026-12-27T00:20:03.787480+06:00 s postfix/smtp[1221223]: 04B10C54C7: to=<root@s.dev.com>, orig_to=<root>, relay=none, delay=0.77, delays=0.59/0.08/0.11/0, dsn=5.4.4, status=bounced (Host or domain name not found. Name service error for name=s.dev.com type=AAAA: Host not found)";
+        assert_eq!(parse_bounce_kind(line), Some("hard"));
+    }
+
+    #[test]
+    fn test_real_postfix_policy_bounce_dsn_5_7_1() {
+        let line = "2027-01-01T20:55:04+06:00 s postfix/smtp[1234]: ABC123DEF4: to=<u@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=5.7.1, status=bounced (host mx.recipient.example said: 554 5.7.1 Service unavailable; Client host blocked using zen.spamhaus.org)";
+        assert_eq!(parse_bounce_kind(line), Some("policy"));
+    }
+
+    #[test]
+    fn test_real_postfix_soft_bounce_queue_expired_dsn_4_4_7() {
+        let line = "2027-01-01T20:55:04+06:00 s postfix/smtp[1234]: ABC123DEF4: to=<u@recipient.example>, relay=none, delay=432000, delays=432000/0/0/0, dsn=4.4.7, status=bounced (delivery temporarily suspended: connect to mx.recipient.example[192.0.2.1]:25: Connection timed out)";
+        assert_eq!(parse_bounce_kind(line), Some("soft"));
+    }
+
+    #[test]
+    fn test_bounce_sender_is_qmgr_from_not_recipient() {
+        let mut tracker = SenderDomainTracker::default();
+        tracker.observe("2027-01-01T20:55:03+06:00 s postfix/qmgr[1221223]: 04B10C54C7: from=<alice@sender.example>, size=596, nrcpt=1 (queue active)");
+        let bounce = "2027-01-01T20:55:04+06:00 s postfix/smtp[1234]: 04B10C54C7: to=<gone@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=0.77, delays=0.59/0.08/0.11/0, dsn=5.1.1, status=bounced (host mx said: 550 5.1.1 User unknown)";
+        assert_eq!(tracker.sender_domain(bounce).as_deref(), Some("sender.example"));
+        // Unknown queue id: unattributed, never the recipient domain.
+        let orphan = bounce.replace("04B10C54C7", "FFFFFFFFFF");
+        assert_eq!(tracker.sender_domain(&orphan), None);
+        // After `removed`, a recycled queue id must not inherit the sender.
+        tracker.observe("2027-01-01T20:55:05+06:00 s postfix/qmgr[1221223]: 04B10C54C7: removed");
+        assert_eq!(tracker.sender_domain(bounce), None);
+    }
+
+    #[test]
+    fn test_null_sender_dsn_is_unattributed() {
+        let mut tracker = SenderDomainTracker::default();
+        tracker.observe("2027-01-01T20:55:03+06:00 s postfix/qmgr[1]: ABC123DEF4: from=<>, size=596, nrcpt=1 (queue active)");
+        assert_eq!(
+            extract_sender_domain_from_line("postfix/qmgr[1]: ABC123DEF4: from=<>, size=1"),
+            None
+        );
+    }
+
+    #[test]
+    fn test_log_timestamp_iso_and_classic() {
+        let iso = log_timestamp("2027-01-01T20:55:04.369991+06:00 s postfix/smtp[1]: X").unwrap();
+        assert_eq!(iso.format("%Y-%m-%dT%H:%M:%SZ").to_string(), "2027-01-01T14:55:04Z");
+        assert!(log_timestamp("Jan  1 20:55:01 s postfix/smtp[1]: X").is_some());
+        assert!(log_timestamp("not a log line").is_none());
+    }
+
 }

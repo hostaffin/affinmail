@@ -290,6 +290,76 @@ pub async fn set_mailbox_password(
     Ok(Json(json!({ "status": "success" })))
 }
 
+/// DELETE /api/v1/domain/mailboxes/{id} — own-domain mailboxes only.
+/// Session-only (an API key cannot delete mailboxes). A mailbox belonging
+/// to another domain is a 404, never a leak. The domain owner's own
+/// mailbox cannot be deleted here, so the Workspace Admin login address
+/// cannot be removed by accident. DB removal follows the admin delete
+/// pattern; the maildir under /var/mail/vhosts is removed best-effort
+/// (the backend may lack permission, in which case the mailbox is still
+/// gone from the DB and `maildir_removed` reports false).
+pub async fn delete_mailbox(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let db_id = id
+        .strip_prefix("mb_")
+        .and_then(|s| s.parse::<i32>().ok())
+        .ok_or_else(|| err(404, "Mailbox not found"))?;
+    let client = crate::provision_db::connect_db().await.map_err(db_err)?;
+    let mailbox = crate::provision_db::get_mailbox(&client, db_id)
+        .await
+        .map_err(db_err)?
+        .filter(|m| m.domain_id == Some(c.domain_id))
+        .ok_or_else(|| err(404, "Mailbox not found"))?;
+    let owner = crate::domain_panel::owner_email(&client, c.domain_id).await;
+    if mailbox.email.eq_ignore_ascii_case(&c.email)
+        || owner
+            .as_deref()
+            .is_some_and(|o| mailbox.email.eq_ignore_ascii_case(o))
+    {
+        return Err(err(
+            403,
+            "The domain owner mailbox cannot be deleted from Workspace Admin",
+        ));
+    }
+    crate::provision_db::delete_mailbox(&client, mailbox.id)
+        .await
+        .map_err(db_err)?;
+    // Best-effort maildir cleanup, strictly inside this domain's vhost dir.
+    let maildir_removed = match mailbox.email.split_once('@') {
+        Some((local, domain))
+            if domain.eq_ignore_ascii_case(&c.domain)
+                && !local.is_empty()
+                && !local.contains('/')
+                && !local.contains('\\')
+                && !local.contains("..") =>
+        {
+            let path = format!("/var/mail/vhosts/{}/{}", c.domain, local);
+            match std::fs::remove_dir_all(&path) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                Err(e) => {
+                    eprintln!(
+                        "WARNING: mailbox {} deleted from DB but maildir {} not removed: {}",
+                        mailbox.email, path, e
+                    );
+                    false
+                }
+            }
+        }
+        _ => false,
+    };
+    Ok(Json(json!({
+        "status": "success",
+        "deleted": format!("mb_{}", mailbox.id),
+        "email": mailbox.email,
+        "maildir_removed": maildir_removed,
+    })))
+}
+
 /// GET /api/v1/domain/aliases
 pub async fn list_aliases(
     State(state): State<AppState>,
@@ -543,7 +613,7 @@ pub async fn admin_set_owner(
 /// selector "affin"; the key file is /var/lib/rspamd/dkim/<domain>.affin.key.
 /// This is the selector the customer must publish and the one mail validates
 /// against, so it is NOT configurable per request.
-const DKIM_LIVE_SELECTOR: &str = "affin";
+pub(crate) const DKIM_LIVE_SELECTOR: &str = "affin";
 
 /// Real DNS TXT lookup over Google DoH. `Err` means the resolver could not be
 /// reached (state unknown); `Ok(empty)` means the name has no TXT (missing).
@@ -577,7 +647,7 @@ fn txt_bare(v: &str) -> String {
 /// never any other domain's. The public key is derived from that live file so
 /// the advertised record always matches what Rspamd signs with. The private
 /// key is never placed in the returned JSON.
-async fn dkim_state_value(domain: &str) -> Value {
+pub(crate) async fn dkim_state_value(domain: &str) -> Value {
     let selector = DKIM_LIVE_SELECTOR;
     let pem = crate::security_keys::read_dkim_key_file(domain, selector).unwrap_or_default();
     let public_key = if pem.trim().is_empty() {
@@ -638,31 +708,32 @@ pub async fn dkim_state(
     Ok(Json(dkim_state_value(&c.domain).await))
 }
 
-/// POST /api/v1/domain/dkim/rotate — install a fresh DKIM key for the caller's
-/// OWN domain. Idempotent intent: when no key exists this is the enable, when
-/// one exists it rotates. The new key is written atomically over the live
-/// `affin` file; the old key is never removed first, so the domain is never
-/// left unsigned. Session only.
-pub async fn dkim_rotate(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<impl IntoResponse, ApiErr> {
-    let c = ctx(&state, &headers, false).await?;
-
+/// Install a fresh DKIM key for `domain` on the live Rspamd path: generate,
+/// write the dated-selector file, atomically replace the live `affin` key
+/// (/var/lib/rspamd/dkim/<domain>.affin.key), then mirror into the parallel
+/// `domains` table. Shared by the Workspace Admin rotate below and the
+/// Server Admin rotate (security.rs) so both panels drive the same signer.
+/// Idempotent intent: when no key exists this is the enable, when one exists
+/// it rotates. The old key is never removed first, so the domain is never
+/// left unsigned. The returned JSON is `dkim_state_value` plus status/note;
+/// the private key is never placed in it.
+pub(crate) async fn rotate_dkim_key(domain: &str) -> Result<Value, String> {
     // 1. Generate the new keypair. Nothing is touched yet.
-    let key = crate::security_keys::generate_dkim_keypair(&c.domain, "affinmail");
+    let key = crate::security_keys::generate_dkim_keypair(domain, "affinmail");
     if key.private_key_pem.trim().is_empty() || key.public_key.is_empty() {
-        return Err(err(500, "DKIM key generation failed — the existing key was left in place"));
+        return Err(
+            "DKIM key generation failed — the existing key was left in place".to_string(),
+        );
     }
 
     // 2. Write the dated-selector file under its own (new) name.
-    crate::security_keys::write_dkim_key_file(&c.domain, &key.selector, &key.private_key_pem)
-        .map_err(|e| err(500, format!("failed to install DKIM key: {e}")))?;
+    crate::security_keys::write_dkim_key_file(domain, &key.selector, &key.private_key_pem)
+        .map_err(|e| format!("failed to install DKIM key: {e}"))?;
 
     // 3. Atomically replace the live `affin` key. Until this succeeds the old
     //    key is still the one Rspamd signs with.
-    crate::security_keys::write_dkim_key_file(&c.domain, DKIM_LIVE_SELECTOR, &key.private_key_pem)
-        .map_err(|e| err(500, format!("failed to install live DKIM key: {e}")))?;
+    crate::security_keys::write_dkim_key_file(domain, DKIM_LIVE_SELECTOR, &key.private_key_pem)
+        .map_err(|e| format!("failed to install live DKIM key: {e}"))?;
 
     // 4. Mirror into the parallel `domains` table so the admin panel agrees.
     //    Best-effort: the key is already live, so a mirror failure must not
@@ -672,23 +743,34 @@ pub async fn dkim_rotate(
             Ok(client) => {
                 if let Err(e) = crate::provision_db::upsert_domain_dkim(
                     &client,
-                    &c.domain,
+                    domain,
                     &key.selector,
                     &key.public_key,
                     &key.private_key_pem,
                 )
                 .await
                 {
-                    eprintln!("WARNING: DKIM key installed for {} but domains mirror failed: {}", c.domain, e);
+                    eprintln!("WARNING: DKIM key installed for {} but domains mirror failed: {}", domain, e);
                 }
             }
-            Err(e) => eprintln!("WARNING: DKIM key installed for {} but DB connect failed: {}", c.domain, e),
+            Err(e) => eprintln!("WARNING: DKIM key installed for {} but DB connect failed: {}", domain, e),
         }
     }
 
-    let mut body = dkim_state_value(&c.domain).await;
+    let mut body = dkim_state_value(domain).await;
     body["status"] = json!("success");
     body["note"] = json!("Publish the TXT record below at your DNS provider. Verification is live and will turn verified once it propagates.");
+    Ok(body)
+}
+
+/// POST /api/v1/domain/dkim/rotate — install a fresh DKIM key for the caller's
+/// OWN domain (see `rotate_dkim_key`). Session only.
+pub async fn dkim_rotate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiErr> {
+    let c = ctx(&state, &headers, false).await?;
+    let body = rotate_dkim_key(&c.domain).await.map_err(|e| err(500, e))?;
     Ok(Json(body))
 }
 

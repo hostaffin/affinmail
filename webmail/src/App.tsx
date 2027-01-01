@@ -1,21 +1,15 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { Columns2, X } from 'lucide-react';
 import { HeaderBar } from './components/HeaderBar';
 import { NavigationSidebar } from './components/NavigationSidebar';
 import { ActionToolbar } from './components/ActionToolbar';
 import { EmailThreadList } from './components/EmailThreadList';
 import { ConversationView } from './components/ConversationView';
-import { DockedComposeModal, ComposePayload } from './components/DockedComposeModal';
+import type { ComposePayload } from './components/DockedComposeModal';
 import { ToastAlert, ToastMessage } from './components/ToastAlert';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { AdminPanel } from './components/AdminPanel';
 import { SplashScreen } from './components/SplashScreen';
 import { Login } from './components/Login';
-import { CalendarView } from './components/CalendarView';
-import { ContactsView } from './components/ContactsView';
-import { SettingsView } from './components/SettingsView';
-import { ImportView } from './components/ImportView';
-import { ScheduledView } from './components/ScheduledView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { navigate, parsePath, useRoute } from './lib/router';
 import { EmailMessage, EmailThread, MailboxFolderId, PlanQuota, UserProfile } from './types';
@@ -27,6 +21,7 @@ import {
   deleteMailbox,
   destroyEmail,
   discardDraft,
+  fetchBlobFile,
   getAuth,
   getEmails,
   getQuota,
@@ -55,6 +50,37 @@ import {
 import { formatScheduleLabel, toRfc3339 } from './lib/scheduleTime';
 import { apiErrorMessage } from './lib/adminApi';
 import { folderQueryScope, LatestRequest } from './lib/threadQuery';
+
+// Code-split surfaces: the Server Admin panel (with ClientPanel), the
+// composer (TipTap editor) and the secondary views are not part of the
+// first webmail paint, so they load as separate chunks on first open.
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel }))
+);
+const DockedComposeModal = lazy(() =>
+  import('./components/DockedComposeModal').then((m) => ({ default: m.DockedComposeModal }))
+);
+const CalendarView = lazy(() =>
+  import('./components/CalendarView').then((m) => ({ default: m.CalendarView }))
+);
+const ContactsView = lazy(() =>
+  import('./components/ContactsView').then((m) => ({ default: m.ContactsView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const ImportView = lazy(() =>
+  import('./components/ImportView').then((m) => ({ default: m.ImportView }))
+);
+const ScheduledView = lazy(() =>
+  import('./components/ScheduledView').then((m) => ({ default: m.ScheduledView }))
+);
+
+const ViewFallback: React.FC = () => (
+  <div className="flex-1 flex items-center justify-center p-6 text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+    Loading…
+  </div>
+);
 
 /** Stalwart has no inbox category tabbing; everything lives in Primary. */
 const CATEGORY: EmailThread['category'] = 'primary';
@@ -367,6 +393,7 @@ export const App: React.FC = () => {
   const [composeInitialSubject, setComposeInitialSubject] = useState<string | undefined>(undefined);
   const [composeInitialBody, setComposeInitialBody] = useState<string | undefined>(undefined);
   const [composeInitialHtml, setComposeInitialHtml] = useState<string | undefined>(undefined);
+  const [composeInitialAttachments, setComposeInitialAttachments] = useState<File[] | undefined>(undefined);
   const [composeDraftId, setComposeDraftId] = useState<string | undefined>(undefined);
   const isComposeOpenRef = useRef(false);
 
@@ -828,6 +855,26 @@ export const App: React.FC = () => {
     patchServer([threadId], keywords({ $snoozed: true }), (t) => ({ ...t, labels: Array.from(new Set([...t.labels, 'snoozed'])) }), 'Conversation snoozed until tomorrow 8:00 AM');
   };
 
+  /** Download a message's attachments as Files so the composer can
+   * re-attach them (forward, resumed draft). Failures are counted, not
+   * fatal: the composer still opens with whatever arrived. */
+  const fetchMessageAttachments = async (
+    message?: EmailMessage
+  ): Promise<{ files: File[]; failed: number }> => {
+    const atts = message?.attachments ?? [];
+    if (!atts.length) return { files: [], failed: 0 };
+    const settled = await Promise.allSettled(
+      atts.map((a) => fetchBlobFile(a.blobId ?? a.id, a.name, a.type))
+    );
+    const files: File[] = [];
+    let failed = 0;
+    for (const r of settled) {
+      if (r.status === 'fulfilled') files.push(r.value);
+      else failed += 1;
+    }
+    return { files, failed };
+  };
+
   const openDraft = async (thread: EmailThread) => {
     try {
       const [full] = await getEmails([thread.emailId ?? thread.id]);
@@ -838,6 +885,14 @@ export const App: React.FC = () => {
       setComposeInitialSubject(message.subject || undefined);
       setComposeInitialBody(message.bodyText ?? message.bodyHtml ?? '');
       setComposeInitialHtml(message.bodyHtml || undefined);
+      const { files, failed } = await fetchMessageAttachments(message);
+      setComposeInitialAttachments(files.length ? files : undefined);
+      if (failed) {
+        addToast(
+          `${failed} draft attachment${failed === 1 ? '' : 's'} could not be loaded`,
+          'error'
+        );
+      }
       setComposeDraftId(full.id);
       setIsComposeOpen(true);
     } catch (err) {
@@ -1094,14 +1149,34 @@ export const App: React.FC = () => {
       .catch((err) => addToast(err instanceof Error ? err.message : 'Reply failed', 'error'));
   };
 
-  const handleForward = (thread: EmailThread) => {
-    const original = thread.messages?.[0]?.bodyText ?? thread.snippet;
+  const handleForward = async (thread: EmailThread) => {
+    // Forward the latest message in the thread, with its attachments.
+    let message = thread.messages?.[thread.messages.length - 1];
+    if (!message) {
+      try {
+        const [full] = await getEmails([thread.emailId ?? thread.id]);
+        if (full) message = toMessage(full);
+      } catch {
+        // Body/attachment fetch is best-effort; forward the preview text.
+      }
+    }
+    const original = message?.bodyText ?? thread.snippet;
+    const { files, failed } = await fetchMessageAttachments(message);
     setComposeInitialTo(undefined);
     setComposeInitialCc(undefined);
     setComposeInitialHtml(undefined);
+    setComposeInitialAttachments(files.length ? files : undefined);
     setComposeInitialSubject(`Fwd: ${thread.subject}`);
-    setComposeInitialBody(`\n\n---------- Forwarded message ----------\nFrom: ${thread.senderName} <${thread.senderEmail}>\nSubject: ${thread.subject}\n\n${original}`);
+    setComposeInitialBody(
+      `\n\n---------- Forwarded message ----------\nFrom: ${message?.senderName ?? thread.senderName} <${message?.senderEmail ?? thread.senderEmail}>\nSubject: ${thread.subject}\n\n${original}`
+    );
     setIsComposeOpen(true);
+    if (failed) {
+      addToast(
+        `${failed} attachment${failed === 1 ? '' : 's'} could not be attached to the forward`,
+        'error'
+      );
+    }
   };
 
   const handleComposeTo = (email: string) => {
@@ -1110,6 +1185,7 @@ export const App: React.FC = () => {
     setComposeInitialSubject(undefined);
     setComposeInitialBody(undefined);
     setComposeInitialHtml(undefined);
+    setComposeInitialAttachments(undefined);
     setIsComposeOpen(true);
   };
 
@@ -1273,6 +1349,7 @@ export const App: React.FC = () => {
   if (isAdminMode) {
     return (
       <div className="h-dvh w-full overflow-hidden bg-base-100">
+        <Suspense fallback={<ViewFallback />}>
         <AdminPanel
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -1281,6 +1358,7 @@ export const App: React.FC = () => {
           }}
           onNotify={addToast}
         />
+        </Suspense>
         <ToastAlert toasts={toasts} onDismiss={removeToast} />
 
         <ConfirmDialog
@@ -1423,6 +1501,7 @@ export const App: React.FC = () => {
 
         {/* Central Content Area (Gmail Rounded Card) */}
         <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[var(--border)] dark:border-[var(--border)]">
+          <Suspense fallback={<ViewFallback />}>
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />
           ) : view === 'contacts' ? (
@@ -1598,10 +1677,13 @@ export const App: React.FC = () => {
           )}
             </>
           )}
+          </Suspense>
         </main>
       </div>
 
-      {/* 3. Docked Compose Window */}
+      {/* 3. Docked Compose Window (chunk loads on first open) */}
+      {isComposeOpen && (
+      <Suspense fallback={null}>
       <DockedComposeModal
         isOpen={isComposeOpen}
         onClose={() => {
@@ -1612,6 +1694,7 @@ export const App: React.FC = () => {
           setComposeInitialSubject(undefined);
           setComposeInitialBody(undefined);
           setComposeInitialHtml(undefined);
+          setComposeInitialAttachments(undefined);
           setComposeDraftId(undefined);
         }}
         onSend={handleSendCompose}
@@ -1634,8 +1717,11 @@ export const App: React.FC = () => {
         initialSubject={composeInitialSubject}
         initialBody={composeInitialBody}
         initialHtml={composeInitialHtml}
+        initialAttachments={composeInitialAttachments}
         initialDraftId={composeDraftId}
       />
+      </Suspense>
+      )}
 
       {/* 4. Alert Toasts */}
       <ToastAlert toasts={toasts} onDismiss={removeToast} />

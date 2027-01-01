@@ -66,20 +66,32 @@ impl Trigger {
 }
 
 impl DomainStats {
+    /// Delivery attempts in the window: delivered + bounced. Rates are
+    /// computed over attempts, not deliveries alone — a domain whose mail
+    /// *all* bounces has sent=0 and must not read as a 0% bounce rate.
+    pub fn attempts(&self) -> i64 {
+        self.sent + self.hard_bounces + self.soft_bounces + self.policy_bounces
+    }
+
     /// Evaluate the trigger(s) for a single domain.
     ///
     /// Thresholds (F-052 plan): hard bounce rate > 5%,
-    /// complaint rate > 0.3%, IP blacklisted.
+    /// complaint rate > 0.3%, IP blacklisted. Rate triggers also need a
+    /// minimum sample (20 attempts in 24h): 1 hard bounce out of 2 attempts
+    /// is 50% arithmetically but is not evidence to suspend a domain.
+    /// Rates are compared unrounded (5.04% must trigger; rounding to 5.0
+    /// first silently disabled the threshold just above it).
     pub fn triggered(&self) -> Vec<Trigger> {
+        const MIN_ATTEMPTS: i64 = 20;
         let mut out = Vec::new();
-        if self.bounce_rate_pct > 5.0 {
+        if self.attempts() >= MIN_ATTEMPTS && self.bounce_rate_pct > 5.0 {
             out.push(Trigger::HardBounce {
                 hard_bounce_rate: self.bounce_rate_pct,
                 hard_bounces: self.hard_bounces,
                 sent: self.sent,
             });
         }
-        if self.complaint_rate_pct > 0.3 {
+        if self.attempts() >= MIN_ATTEMPTS && self.complaint_rate_pct > 0.3 {
             out.push(Trigger::Complaint {
                 complaint_rate: self.complaint_rate_pct,
                 abuse_bounces: self.abuse_bounces,
@@ -116,100 +128,75 @@ pub fn is_manual_review_only(prior_suspension_count: i32) -> bool {
     prior_suspension_count >= 2
 }
 
-fn round1(x: f64) -> f64 {
-    (x * 10.0).round() / 10.0
-}
-
 /// Compute per-domain DomainStats from raw mail.log data over a 24h window.
 ///
 /// Uses the F-051 classifier (parse_bounce_kind) for bounce classification
-/// (hard/soft/policy/abuse) and counts sent events per domain.
-/// `domain_names` provides the set of domains to include (even with zero activity).
-/// `blacklist_by_domain` maps domain -> its IP blacklist state.
+/// (hard/soft/policy/abuse) and counts delivered events per *sender* domain.
+/// Postfix delivery lines carry only the recipient (`to=<...>`); the sender
+/// comes from the `postfix/qmgr[...]: <queue-id>: from=<sender>` line for
+/// the same queue id (see stats::SenderDomainTracker). Attributing a bounce
+/// to the recipient domain — the old behaviour — could never suspend the
+/// domain actually sending bad mail. Lines whose sender cannot be resolved
+/// (queue id not in the log, null DSN sender) are skipped, never guessed.
+///
+/// Only `domain_names` are reported: a non-hosted sender domain appearing in
+/// the log (system mail, inbound senders) must not be evaluated for
+/// suspension. `blacklist_by_domain` maps domain -> its IP blacklist state.
 pub fn compute_domain_stats(
     mail_log: &str,
     domain_names: &[String],
     blacklist_by_domain: &HashMap<String, BlacklistInfo>,
 ) -> Vec<DomainStats> {
+    // lowercased name -> name as supplied (log sender domains are lowercased)
+    let wanted: HashMap<String, String> = domain_names
+        .iter()
+        .map(|d| (d.trim().to_lowercase(), d.clone()))
+        .collect();
     let mut sent_per_domain: HashMap<String, i64> = HashMap::new();
     let mut bounce_counts: HashMap<(String, &'static str), i64> = HashMap::new();
-
-    let lines: Vec<&str> = mail_log.lines().collect();
+    let mut tracker = crate::stats::SenderDomainTracker::default();
     let since = chrono::Utc::now() - chrono::Duration::hours(24);
 
-    for line in &lines {
-        let ts = line.split_whitespace().next();
-        let within_window = match ts {
-            Some(t) => {
-                if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(t) {
-                    dt.with_timezone(&chrono::Utc) >= since
-                } else {
-                    true
-                }
-            }
-            None => true,
-        };
+    for line in mail_log.lines() {
+        // Observe sender lines even outside the window: the qmgr line can
+        // precede the window while its delivery lines fall inside it.
+        tracker.observe(line);
+        let within_window = crate::stats::log_timestamp(line)
+            .map(|dt| dt >= since && dt <= chrono::Utc::now() + chrono::Duration::hours(1))
+            .unwrap_or(false);
         if !within_window {
             continue;
         }
-
-        if line.contains("status=sent") {
-            if let Some(recipient) = crate::stats::extract_first_recipient(line) {
-                if let Some(dom) = crate::stats::addr_domain(&recipient) {
-                    *sent_per_domain.entry(dom).or_insert(0) += 1;
-                }
-            }
+        let is_sent = line.contains("status=sent");
+        let is_bounced = line.contains("status=bounced");
+        if !is_sent && !is_bounced {
+            continue;
         }
-
-        if line.contains("status=bounced") {
+        let Some(sender) = tracker.sender_domain(line) else { continue };
+        let Some(dom) = wanted.get(&sender) else { continue };
+        if is_sent {
+            *sent_per_domain.entry(dom.clone()).or_insert(0) += 1;
+        }
+        if is_bounced {
             if let Some(kind) = parse_bounce_kind(line) {
-                if let Some(dom) = crate::stats::extract_domain_from_line(line) {
-                    *bounce_counts.entry((dom, kind)).or_insert(0) += 1;
-                }
+                *bounce_counts.entry((dom.clone(), kind)).or_insert(0) += 1;
             }
         }
-    }
-
-    // Collect all domains to include
-    let mut all_domains: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for d in domain_names {
-        all_domains.insert(d.clone());
-    }
-    for (d, _) in &sent_per_domain {
-        all_domains.insert(d.clone());
-    }
-    for ((d, _), _) in &bounce_counts {
-        all_domains.insert(d.clone());
     }
 
     let mut out = Vec::new();
-    for dom in all_domains {
-        let sent = *sent_per_domain.get(&dom).unwrap_or(&0);
-
-        let mut hard = 0i64;
-        let mut soft = 0i64;
-        let mut policy = 0i64;
-        let mut abuse = 0i64;
-
-        for ((d, k), count) in &bounce_counts {
-            if d == &dom {
-                match *k {
-                    "hard" => hard += *count,
-                    "soft" => soft += *count,
-                    "policy" => policy += *count,
-                    "abuse" => abuse += *count,
-                    _ => {}
-                }
-            }
-        }
-
-        let sent_f = sent as f64;
-        let hard_f = hard as f64;
-        let abuse_f = abuse as f64;
-
-        let bounce_rate = if sent_f > 0.0 { hard_f / sent_f * 100.0 } else { 0.0 };
-        let complaint_rate = if sent_f > 0.0 { abuse_f / sent_f * 100.0 } else { 0.0 };
-
+    for dom in domain_names {
+        let sent = *sent_per_domain.get(dom).unwrap_or(&0);
+        let count = |kind: &str| {
+            *bounce_counts.get(&(dom.clone(), kind)).unwrap_or(&0)
+        };
+        let (hard, soft, policy, abuse) =
+            (count("hard"), count("soft"), count("policy"), count("abuse"));
+        // Denominator is attempts (delivered + bounced), unrounded: see
+        // DomainStats::attempts / triggered().
+        let attempts = (sent + hard + soft + policy) as f64;
+        let bounce_rate = if attempts > 0.0 { hard as f64 / attempts * 100.0 } else { 0.0 };
+        let complaint_rate = if attempts > 0.0 { abuse as f64 / attempts * 100.0 } else { 0.0 };
         out.push(DomainStats {
             domain: dom.clone(),
             sent,
@@ -217,12 +204,11 @@ pub fn compute_domain_stats(
             soft_bounces: soft,
             policy_bounces: policy,
             abuse_bounces: abuse,
-            blacklist: blacklist_by_domain.get(&dom).cloned().unwrap_or_default(),
-            bounce_rate_pct: round1(bounce_rate),
-            complaint_rate_pct: round1(complaint_rate),
+            blacklist: blacklist_by_domain.get(dom).cloned().unwrap_or_default(),
+            bounce_rate_pct: bounce_rate,
+            complaint_rate_pct: complaint_rate,
         });
     }
-
     out
 }
 
@@ -239,8 +225,8 @@ mod tests {
             policy_bounces: 0,
             abuse_bounces: abuse,
             blacklist,
-            bounce_rate_pct: if sent > 0 { hard as f64 / sent as f64 * 100.0 } else { 0.0 },
-            complaint_rate_pct: if sent > 0 { abuse as f64 / sent as f64 * 100.0 } else { 0.0 },
+            bounce_rate_pct: if sent + hard > 0 { hard as f64 / (sent + hard) as f64 * 100.0 } else { 0.0 },
+            complaint_rate_pct: if sent + hard > 0 { abuse as f64 / (sent + hard) as f64 * 100.0 } else { 0.0 },
         }
     }
 
@@ -357,11 +343,12 @@ mod tests {
     fn test_compute_domain_stats_wires_blacklist_info() {
         let mut bl = HashMap::new();
         bl.insert("example.com".to_string(), blacklisted("198.51.100.7", 2.5));
-        let stats = compute_domain_stats(
-            "2026-12-03T00:00:00+00:00 status=sent to = [\"u@example.com\"]",
-            &["example.com".to_string()],
-            &bl,
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let log = format!(
+            "{now} s postfix/qmgr[1]: ABC123DEF4: from=<u@example.com>, size=100, nrcpt=1 (queue active)\n\
+             {now} s postfix/smtp[2]: ABC123DEF4: to=<x@other.example>, relay=mx.other.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=2.0.0, status=sent (250 OK)\n"
         );
+        let stats = compute_domain_stats(&log, &["example.com".to_string()], &bl);
         assert_eq!(stats.len(), 1);
         assert!(stats[0].blacklist.blacklisted);
         assert_eq!(stats[0].blacklist.ip.as_deref(), Some("198.51.100.7"));
@@ -369,22 +356,87 @@ mod tests {
 
     #[test]
     fn test_compute_domain_stats_hard_bounce_over_threshold() {
-        // 6 hard bounces out of 100 sent = 6% > 5%. Timestamps are anchored to
-        // now so the 24h window in compute_domain_stats keeps them regardless
-        // of when the suite runs.
+        // Real Postfix shape: sender only on the qmgr from=<> line, recipient
+        // on the smtp delivery lines. 100 delivered + 6 hard bounces =
+        // 6/106 attempts = 5.7% > 5%. Timestamps anchored to now so the 24h
+        // window keeps them whenever the suite runs.
         let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let mut log = String::new();
-        for _ in 0..100 {
-            log.push_str(&format!("{now} status=sent to = [\"u@example.com\"]\n"));
-        }
-        for _ in 0..6 {
+        for i in 0..100 {
             log.push_str(&format!(
-                "{now} to=<u@example.com> status=bounced 550 user unknown\n"
+                "{now} s postfix/qmgr[1]: {i:010X}: from=<alice@example.com>, size=100, nrcpt=1 (queue active)\n"
+            ));
+            log.push_str(&format!(
+                "{now} s postfix/smtp[2]: {i:010X}: to=<bob@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=2.0.0, status=sent (250 2.0.0 Ok)\n"
+            ));
+        }
+        for i in 100..106 {
+            log.push_str(&format!(
+                "{now} s postfix/qmgr[1]: {i:010X}: from=<alice@example.com>, size=100, nrcpt=1 (queue active)\n"
+            ));
+            log.push_str(&format!(
+                "{now} s postfix/smtp[2]: {i:010X}: to=<gone@recipient.example>, relay=mx.recipient.example[192.0.2.1]:25, delay=1, delays=0/0/1/0, dsn=5.1.1, status=bounced (host mx.recipient.example said: 550 5.1.1 <gone@recipient.example>: Recipient address rejected: User unknown)\n"
             ));
         }
         let stats = compute_domain_stats(&log, &["example.com".to_string()], &HashMap::new());
+        assert_eq!(stats.len(), 1);
+        assert_eq!(stats[0].sent, 100);
+        assert_eq!(stats[0].hard_bounces, 6);
         let t = stats[0].triggered();
         assert!(t.iter().any(|x| matches!(x, Trigger::HardBounce { .. })));
+    }
+
+    #[test]
+    fn test_bounce_attributed_to_sender_not_recipient_domain() {
+        // The recipient domain is hosted, the sender is not: nothing may be
+        // counted (or suspended) for the recipient domain.
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let mut log = String::new();
+        for i in 0..30 {
+            log.push_str(&format!(
+                "{now} s postfix/qmgr[1]: {i:010X}: from=<spammer@outside.example>, size=100, nrcpt=1 (queue active)\n"
+            ));
+            log.push_str(&format!(
+                "{now} s postfix/smtp[2]: {i:010X}: to=<gone@recipient.example>, relay=none, delay=1, delays=0/0/1/0, dsn=5.4.4, status=bounced (Host or domain name not found)\n"
+            ));
+        }
+        let stats = compute_domain_stats(&log, &["recipient.example".to_string()], &HashMap::new());
+        assert_eq!(stats[0].hard_bounces, 0);
+        assert!(stats[0].triggered().is_empty());
+    }
+
+    #[test]
+    fn test_all_bounces_no_deliveries_still_triggers() {
+        // sent=0 must not read as a 0% bounce rate.
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let mut log = String::new();
+        for i in 0..30 {
+            log.push_str(&format!(
+                "{now} s postfix/qmgr[1]: {i:010X}: from=<alice@example.com>, size=100, nrcpt=1 (queue active)\n"
+            ));
+            log.push_str(&format!(
+                "{now} s postfix/smtp[2]: {i:010X}: to=<gone@recipient.example>, relay=none, delay=1, delays=0/0/1/0, dsn=5.4.4, status=bounced (Host or domain name not found)\n"
+            ));
+        }
+        let stats = compute_domain_stats(&log, &["example.com".to_string()], &HashMap::new());
+        assert_eq!(stats[0].sent, 0);
+        assert_eq!(stats[0].hard_bounces, 30);
+        assert!(stats[0].triggered().iter().any(|x| matches!(x, Trigger::HardBounce { .. })));
+    }
+
+    #[test]
+    fn test_tiny_sample_does_not_suspend() {
+        // 3/3 hard bounces is 100% but below the 20-attempt minimum sample.
+        let s = domain_stats("example.com", 0, 3, 0, not_blacklisted());
+        assert!(s.triggered().is_empty());
+    }
+
+    #[test]
+    fn test_rate_just_over_threshold_not_rounded_away() {
+        // 5.04% > 5%: comparing a 1-decimal-rounded rate (5.0) missed this.
+        let mut s = domain_stats("example.com", 949, 51, 0, not_blacklisted());
+        s.bounce_rate_pct = 5.04;
+        assert!(s.triggered().iter().any(|x| matches!(x, Trigger::HardBounce { .. })));
     }
 
     #[test]

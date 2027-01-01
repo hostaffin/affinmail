@@ -335,65 +335,242 @@ pub struct RotationPayload {
     pub strategy: String,
 }
 
-/// GET /api/v1/rotation — current strategy per shared pool.
-pub async fn get_rotation(State(state): State<AppState>) -> impl IntoResponse {
-    let pools = state.ip_pools.read().unwrap();
-    // Default strategy: hash-based (reputation stability).
-    let strategies: Vec<Value> = pools
-        .values()
-        .map(|p| {
-            json!({
-                "pool": p.id,
-                "poolName": p.pool_name,
-                "ips": p.ip_addresses,
-                "strategy": "hash-based",
-                "note": "Default — sender-domain hash keeps a domain on one IP for reputation stability."
-            })
-        })
-        .collect();
-    Json(json!({ "pools": strategies }))
+#[derive(Deserialize)]
+pub struct PickPayload {
+    pub sender_domain: String,
+    pub pool: Option<String>,
+    pub strategy: Option<String>,
 }
 
-/// POST /api/v1/rotation — record the strategy chosen for a pool. There is
-/// no live outbound dispatcher in this build, so the strategy is stored and
-/// returned; the honest state is "recorded, applies when outbound routing
-/// reads it".
+const ROTATION_STRATEGIES: [&str; 4] = ["round-robin", "least-used", "weighted", "hash-based"];
+
+/// One eligible outbound IP from PostgreSQL `ip_pools` (active, not
+/// blacklisted), with the live signals the strategies pick on.
+#[derive(Clone)]
+struct RotationIp {
+    ip: String,
+    allocations: i64,
+    reputation: f64,
+}
+
+/// A rotation pool: every eligible `ip_pools` row of one `pool_type`
+/// (`shared` / `dedicated`). The pool id is the pool_type, so the panel's
+/// set/pick calls address a pool that actually exists in the DB.
+#[derive(Clone)]
+struct RotationPool {
+    id: String,
+    name: String,
+    ips: Vec<RotationIp>,
+}
+
+impl RotationPool {
+    fn ip_strings(&self) -> Vec<String> {
+        self.ips.iter().map(|i| i.ip.clone()).collect()
+    }
+    fn json(&self, strategy: &str) -> Value {
+        json!({
+            "pool": self.id,
+            "poolName": self.name,
+            "ips": self.ip_strings(),
+            "strategy": strategy,
+            "note": "IPs are the active, non-blacklisted rows of PostgreSQL ip_pools for this pool type."
+        })
+    }
+}
+
+/// Group flat `ip_pools` rows (pool_type, ip, allocations, reputation) into
+/// pools, preserving the query's pool_type/IP ordering. Pure; unit-tested.
+fn group_rotation_rows(rows: Vec<(String, String, i64, f64)>) -> Vec<RotationPool> {
+    let mut pools: Vec<RotationPool> = Vec::new();
+    for (pool_type, ip, allocations, reputation) in rows {
+        let entry = RotationIp { ip, allocations, reputation };
+        match pools.iter_mut().find(|p| p.id == pool_type) {
+            Some(pool) => pool.ips.push(entry),
+            None => {
+                let name = match pool_type.as_str() {
+                    "shared" => "Shared outbound pool".to_string(),
+                    "dedicated" => "Dedicated outbound pool".to_string(),
+                    other => format!("{other} outbound pool"),
+                };
+                pools.push(RotationPool { id: pool_type, name, ips: vec![entry] });
+            }
+        }
+    }
+    pools
+}
+
+/// Load rotation pools from PostgreSQL `ip_pools`. `None` = DB unavailable
+/// (callers answer 503 / an honest empty list, never invented IPs).
+async fn load_rotation_pools() -> Option<Vec<RotationPool>> {
+    let pg = crate::stats::pg_connect().await?;
+    let rows = pg
+        .query(
+            "SELECT p.pool_type::text, host(p.ip_address),
+                    (SELECT count(*) FROM domains d WHERE d.assigned_ip_id = p.id)::bigint,
+                    p.reputation_score::float8
+             FROM ip_pools p
+             WHERE p.is_active AND NOT p.is_blacklisted
+             ORDER BY p.pool_type::text, p.ip_address",
+            &[],
+        )
+        .await
+        .ok()?;
+    Some(group_rotation_rows(
+        rows.iter()
+            .map(|r| {
+                (
+                    r.get::<_, String>(0),
+                    r.get::<_, String>(1),
+                    r.get::<_, i64>(2),
+                    r.get::<_, f64>(3),
+                )
+            })
+            .collect(),
+    ))
+}
+
+/// Resolve the requested pool; with no pool named, the shared pool is the
+/// rotation default (dedicated IPs belong to one domain, so they are only
+/// picked when named explicitly or when no shared pool exists).
+fn find_rotation_pool<'a>(pools: &'a [RotationPool], want: Option<&str>) -> Option<&'a RotationPool> {
+    match want.map(str::trim).filter(|w| !w.is_empty()) {
+        Some(id) => pools.iter().find(|p| p.id.eq_ignore_ascii_case(id)),
+        None => pools
+            .iter()
+            .find(|p| p.id == "shared")
+            .or_else(|| pools.first()),
+    }
+}
+
+/// The strategy chosen per pool via POST /rotation. There is no
+/// rotation_strategy column in the schema and no live outbound dispatcher
+/// consuming it yet, so the choice is kept in-process: GET /rotation serves
+/// it back and POST /rotation/pick applies it. It resets to the hash-based
+/// default on restart — stated in the API notes, never silently.
+fn rotation_strategies() -> &'static std::sync::Mutex<HashMap<String, String>> {
+    static STORE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    STORE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+fn stored_rotation_strategy(pool: &str) -> String {
+    rotation_strategies()
+        .lock()
+        .unwrap()
+        .get(pool)
+        .cloned()
+        .unwrap_or_else(|| "hash-based".to_string())
+}
+
+/// Stable FNV-1a hash of the sender domain (hash-based / weighted picks).
+fn sender_hash(sender_domain: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in sender_domain.trim().to_lowercase().as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+/// Pick one IP index in `pool` for `sender_domain`. Pure; unit-tested.
+/// least-used = fewest assigned domains, weighted = reputation-weighted
+/// (stable per sender domain), hash-based = stable per sender domain,
+/// round-robin = caller-supplied counter.
+fn pick_rotation_index(
+    strategy: &str,
+    pool: &RotationPool,
+    sender_domain: &str,
+    round_robin_counter: u64,
+) -> usize {
+    let n = pool.ips.len();
+    match strategy {
+        "round-robin" => (round_robin_counter as usize) % n,
+        "least-used" => pool
+            .ips
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, ip)| ip.allocations)
+            .map(|(i, _)| i)
+            .unwrap_or(0),
+        "weighted" => {
+            let total: f64 = pool.ips.iter().map(|ip| ip.reputation.max(0.0)).sum();
+            if total <= 0.0 {
+                return (sender_hash(sender_domain) as usize) % n;
+            }
+            // Map the sender hash into [0, total) so domains spread across
+            // IPs in proportion to reputation, stably per domain.
+            let mut slot = (sender_hash(sender_domain) % 10_000) as f64 / 10_000.0 * total;
+            for (i, ip) in pool.ips.iter().enumerate() {
+                slot -= ip.reputation.max(0.0);
+                if slot < 0.0 {
+                    return i;
+                }
+            }
+            n - 1
+        }
+        _ => (sender_hash(sender_domain) as usize) % n,
+    }
+}
+
+/// GET /api/v1/rotation — pools from PostgreSQL `ip_pools` (grouped by
+/// pool_type) with the strategy currently recorded for each.
+pub async fn get_rotation(State(_state): State<AppState>) -> impl IntoResponse {
+    match load_rotation_pools().await {
+        Some(pools) => {
+            let strategies: Vec<Value> = pools
+                .iter()
+                .map(|p| p.json(&stored_rotation_strategy(&p.id)))
+                .collect();
+            Json(json!({ "pools": strategies, "configured": true }))
+        }
+        None => Json(json!({
+            "pools": [],
+            "configured": false,
+            "note": "PostgreSQL unavailable — rotation pools live in the ip_pools table."
+        })),
+    }
+}
+
+/// POST /api/v1/rotation — record the strategy chosen for a DB pool. The
+/// pool must exist in `ip_pools`; the choice is served back by
+/// GET /rotation and applied by POST /rotation/pick (in-process until an
+/// outbound dispatcher / schema column exists).
 pub async fn set_rotation(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Json(p): Json<RotationPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    if !["round-robin", "least-used", "weighted", "hash-based"].contains(&p.strategy.as_str()) {
+    if !ROTATION_STRATEGIES.contains(&p.strategy.as_str()) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse::new(400, "strategy must be round-robin, least-used, weighted or hash-based")),
         ));
     }
-    let pools = state.ip_pools.read().unwrap();
-    let found = match &p.pool {
-        Some(id) => pools.get(id).map(|x| x.clone()),
-        None => pools.values().next().cloned(),
+    let Some(pools) = load_rotation_pools().await else {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(ErrorResponse::new(503, "PostgreSQL unavailable — rotation pools live in the ip_pools table")),
+        ));
     };
-    drop(pools);
-    let Some(pool) = found else {
+    let Some(pool) = find_rotation_pool(&pools, p.pool.as_deref()) else {
         return Err((
             StatusCode::NOT_FOUND,
             Json(ErrorResponse::new(404, "IP pool not found")),
         ));
     };
-    Ok(Json(json!({
-        "pool": pool.id,
-        "poolName": pool.pool_name,
-        "ips": pool.ip_addresses,
-        "strategy": p.strategy,
-        "status": "recorded",
-        "note": "No live outbound dispatcher in this build: strategy is stored and served back; enforcement lands when outbound routing consumes it."
-    })))
+    rotation_strategies()
+        .lock()
+        .unwrap()
+        .insert(pool.id.clone(), p.strategy.clone());
+    let mut body = pool.json(&p.strategy);
+    body["status"] = json!("recorded");
+    body["note"] = json!("Strategy recorded for this server process: GET /rotation serves it back and POST /rotation/pick applies it. No live outbound dispatcher consumes it yet, and it resets to hash-based on restart.");
+    Ok(Json(body))
 }
 
-/// POST /api/v1/rotation/pick — pick an IP for a sender domain using the
-/// stored strategy. Works fully locally against pool data.
+/// POST /api/v1/rotation/pick — pick an IP for a sender domain from the
+/// DB pool, using the requested strategy or the one recorded for the pool.
 pub async fn pick_rotation(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Json(p): Json<PickPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     if p.sender_domain.trim().is_empty() {
@@ -402,57 +579,53 @@ pub async fn pick_rotation(
             Json(ErrorResponse::new(400, "sender_domain is required")),
         ));
     }
-    let pools = state.ip_pools.read().unwrap();
-    let pool = match &p.pool {
-        Some(id) => pools.get(id).cloned(),
-        None => pools.values().next().cloned(),
+    if let Some(strategy) = p.strategy.as_deref() {
+        if !ROTATION_STRATEGIES.contains(&strategy) {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse::new(400, "strategy must be round-robin, least-used, weighted or hash-based")),
+            ));
+        }
+    }
+    let Some(pools) = load_rotation_pools().await else {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(ErrorResponse::new(503, "PostgreSQL unavailable — rotation pools live in the ip_pools table")),
+        ));
     };
-    drop(pools);
-    let Some(pool) = pool else {
+    let Some(pool) = find_rotation_pool(&pools, p.pool.as_deref()) else {
         return Err((
             StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "No IP pool available")),
+            Json(ErrorResponse::new(
+                404,
+                if p.pool.as_deref().map(str::trim).filter(|w| !w.is_empty()).is_some() {
+                    "IP pool not found"
+                } else {
+                    "No IP pool available"
+                },
+            )),
         ));
     };
-    if pool.ip_addresses.is_empty() {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse::new(409, "Pool has no IP addresses")),
-        ));
-    }
-    let strategy = p.strategy.unwrap_or_else(|| "hash-based".to_string());
-    let idx = match strategy.as_str() {
-        "round-robin" => {
-            // ponytail: process-local counter resets on restart; fine for one-node prototype.
-            use std::sync::atomic::{AtomicU64, Ordering};
-            static RR: AtomicU64 = AtomicU64::new(0);
-            (RR.fetch_add(1, Ordering::Relaxed) as usize) % pool.ip_addresses.len()
-        }
-        "least-used" => 0, // single pool struct has no per-IP counters yet; first IP is the honest least-used
-        "weighted" => 0,   // no per-IP weights stored yet; default weight = all equal
-        _ => {
-            // hash-based: stable FNV-1a of the sender domain
-            let mut h: u64 = 0xcbf29ce484222325;
-            for b in p.sender_domain.trim().to_lowercase().as_bytes() {
-                h ^= *b as u64;
-                h = h.wrapping_mul(0x100000001b3);
-            }
-            (h as usize) % pool.ip_addresses.len()
-        }
-    };
+    let strategy = p
+        .strategy
+        .clone()
+        .unwrap_or_else(|| stored_rotation_strategy(&pool.id));
+    // ponytail: process-local counter resets on restart; fine for one node.
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static RR: AtomicU64 = AtomicU64::new(0);
+    let idx = pick_rotation_index(
+        &strategy,
+        pool,
+        &p.sender_domain,
+        RR.fetch_add(1, Ordering::Relaxed),
+    );
     Ok(Json(json!({
         "senderDomain": p.sender_domain,
         "pool": pool.id,
+        "poolName": pool.name,
         "strategy": strategy,
-        "ip": pool.ip_addresses[idx]
+        "ip": pool.ips[idx].ip
     })))
-}
-
-#[derive(Deserialize)]
-pub struct PickPayload {
-    pub sender_domain: String,
-    pub pool: Option<String>,
-    pub strategy: Option<String>,
 }
 
 /* ---------------------------------------------------------------- */
@@ -1278,3 +1451,64 @@ pub async fn roles() -> impl IntoResponse {
 /// Unused placeholder so Query import is not flagged when templates change.
 #[allow(dead_code)]
 fn _unused(_q: Query<HashMap<String, String>>) {}
+
+#[cfg(test)]
+mod rotation_tests {
+    use super::{
+        find_rotation_pool, group_rotation_rows, pick_rotation_index, rotation_strategies,
+        stored_rotation_strategy,
+    };
+
+    fn pools() -> Vec<super::RotationPool> {
+        group_rotation_rows(vec![
+            ("dedicated".into(), "203.0.113.50".into(), 1, 9.0),
+            ("shared".into(), "203.0.113.10".into(), 7, 10.0),
+            ("shared".into(), "203.0.113.11".into(), 2, 5.0),
+        ])
+    }
+
+    #[test]
+    fn groups_db_rows_by_pool_type() {
+        let pools = pools();
+        assert_eq!(pools.len(), 2);
+        let shared = pools.iter().find(|p| p.id == "shared").unwrap();
+        assert_eq!(shared.name, "Shared outbound pool");
+        assert_eq!(shared.ip_strings(), vec!["203.0.113.10", "203.0.113.11"]);
+    }
+
+    #[test]
+    fn default_pool_is_shared_named_pool_is_exact() {
+        let pools = pools();
+        assert_eq!(find_rotation_pool(&pools, None).unwrap().id, "shared");
+        assert_eq!(find_rotation_pool(&pools, Some("dedicated")).unwrap().id, "dedicated");
+        assert!(find_rotation_pool(&pools, Some("nope")).is_none());
+    }
+
+    #[test]
+    fn pick_strategies_use_db_signals() {
+        let pools = pools();
+        let shared = find_rotation_pool(&pools, None).unwrap();
+        // least-used: .11 carries 2 domains vs .10's 7.
+        assert_eq!(pick_rotation_index("least-used", shared, "a.example", 0), 1);
+        // round-robin walks the pool.
+        assert_eq!(pick_rotation_index("round-robin", shared, "a.example", 3), 1);
+        // hash-based is stable for one sender domain.
+        let first = pick_rotation_index("hash-based", shared, "News.Example", 0);
+        assert_eq!(first, pick_rotation_index("hash-based", shared, "news.example", 99));
+        // weighted always lands inside the pool.
+        for d in ["a.example", "b.example", "c.example", "d.example"] {
+            assert!(pick_rotation_index("weighted", shared, d, 0) < shared.ips.len());
+        }
+    }
+
+    #[test]
+    fn recorded_strategy_is_served_back() {
+        // Unique pool id so parallel tests cannot interfere.
+        rotation_strategies()
+            .lock()
+            .unwrap()
+            .insert("test-pool-rotation".into(), "round-robin".into());
+        assert_eq!(stored_rotation_strategy("test-pool-rotation"), "round-robin");
+        assert_eq!(stored_rotation_strategy("never-set-pool"), "hash-based");
+    }
+}

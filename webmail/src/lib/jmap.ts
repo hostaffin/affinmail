@@ -495,6 +495,15 @@ export async function fetchBlobUrl(blobId: string, name: string): Promise<string
   return URL.createObjectURL(await res.blob());
 }
 
+/** Fetch an attachment blob as a File, so it can be re-attached (forward,
+ * resumed draft) through the normal compose upload path. */
+export async function fetchBlobFile(blobId: string, name: string, type?: string): Promise<File> {
+  const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });
+  if (!res.ok) throw new JmapError(`Download failed (${res.status})`, res.status);
+  const blob = await res.blob();
+  return new File([blob], name, { type: type || blob.type || 'application/octet-stream' });
+}
+
 /** Download an attachment blob; link hrefs can't carry Basic auth, so fetch then save. */
 export async function downloadBlob(blobId: string, name: string): Promise<void> {
   const res = await fetch(await downloadUrlFor(blobId, name), { headers: { Authorization: authHeader() } });

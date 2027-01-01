@@ -8,6 +8,16 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
+      output: {
+        // Stable vendor chunks: React is on every surface; the TipTap/
+        // ProseMirror editor only arrives with the lazy composer chunk.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (id.includes('@tiptap') || id.includes('prosemirror')) return 'vendor-editor';
+          return undefined;
+        },
+      },
       input: {
         index: here('./index.html'),
         // Standalone :2083 owner domain panel (plain HTML, no framework).
