@@ -45,7 +45,7 @@ Worktree: `pool-jan1-settings` (branch from `master`). Hard constraint: no live 
 
 ### DNS Record Display Fixes
 - **DKIM host**: Was `affin._domainkey` (missing domain). Fixed → `affin._domainkey.example.com`
-- **SPF**: Was `v=spf1 a mx -all`. Fixed → `v=spf1 a mx ip4:144.79.132.94 -all` (includes egress IP)
+- **SPF**: Was `v=spf1 a mx -all`. Fixed → `v=spf1 a mx ip4:103.161.47.14 -all` (includes egress IP)
 - **DMARC**: Was `p=none`. Fixed → `p=quarantine; rua=mailto:postmaster@domain`
 - **Blank values**: `get_domain_dns` now shows local DKIM only when `dkim_public_key` non-empty; `dkim_state_value` returns `enabled: false, dns_record: null, public_key: null` when no key installed — frontend hides record block.
 
@@ -63,7 +63,7 @@ Worktree: `pool-jan1-settings` (branch from `master`). Hard constraint: no live 
 
 | Record | Old | Fixed | Note |
 |--------|-----|-------|------|
-| SPF (security_keys.rs + get_domain_dns) | `v=spf1 a mx -all` | `v=spf1 a mx ip4:144.79.132.94 -all` | Includes server egress IP for deliverability |
+| SPF (security_keys.rs + get_domain_dns) | `v=spf1 a mx -all` | `v=spf1 a mx ip4:103.161.47.14 -all` | Includes server egress IP for deliverability |
 | DMARC (security_keys.rs + get_domain_dns) | `v=DMARC1; p=none; rua=mailto:postmaster@...` | `v=DMARC1; p=quarantine; rua=mailto:postmaster@...` | Safer default policy |
 | DMARC (security.rs wizard) | `none`, `quarantine` with `pct=25`, `reject` | Unchanged wizard; actual generated record now `quarantine` | Wizard allows explicit selection |
 

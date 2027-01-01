@@ -197,7 +197,7 @@ mod tests {
         let spf = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"] == "@").unwrap();
         let spf_val = spf["value"].as_str().unwrap();
         assert!(spf_val.starts_with("v=spf1 a mx ip4:"), "SPF missing ip4: {spf_val}");
-        assert!(spf_val.contains("144.79.132.94"), "SPF missing SERVER_IP: {spf_val}");
+        assert!(spf_val.contains("103.161.47.14"), "SPF missing SERVER_IP: {spf_val}");
         assert!(spf_val.ends_with("-all"), "SPF should end with -all: {spf_val}");
 
         let dkim = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"].as_str().unwrap().contains("_domainkey")).unwrap();

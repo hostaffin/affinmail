@@ -35,7 +35,7 @@ const STATE_FILE: &str = "/var/www/affinmail/data/collector-state.json";
 const STALWART_CONFIG: &str = "/etc/stalwart/config.json";
 const SECRETS_FILE: &str = "/etc/stalwart/local-secrets.txt";
 const BACKUP_DIR: &str = "/var/www/affinmail/backups";
-pub const SERVER_IP: &str = "144.79.132.94";
+pub const SERVER_IP: &str = "103.161.47.14";
 pub const SERVER_RDNS: &str = "mail.hostaffin.com";
 const RBL_LISTS: [&str; 10] = [
     "zen.spamhaus.org",
