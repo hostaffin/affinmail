@@ -1,11 +1,24 @@
 # AffinMail Design System
 
-Version 1.0 — 2027-01-01
+Version 1.1 — 2027-01-01
 Scope: Webmail, Admin console (2087), Domain Panel (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
 
 Reference: UISpell split sign-in pattern chosen by the owner, adapted to AffinMail. Guidance: Anthropic frontend-design skill and Vercel Web Interface Guidelines, installed in the workspace.
+
+---
+
+## 0. UI unslop — six mandatory steps
+
+Every UI task, every screen, is audited against these six steps before it is called done. The report states which steps pass and which were fixed.
+
+1. **Visual hierarchy.** Every view has one primary element (page title or the main value), secondary supporting text, and tertiary captions/meta. Size, weight and colour separate the three levels; nothing competes at the same level. One primary button per view.
+2. **Icons, never emoji.** One stroke icon set (section 5, Icons), 1.8px stroke, 16/18/20px only. Emoji never appears in product UI, empty states or toasts.
+3. **Semantic colour, 60-30-10.** Roughly 60% neutral surface/canvas, 30% text and borders, 10% or less accent and status colour. Colour means something (section 1) or it is not used. No decorative colour gradients; the only gradient allowed is the 1px hairline grid pattern on the login brand pane.
+4. **8-point spacing grid.** Spacing is a multiple of 8 (section 3). Half-steps are allowed only where listed there.
+5. **Fixed type scale.** Only the sizes in section 2. No random font sizes, ever.
+6. **Liquid Glass only on floating elements.** Glass (translucent surface plus backdrop blur) is reserved for elements that float above content: modals, popovers, menus, toasts, floating bars. Everything in normal flow is flat and opaque. Glass text still meets WCAG AA contrast (4.5:1 body, 3:1 large) against the blurred backdrop at its lightest.
 
 ---
 
@@ -32,10 +45,13 @@ Use tokens only. Never hardcode a hex value in a component.
 | `--accent-soft` | `#EFF6FF` | Selected nav item, selected row, info banner background |
 | `--success` | `#10B981` | Online, healthy, delivered, verified. Status only, never decoration |
 | `--success-soft` | `#ECFDF5` | Success banner and badge background |
+| `--success-text` | `#065F46` | Success text on soft/white (7.3:1). `--success` itself is for dots, icons and charts only — at 2.5:1 it never carries text |
 | `--warning` | `#D97706` | Degraded, quota near limit, DKIM missing |
 | `--warning-soft` | `#FFFBEB` | Warning banner and badge background |
+| `--warning-text` | `#92400E` | Warning text on soft/white (6.8:1). `--warning` itself is for icons and meters only — at 3.1:1 it never carries text |
 | `--danger` | `#DC2626` | Errors, destructive actions, bounced, suspended |
 | `--danger-soft` | `#FEF2F2` | Error banner, error field background tint, danger badge |
+| `--danger-text` | `#B91C1C` | Error text on soft/white (5.9:1). `--danger` on `--danger-soft` is 4.4:1, below AA for body text |
 | `--brand-pane` | `#09090B` | Login brand pane, nothing else |
 | `--brand-pane-border` | `rgba(255,255,255,0.12)` | Borders on the brand pane |
 | `--focus-ring` | `rgba(24,24,27,0.08)` | The single focus ring, 3px |
@@ -59,8 +75,11 @@ Use tokens only. Never hardcode a hex value in a component.
 | `--accent` | `#60A5FA` |
 | `--accent-soft` | `rgba(37,99,235,0.16)` |
 | `--success` | `#34D399` |
+| `--success-text` | `#6EE7B7` |
 | `--warning` | `#FBBF24` |
+| `--warning-text` | `#FCD34D` |
 | `--danger` | `#F87171` |
+| `--danger-text` | `#FCA5A5` |
 | `--focus-ring` | `rgba(250,250,250,0.14)` |
 
 Dark mode sets `color-scheme: dark` on the root so scrollbars and native controls match. Native `select` always gets explicit background and text colour.
@@ -70,7 +89,9 @@ Dark mode sets `color-scheme: dark` on the root so scrollbars and native control
 - Black is the only primary action colour in all three panels. Blue is never a button.
 - Emerald means healthy or verified. Amber means attention. Red means error or destructive. No other status colours.
 - Colour never carries meaning alone. Every status also has text.
-- Text contrast is at least 4.5:1. Muted text is for captions only, never body copy.
+- Text contrast is at least 4.5:1 (WCAG AA), 3:1 for large text and meaningful icons. Muted text is for captions only, never body copy. Placeholder text uses `--text-muted` (4.8:1 on white), never lighter.
+- 60-30-10: about 60% of any view is neutral canvas/surface, 30% is text and borders, 10% or less is accent/status. If colour is covering more than a tenth of the screen, it has stopped meaning anything.
+- Status colour as text always uses the `-text` token. The base status token is for dots, icons, meters and chart lines.
 
 ---
 
@@ -106,12 +127,14 @@ Rules:
 
 ## 3. Spacing, radius, elevation
 
-Spacing scale, 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. No other values.
+Spacing follows the 8-point grid: 8, 16, 24, 32, 40, 48, 64. Layout spacing — page padding, section gaps, card padding, form gaps — is always a multiple of 8.
 
-- Card padding: 20px. Modal padding: 24px. Page padding: 24px desktop, 16px mobile.
+Half-steps (4, 12, 20) are allowed only inside components, where 8 would break alignment: icon-to-label gaps (8 or 12), input horizontal padding (12), label-to-field and field-to-hint (6, the one sub-4 exception, so labels sit with their field), badge padding, table cell padding (10px vertical keeps row density; horizontal stays 16). No other values.
+
+- Card padding: 24px. Modal padding: 24px. Page padding: 24px desktop, 16px mobile.
 - Gap between page sections: 24px. Gap between cards in a grid: 16px.
 - Form field gap: 16px. Label to field: 6px. Field to hint or error: 6px.
-- Sidebar item padding: 8px 12px. Table cell padding: 10px 16px.
+- Sidebar item padding: 8px 12px (12 = component half-step). Table cell padding: 10px 16px.
 
 Radius:
 
@@ -124,7 +147,8 @@ Radius:
 Elevation:
 
 - Cards: 1px border, no shadow.
-- Menus, popovers, modals: 1px border plus one soft shadow `0 8px 24px rgba(9,9,11,0.08)`.
+- Menus, popovers, modals, toasts and floating bars are the only floating elements, and the only place Liquid Glass may appear: translucent surface (85-92% opacity) plus `backdrop-filter: blur(12px) saturate(1.4)`, 1px border, one soft shadow `0 8px 24px rgba(9,9,11,0.08)`. Text on glass meets AA against the lightest possible backdrop; when in doubt, raise opacity, never lower contrast. Browsers without backdrop-filter get the opaque surface.
+- Nothing in normal flow is glass: cards, sidebar, navbar, tables and forms are flat and opaque. No blur, no translucency, no decorative gradient.
 - Sticky navbar and table header: bottom border only, no shadow.
 
 Motion:
@@ -200,7 +224,7 @@ Every component below is built once as a shared component and reused in all thre
 
 ### Card
 
-- Surface background, 1px border, radius 12px, padding 20px, no shadow.
+- Surface background, 1px border, radius 12px, padding 24px, no shadow.
 - Card heading 16px/600, description 13px secondary under it, actions top right or in a footer row separated by a top border.
 - Stat card: caption label on top, 26px/600 value, 13px secondary detail under it. Status detail uses status colour plus text.
 - Cards in a grid share height. Content never touches the card edge.
@@ -278,7 +302,7 @@ Every component below is built once as a shared component and reused in all thre
 
 ### Icons
 
-- One icon set, stroke style, 1.8px stroke, sizes 16, 18 and 20px only. Decorative icons are hidden from assistive tech. Icon-only buttons always carry an `aria-label`.
+- One icon set, stroke style, 1.8px stroke, sizes 16, 18 and 20px only. No emoji anywhere in product UI. Decorative icons are hidden from assistive tech. Icon-only buttons always carry an `aria-label`.
 
 ---
 
@@ -332,5 +356,5 @@ Same system, three labels. Identity comes from words, not from different colours
 - Tokens live in one CSS file as custom properties. Components reference tokens, never raw hex.
 - Shared components live in one place and are imported by webmail and admin. The domain panel replicates the same tokens and component styles exactly.
 - Framework component classes are overridden completely or not used. Half-overridden classes cause double rings and wrong radii.
-- Before any UI work is called done: click every input, tick every checkbox, submit empty forms, check hover and focus, screenshot desktop and mobile widths, compare against this file.
+- Before any UI work is called done: audit against the six UI unslop steps (section 0) and report pass/fix per step; click every input, tick every checkbox, submit empty forms, check hover and focus, screenshot desktop and mobile widths, compare against this file.
 - New pattern needed: add it to this file first with tokens, sizes and states, then build it once, then reuse it.

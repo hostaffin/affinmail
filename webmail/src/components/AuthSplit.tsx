@@ -51,7 +51,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
         <div className="w-full max-w-[360px]">{children}</div>
       </div>
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] leading-[1.45] text-[var(--text-muted)]">
+      <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] leading-[1.45] text-[var(--text-muted)]">
         <span>© 2026 AffinMail</span>
         <a href="#" className="auth-link rounded-[8px] py-1 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Privacy</a>
         <a href="#" className="auth-link rounded-[8px] py-1 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Terms</a>
@@ -97,7 +97,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
         </figcaption>
       </figure>
 
-      <div className="relative max-w-[480px] rounded-[12px] border border-[var(--brand-pane-border)] bg-[var(--brand-surface)] p-5">
+      <div className="relative max-w-[480px] rounded-[12px] border border-[var(--brand-pane-border)] bg-[var(--brand-surface)] p-6">
         <div className="flex items-end justify-between gap-6">
           <div className="min-w-0">
             <p className="text-[20px] font-semibold leading-[1.3] tracking-[-0.01em]">{highlightTitle}</p>
@@ -136,7 +136,7 @@ export const authIconButtonClass =
   'auth-icon-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-[background-color,color,box-shadow] duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-0';
 
 export const authErrorClass =
-  'flex items-start gap-2 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger-text)]';
+  'flex items-start gap-2 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--danger-text)]';
 
 export const authHeadingClass =
   'text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--text)]';
