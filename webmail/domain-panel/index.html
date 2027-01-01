@@ -879,7 +879,7 @@ body{overflow-x:hidden}
     $('mbBody').innerHTML = list.map(function (m) {
       var status = m.active ? '<span class="tag tag-ok">Active</span>' : '<span class="tag tag-warn">Suspended</span>';
       return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
-        + '<td class="cell-mono">' + esc(m.quota_mb) + ' MB</td>'
+        + '<td class="cell-mono">' + (m.quota_mb >= 1024 ? (m.quota_mb/1024).toFixed(m.quota_mb%1024===0?0:1) + ' GB' : esc(m.quota_mb) + ' MB') + '</td>'
         + '<td>' + status + '</td>'
         + '<td class="cell-actions"><button class="btn btn-sm btn-ghost" data-action="open-webmail" data-id="' + esc(m.id) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'

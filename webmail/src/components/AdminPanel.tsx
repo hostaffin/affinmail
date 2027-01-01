@@ -836,9 +836,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Destructive-action confirm dialog: holds the pending action and its copy.
   const [confirmRequest, setConfirmRequest] = useState<{
     message: string;
+    description?: string;
     actionText?: string;
     run: () => Promise<void>;
   } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [domainError, setDomainError] = useState('');
 
   // Modals
   const [showAddDomainModal, setShowAddDomainModal] = useState(false);
@@ -913,8 +916,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           return {
             id: dom.domain,
             name: dom.domain,
-            mailboxesCount: dom.mailboxCount ?? 0,
-            diskUsed: '—',
+            mailboxesCount: dom.mailboxCount ?? m.mailboxes.filter((mb) => (mb.domain ?? mb.email.split('@')[1]) === dom.domain).length,
+            diskUsed: fmtBytes(m.mailboxes.filter((mb) => (mb.domain ?? mb.email.split('@')[1]) === dom.domain).reduce((sum, mb) => sum + (mb.quotaUsedBytes || 0), 0)),
             diskLimit: fmtBytes(dom.diskQuotaMb * 1024 * 1024),
             ipType: pool?.pool_type ?? 'shared',
             assignedIp: pool?.ip_address ?? null,
@@ -928,7 +931,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           id: mb.id,
           email: mb.email,
           domain: mb.domain ?? mb.email.split('@')[1] ?? '',
-          quota: mb.quotaLimitMb > 0 ? `${mb.quotaLimitMb} MB` : 'Unlimited',
+          quota: mb.quotaLimitMb > 0 ? (mb.quotaLimitMb >= 1024 ? `${(mb.quotaLimitMb / 1024).toFixed(mb.quotaLimitMb % 1024 === 0 ? 0 : 1)} GB` : `${mb.quotaLimitMb} MB`) : 'Unlimited',
           quotaMb: mb.quotaLimitMb,
           isServerOnly: mb.id.startsWith('stalwart:'),
           used: fmtBytes(mb.quotaUsedBytes),
@@ -1087,10 +1090,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleCreateDomain = async () => {
-    if (!newDomainName.trim()) {
-      onNotify('Enter a valid domain name', 'error');
+    if (!newDomainName.trim() || !/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(newDomainName.trim())) {
+      setDomainError('Enter a valid domain name, for example acme-corp.com.');
+      document.getElementById('new-domain')?.focus();
       return;
     }
+    setDomainError('');
     const name = newDomainName.toLowerCase().trim();
     try {
       const result = await createDomain({ domain: name });
@@ -1124,7 +1129,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDeleteDomain = async (name: string) => {
     setConfirmRequest({
-      message: `Delete domain ${name}? This removes its mailboxes.`,
+      message: `Delete domain ${name}?`,
+      description: 'All mailboxes and mail for this domain will be permanently deleted. This cannot be undone.',
       actionText: 'Delete',
       run: async () => {
         try {
@@ -1200,6 +1206,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     setConfirmRequest({
       message: `Delete mailbox ${mb.email}?`,
+      description: 'All messages in this mailbox will be permanently deleted. This cannot be undone.',
       actionText: 'Delete',
       run: async () => {
         try {
@@ -1273,6 +1280,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleDeleteAlias = async (a: Alias) => {
     setConfirmRequest({
       message: `Delete alias ${a.source_address}?`,
+      description: 'Mail sent to this alias will no longer be delivered.',
       actionText: 'Delete',
       run: async () => {
         try {
@@ -1918,7 +1926,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!selectedDnsDomain) return;
     const domain = selectedDnsDomain;
     setConfirmRequest({
-      message: `Rotate the DKIM key for ${domain}? A new DNS record must be published for the new selector.`,
+      message: `Rotate the DKIM key for ${domain}?`,
+      description: 'A new DNS record must be published for the new selector, or outbound mail may fail DKIM checks.',
       actionText: 'Rotate',
       run: async () => {
         try {
@@ -2016,7 +2025,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRestart = async () => {
     setConfirmRequest({
-      message: 'Restart the mail services (Postfix + Dovecot)? Mail delivery pauses for a few seconds.',
+      message: 'Restart the mail services?',
+      description: 'Postfix and Dovecot restart together. Mail delivery pauses for a few seconds.',
       actionText: 'Restart',
       run: async () => {
         try {
@@ -2289,7 +2299,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setActiveTab(item.id);
                         if (window.innerWidth < 1024) setIsMobileNavOpen(false);
                       }}
-                      className={`flex min-h-[34px] w-full items-center gap-2.5 rounded-md px-2.5 py-1 text-sm transition-colors ${
+                      className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 py-1 text-sm transition-colors ${
                         active
                           ? 'bg-[var(--accent-soft)] font-medium text-[var(--text)]'
                           : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface)]/5 dark:hover:text-white'
@@ -2339,6 +2349,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   return (
     <div className="adm-root flex h-dvh w-full bg-[var(--canvas)] text-[var(--text)] dark:bg-[var(--canvas)] dark:text-[var(--text)]">
+      <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:z-[130] focus:left-3 focus:top-3 focus:rounded-lg focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:text-[var(--primary-text)]">Skip to content</a>
       {/* Desktop sidebar */}
       <aside className="adm-sidebar hidden w-[232px] shrink-0 flex-col lg:flex">{sidebar}</aside>
 
@@ -2449,7 +2460,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
-        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <main id="admin-main" tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden outline-none">
           {ownerCredential && (
             <div className="border-b border-[var(--warning)] bg-[var(--warning-soft)] px-4 py-3 dark:border-[var(--warning-text)]/40 dark:bg-[var(--warning-text)]/15 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -5455,10 +5466,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="text"
                 placeholder="acme-corp.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url"
                 value={newDomainName}
-                onChange={(e) => setNewDomainName(e.target.value)}
+                onChange={(e) => { setNewDomainName(e.target.value); setDomainError(''); }}
                 className={INPUT}
                 autoFocus
+                aria-invalid={domainError ? true : undefined}
+                aria-describedby={domainError ? 'new-domain-error' : undefined}
               />
+              {domainError && (
+                <p id="new-domain-error" role="alert" className="mt-1.5 text-[12px] text-[var(--danger-text)]">
+                  {domainError}
+                </p>
+              )}
             </div>
 
             <div className="w-full">
@@ -5485,7 +5503,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 Cancel
               </button>
               <button type="submit" className={btn('primary')}>
-                Provision domain
+                Add domain
               </button>
             </div>
           </form>
@@ -6067,15 +6085,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <ConfirmDialog
         open={confirmRequest !== null}
         message={confirmRequest?.message ?? ''}
+        description={confirmRequest?.description}
         actionText={confirmRequest?.actionText ?? 'Delete'}
+        busy={confirmBusy}
         onConfirm={async () => {
           const req = confirmRequest;
-          setConfirmRequest(null);
-          if (!req) return;
+          if (!req || confirmBusy) return;
+          setConfirmBusy(true);
           try {
             await req.run();
+            setConfirmRequest(null);
           } catch (e) {
             fail(e);
+          } finally {
+            setConfirmBusy(false);
           }
         }}
         onCancel={() => setConfirmRequest(null)}
