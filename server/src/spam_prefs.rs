@@ -236,9 +236,9 @@ pub fn write_and_reload(all: &[SpamPrefs]) -> Result<(), String> {
     let status = std::process::Command::new("sudo")
         .args(["-n", "/usr/bin/systemctl", "reload", "rspamd"])
         .status()
-        .map_err(|e| format!("reload rspamd: {e}"))?;
+        .map_err(|e| format!("reload spam filter: {e}"))?;
     if !status.success() {
-        return Err(format!("rspamd reload failed with {status}"));
+        return Err(format!("spam filter reload failed with {status}"));
     }
     Ok(())
 }

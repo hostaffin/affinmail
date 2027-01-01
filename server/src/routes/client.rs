@@ -749,8 +749,8 @@ pub(crate) async fn create_alias_for_domain(
             Json(json!({
                 "alias": al,
                 "kind": if is_list { "distribution_list" } else { "alias" },
-                "stalwartNote": if is_list {
-                    "Distribution lists route through Stalwart mailing lists; member addresses above are the routing table."
+                "note": if is_list {
+                    "Distribution lists route through the mail service; member addresses above are the routing table."
                 } else {
                     "Simple alias — all destinations receive a copy; does not consume a mailbox slot."
                 },
@@ -810,8 +810,8 @@ pub(crate) async fn create_alias_for_domain(
     Ok((StatusCode::CREATED, Json(json!({
         "alias": alias,
         "kind": if is_list { "distribution_list" } else { "alias" },
-        "stalwartNote": if is_list {
-            "Distribution lists route through Stalwart mailing lists; member addresses above are the routing table."
+        "note": if is_list {
+            "Distribution lists route through the mail service; member addresses above are the routing table."
         } else {
             "Simple alias — all destinations receive a copy; does not consume a mailbox slot."
         },
@@ -1748,7 +1748,7 @@ pub async fn domain_sent_report(Path(domain): Path<String>) -> impl IntoResponse
     }
     Json(json!({
         "domain": domain,
-        "note": "Per-mailbox outbound send/bounce report. Live per-mailbox delivery events come from the Stalwart collector (stats_domain_events); this endpoint aggregates them per mailbox for the signed-in client admin.",
+        "note": "Per-mailbox outbound send/bounce report. This endpoint aggregates delivery events per mailbox for the signed-in client admin.",
         "mailboxes": [],
         "totals": { "sent": 0, "bounced": 0, "successRatePct": null }
     }))
@@ -1886,7 +1886,7 @@ async fn resolve_account_id(
                 .map(|e| e.eq_ignore_ascii_case(email))
                 .unwrap_or(false)
         })
-        .ok_or_else(|| format!("no Stalwart account for {email}"))?;
+        .ok_or_else(|| format!("no mail account for {email}"))?;
     entry
         .get("accounts")
         .and_then(|a| a.as_object())
@@ -2056,10 +2056,10 @@ pub async fn create_export_job(
             Ok((bytes, count, capped)) => {
                 let mut n = if count == 0 {
                     format!(
-                        "Export assembled from Stalwart: 0 messages found for {email}; empty mbox written."
+                        "Export assembled: 0 messages found for {email}; empty mbox written."
                     )
                 } else {
-                    format!("Export assembled from Stalwart: {count} message(s) written to mbox.")
+                    format!("Export assembled: {count} message(s) written to mbox.")
                 };
                 if capped {
                     n.push_str(&format!(
@@ -2070,12 +2070,12 @@ pub async fn create_export_job(
             }
             Err(e) => (
                 Vec::new(),
-                format!("Export assembled from Stalwart: no messages were accessible ({e})."),
+                format!("Export assembled: no messages were accessible ({e})."),
             ),
         },
         None => (
             Vec::new(),
-            "Export assembled from Stalwart: no messages were accessible (admin credentials unavailable)."
+            "Export assembled: no messages were accessible (admin credentials unavailable)."
                 .to_string(),
         ),
     };

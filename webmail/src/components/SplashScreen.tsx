@@ -63,10 +63,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       <div className="flex flex-col items-center gap-1 text-xs text-[#475467] dark:text-[#98A2B3]">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-[#137333] dark:bg-[#81C995]" />
-          <span>Stalwart mail engine</span>
+          <span>Mail service online</span>
         </div>
         <span className="text-xs text-[#475467]/70 dark:text-[#98A2B3]/70">
-          Hostaffin cloud infrastructure
+          Secure cloud mail
         </span>
       </div>
     </div>

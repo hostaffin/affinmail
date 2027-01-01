@@ -752,7 +752,9 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     return m ? m[1] : null;
   }
   function viewPath(name) {
-    return (secToken() ? '/cpsess' + secToken() : '') + VIEW_PATHS[name];
+    // Client-facing panel: clean URLs only. The security token stays in
+    // the API header, never in the address bar (Server Admin keeps cpsess).
+    return VIEW_PATHS[name];
   }
   function viewFromPath() {
     var path = location.pathname.replace(/^\/cpsess[0-9a-f]{16,64}/, '').replace(/\/+$/, '') || '/overview';
@@ -1204,15 +1206,11 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   async function boot() {
     try { await exchangeDomainSso(); }
     catch (e) { setMsg('loginMsg', e.message || 'SSO sign-in failed', false); }
-    if (!token()) return;
-    var urlTok = cpsessFromPath();
-    if (urlTok && secToken() && urlTok !== secToken()) {
-      sessionStorage.removeItem('aff_dom_token');
-    sessionStorage.removeItem('aff_dom_security_token');
-      sessionStorage.removeItem('aff_dom_security_token');
-      history.replaceState(null, '', '/overview');
-      return;
+    // Old cpsess bookmarks: strip the token, land on the clean path.
+    if (cpsessFromPath()) {
+      history.replaceState(null, '', VIEW_PATHS[viewFromPath()]);
     }
+    if (!token()) return;
     $('loginView').classList.add('hidden');
     document.getElementById('panelView').classList.remove('hidden');
     showView(viewFromPath(), false);
