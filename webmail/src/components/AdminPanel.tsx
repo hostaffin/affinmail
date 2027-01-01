@@ -13,6 +13,8 @@ import {
   Moon,
   CheckCircle,
   AlertTriangle,
+  Eye,
+  EyeOff,
   RotateCw,
   Layers,
   Terminal,
@@ -53,8 +55,12 @@ import {
   authButtonClass,
   authErrorClass,
   authFieldClass,
+  authHeadingClass,
+  authIconButtonClass,
   authInputClass,
   authLabelClass,
+  authLeadClass,
+  authNoteClass,
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -734,6 +740,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
 
   // Data
   const [loading, setLoading] = useState(false);
@@ -978,6 +985,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const username = usernameInput.trim();
     if (!username || !passwordInput) {
       setAuthError('Enter the server administrator username and password');
+      document.getElementById(!username ? 'admin-username' : 'admin-password')?.focus();
       return;
     }
     setAuthBusy(true);
@@ -988,6 +996,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setAuthed(true);
     } catch (e) {
       setAuthError(e instanceof Error ? e.message : 'Sign-in failed');
+      document.getElementById('admin-password')?.focus();
     } finally {
       setAuthBusy(false);
     }
@@ -1953,18 +1962,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         topRight={
           <button
             onClick={onToggleTheme}
-            className="auth-icon-button inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition-[background-color,border-color,box-shadow] duration-150 hover:border-[#D4D4D8] hover:bg-[#FAFAFA] dark:border-white/[0.12] dark:bg-transparent dark:text-[#A1A1AA] dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
+            className={`${authIconButtonClass} border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]`}
             title="Toggle theme"
             aria-label="Toggle theme"
           >
-            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            {theme === 'light' ? <Moon aria-hidden="true" className="h-[18px] w-[18px] stroke-[1.8]" /> : <Sun aria-hidden="true" className="h-[18px] w-[18px] stroke-[1.8]" />}
           </button>
         }
       >
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">Admin sign in</h1>
-        <p className="mt-1.5 text-[13px] text-[#71717A] dark:text-[#A1A1AA]">
-          Enter your administrator credentials to continue.
-        </p>
+        <h1 className={authHeadingClass}>Admin sign in</h1>
+<p className={authLeadClass}>Enter your administrator credentials to continue.</p>
 
         <form
           className="mt-8 space-y-4"
@@ -1980,14 +1987,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className={`${authFieldClass} ${authError ? 'auth-field-error' : ''}`}>
               <input
                 id="admin-username"
+                name="username"
                 type="text"
                 autoComplete="username"
-                placeholder="Administrator username"
+                spellCheck={false}
+                placeholder="admin"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
                 className={authInputClass}
                 aria-invalid={!!authError}
-                autoFocus
+                aria-describedby={authError ? 'admin-login-error' : undefined}
               />
             </div>
           </div>
@@ -1999,20 +2008,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className={`${authFieldClass} ${authError ? 'auth-field-error' : ''}`}>
               <input
                 id="admin-password"
-                type="password"
+                name="password"
+                type={showAdminPassword ? 'text' : 'password'}
                 autoComplete="current-password"
-                placeholder="Password"
+                placeholder="Your password…"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 className={authInputClass}
                 aria-invalid={!!authError}
+                aria-describedby={authError ? 'admin-login-error' : undefined}
               />
+              <button
+                type="button"
+                onClick={() => setShowAdminPassword((v) => !v)}
+                aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                title={showAdminPassword ? 'Hide password' : 'Show password'}
+                className={`${authIconButtonClass} -mr-2`}
+              >
+                {showAdminPassword ? (
+                  <EyeOff aria-hidden="true" className="h-[18px] w-[18px] stroke-[1.8]" />
+                ) : (
+                  <Eye aria-hidden="true" className="h-[18px] w-[18px] stroke-[1.8]" />
+                )}
+              </button>
             </div>
           </div>
 
           {authError && (
-            <div className={authErrorClass} role="alert">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <div id="admin-login-error" className={authErrorClass} role="alert" aria-live="polite">
+              <AlertTriangle aria-hidden="true" className="mt-px h-4 w-4 shrink-0 stroke-[1.8]" />
               <span className="min-w-0 break-words">{authError}</span>
             </div>
           )}
@@ -2020,7 +2044,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button type="submit" disabled={authBusy} className={authButtonClass}>
             {authBusy ? (
               <>
-                <span aria-hidden="true" className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white dark:border-[#09090B]/30 dark:border-t-[#09090B]" />
+                <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--primary-text)]/40 border-t-[var(--primary-text)]" />
                 Signing in…
               </>
             ) : (
@@ -2029,12 +2053,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         </form>
 
-        <p className="mt-6 text-[13px] text-[#71717A] dark:text-[#A1A1AA]">
+        <p className={authNoteClass}>
           Restricted to server administrators.{' '}
           <button
             type="button"
             onClick={onSwitchToWebmail}
-            className="auth-link rounded-sm font-medium text-[#09090B] underline-offset-4 transition-[color,box-shadow] duration-150 hover:underline dark:text-white"
+            className="auth-link rounded-[8px] py-1 font-medium text-[var(--accent)] underline-offset-4 transition-[color,box-shadow] duration-150 hover:underline"
           >
             Back to webmail
           </button>

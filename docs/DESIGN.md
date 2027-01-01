@@ -1,0 +1,336 @@
+# AffinMail Design System
+
+Version 1.0 — 2027-01-01
+Scope: Webmail, Admin console (2087), Domain Panel (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
+
+Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
+
+Reference: UISpell split sign-in pattern chosen by the owner, adapted to AffinMail. Guidance: Anthropic frontend-design skill and Vercel Web Interface Guidelines, installed in the workspace.
+
+---
+
+## 1. Colour tokens
+
+Use tokens only. Never hardcode a hex value in a component.
+
+### Light mode
+
+| Token | Value | Used for |
+|---|---|---|
+| `--canvas` | `#FAFAFA` | Page background behind cards |
+| `--surface` | `#FFFFFF` | Cards, sidebar, navbar, inputs, menus, modals |
+| `--surface-muted` | `#F4F4F5` | Table header, hover rows, inset panels, code blocks |
+| `--border` | `#E4E4E7` | Every 1px border and divider |
+| `--border-strong` | `#D4D4D8` | Input hover border, scrollbar thumb |
+| `--text` | `#09090B` | Headings, body, values |
+| `--text-secondary` | `#52525B` | Subheadings, descriptions |
+| `--text-muted` | `#71717A` | Captions, placeholders, table headers, timestamps |
+| `--primary` | `#18181B` | Primary button background, active nav indicator, checkbox checked |
+| `--primary-text` | `#FFFFFF` | Text on primary |
+| `--primary-hover` | `#27272A` | Primary button hover |
+| `--accent` | `#2563EB` | Links, selected row marker, unread dot, focus-adjacent info only |
+| `--accent-soft` | `#EFF6FF` | Selected nav item, selected row, info banner background |
+| `--success` | `#10B981` | Online, healthy, delivered, verified. Status only, never decoration |
+| `--success-soft` | `#ECFDF5` | Success banner and badge background |
+| `--warning` | `#D97706` | Degraded, quota near limit, DKIM missing |
+| `--warning-soft` | `#FFFBEB` | Warning banner and badge background |
+| `--danger` | `#DC2626` | Errors, destructive actions, bounced, suspended |
+| `--danger-soft` | `#FEF2F2` | Error banner, error field background tint, danger badge |
+| `--brand-pane` | `#09090B` | Login brand pane, nothing else |
+| `--brand-pane-border` | `rgba(255,255,255,0.12)` | Borders on the brand pane |
+| `--focus-ring` | `rgba(24,24,27,0.08)` | The single focus ring, 3px |
+| `--focus-ring-danger` | `rgba(220,38,38,0.10)` | Focus ring on an error field |
+
+### Dark mode
+
+| Token | Value |
+|---|---|
+| `--canvas` | `#09090B` |
+| `--surface` | `#101012` |
+| `--surface-muted` | `#18181B` |
+| `--border` | `rgba(255,255,255,0.10)` |
+| `--border-strong` | `rgba(255,255,255,0.18)` |
+| `--text` | `#FAFAFA` |
+| `--text-secondary` | `#A1A1AA` |
+| `--text-muted` | `#8E8E96` |
+| `--primary` | `#FAFAFA` |
+| `--primary-text` | `#09090B` |
+| `--primary-hover` | `#E4E4E7` |
+| `--accent` | `#60A5FA` |
+| `--accent-soft` | `rgba(37,99,235,0.16)` |
+| `--success` | `#34D399` |
+| `--warning` | `#FBBF24` |
+| `--danger` | `#F87171` |
+| `--focus-ring` | `rgba(250,250,250,0.14)` |
+
+Dark mode sets `color-scheme: dark` on the root so scrollbars and native controls match. Native `select` always gets explicit background and text colour.
+
+### Colour rules
+
+- Black is the only primary action colour in all three panels. Blue is never a button.
+- Emerald means healthy or verified. Amber means attention. Red means error or destructive. No other status colours.
+- Colour never carries meaning alone. Every status also has text.
+- Text contrast is at least 4.5:1. Muted text is for captions only, never body copy.
+
+---
+
+## 2. Typography
+
+One family everywhere: system sans stack. No web fonts on login. Inside the product the same stack applies so login and panels feel like one product.
+
+`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
+
+| Role | Size / weight / line-height | Tracking | Used for |
+|---|---|---|---|
+| Display | 26px / 600 / 1.2 | -0.02em | Login headline, brand pane quote is 26px / 400 / 1.35 |
+| Page title | 20px / 600 / 1.3 | -0.01em | Panel page heading, one per page |
+| Section title | 16px / 600 / 1.4 | 0 | Card heading, modal heading |
+| Body | 14px / 400 / 1.55 | 0 | Default text, table cells, nav items |
+| Body strong | 14px / 500 / 1.55 | 0 | Row titles, sender names, values |
+| Small | 13px / 400 / 1.5 | 0 | Subheadings, descriptions, secondary cell text |
+| Label | 11.5px / 500 / 1.4 | 0 | Form labels above fields |
+| Caption | 12px / 400 / 1.45 | 0 | Timestamps, hints, footer text |
+| Table header | 11px / 500 / 1.4 | 0.04em, uppercase | Column headers only |
+| Mono | 13px / 400 / 1.5 | 0 | IPs, message IDs, DNS records, API key prefixes, log lines |
+
+Rules:
+
+- Sentence case everywhere. Headings and buttons are not Title Case, labels are not all caps except table headers.
+- Numbers in columns and comparisons use tabular figures.
+- Line length stays under 80 characters in prose blocks.
+- Loading text ends with an ellipsis character. Counts use numerals.
+- Button labels name the action exactly: "Save changes", "Create mailbox", "Delete domain". Never "Submit" or "Continue" alone.
+- Errors say what went wrong and how to fix it, in plain words, next to the field.
+
+---
+
+## 3. Spacing, radius, elevation
+
+Spacing scale, 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. No other values.
+
+- Card padding: 20px. Modal padding: 24px. Page padding: 24px desktop, 16px mobile.
+- Gap between page sections: 24px. Gap between cards in a grid: 16px.
+- Form field gap: 16px. Label to field: 6px. Field to hint or error: 6px.
+- Sidebar item padding: 8px 12px. Table cell padding: 10px 16px.
+
+Radius:
+
+- Inputs, buttons, selects, textareas: 8px.
+- Cards, modals, menus, banners: 12px.
+- Badges and pills: full.
+- Checkbox: 5px. Avatar: full.
+- Nothing else gets a radius. No 16px or 24px rounding anywhere.
+
+Elevation:
+
+- Cards: 1px border, no shadow.
+- Menus, popovers, modals: 1px border plus one soft shadow `0 8px 24px rgba(9,9,11,0.08)`.
+- Sticky navbar and table header: bottom border only, no shadow.
+
+Motion:
+
+- 150ms transitions on border-color and background-color only. Never `transition: all`.
+- No page entrance animation. No fade-and-slide on sections.
+- Motion answers an action: menu open, modal open, toast in. Transform and opacity only.
+- `prefers-reduced-motion` disables all of it.
+
+---
+
+## 4. Layout
+
+### Login, all three panels
+
+- Desktop 1024px and up: 50/50 split, minimum height 100dvh.
+- Left pane, form: surface background. Top row holds logo plus panel name. Form is vertically centred, max-width 360px. Bottom row holds copyright plus Privacy, Terms, Help.
+- Right pane, brand: `--brand-pane` background, 72px grid at 5% opacity, three concentric rings in 1px low-opacity white strokes, no gradients. Top holds two outline pills, first with an emerald dot naming the panel, second naming the role. Middle holds the quote at 26px/1.35, maximum three lines, with a 36px circular avatar, name and role. Bottom holds one highlight card with a mini line chart in emerald.
+- Below 1024px the brand pane hides and the form fills the screen. Form padding 24px, max-width 360px centred.
+- Each panel is labelled three ways: logo row panel name, headline, and brand pills. Webmail says "Welcome back". Admin says "Admin sign in". Domain says "Domain sign in".
+- No social buttons. AffinMail has no social login, so none is shown.
+
+### Product shell, admin and domain panels
+
+- Sidebar: 248px wide, surface background, right border. Logo and panel name at top, grouped nav in the middle, health or account footer at the bottom.
+- Navbar: 56px tall, surface background, bottom border. Page title left, search or actions right. Sticky.
+- Content: canvas background, max-width 1200px, 24px padding. Page title 20px with a 13px secondary description under it, primary action top right.
+- Below 1024px the sidebar collapses to icons at 64px. Below 768px it becomes a top bar with a menu button opening a drawer. Content padding 16px.
+
+### Webmail shell
+
+- Top bar: 56px, surface, bottom border. Logo left, search centred max-width 560px, account right.
+- Folder rail: 232px, surface, right border. Compose button at top, folders, labels, storage meter at the bottom.
+- Message list: 380px column, right border, rows separated by 1px borders.
+- Reading pane: fills the rest, surface background.
+- Below 1024px list and reading pane stack, one visible at a time with a back action. Below 768px the folder rail becomes a drawer.
+
+---
+
+## 5. Components
+
+Every component below is built once as a shared component and reused in all three panels. Copy-pasted variants are not allowed.
+
+### Button
+
+- Heights: default 40px, small 32px, large 44px. Padding 0 16px, small 0 12px. Radius 8px. Font 14px/500, small 13px/500.
+- Primary: `--primary` background, `--primary-text` text. Hover `--primary-hover`. One primary button per view.
+- Secondary: surface background, 1px border, text colour. Hover surface-muted.
+- Ghost: transparent, text-secondary. Hover surface-muted and text colour. For toolbar and row actions.
+- Danger: danger background, white text, only inside a confirmation. Danger ghost for row delete actions: transparent, danger text, danger-soft hover.
+- Icon button: 36px square, ghost style, 18px icon, always an `aria-label`.
+- Disabled: 50% opacity, no pointer events. Loading: spinner replaces the label icon, label stays, button disabled. The submit button stays enabled until the request starts.
+- Focus: the single focus ring from section 6. Hover always changes something visible.
+
+### Input, select, textarea
+
+- Height 40px, textarea minimum 96px. Radius 8px. Surface background, 1px border, 14px text, padding 0 12px.
+- Label above the field, 11.5px/500, clickable, tied with `htmlFor`.
+- Placeholder in text-muted, shows an example pattern and ends with an ellipsis where it is a prompt.
+- Hover: border-strong. Focus: section 6. Error: danger border, error text 13px danger under the field, focus ring danger.
+- Correct `type`, `name`, `autocomplete` and `inputmode` on every field. Email and username fields disable spellcheck. Paste is never blocked.
+- Password fields have a show/hide icon button inside the right edge, with an `aria-label` that flips between Show password and Hide password.
+- Autofill keeps the surface background and text colour in both modes. The browser never paints the field.
+- Select matches input height and radius, with a chevron icon and explicit colours for dark mode.
+- Search input: leading search icon, clear button appears when there is text, Escape clears.
+
+### Checkbox, radio, switch
+
+- Checkbox: 18px square, radius 5px, surface background, 1px border-strong. Checked: primary background, white check. Focus: single ring. The label and box share one hit target, minimum 40px tall row.
+- Radio: 18px circle, same states, dot in primary.
+- Switch: 36 by 20px track, full radius, border-strong off, primary on, 16px white thumb. Label beside it, whole row clickable.
+- Native checkbox appearance is never shown.
+
+### Card
+
+- Surface background, 1px border, radius 12px, padding 20px, no shadow.
+- Card heading 16px/600, description 13px secondary under it, actions top right or in a footer row separated by a top border.
+- Stat card: caption label on top, 26px/600 value, 13px secondary detail under it. Status detail uses status colour plus text.
+- Cards in a grid share height. Content never touches the card edge.
+
+### Table
+
+- Container card with no padding, overflow-x auto on small screens.
+- Header row: surface-muted background, 11px uppercase muted headers, bottom border, sticky when the table scrolls.
+- Rows: 14px, cell padding 10px 16px, bottom border, last row no border. Hover surface-muted. Selected row accent-soft with an accent marker.
+- Numbers right-aligned with tabular figures. Actions right-aligned, ghost icon buttons, visible on hover and always on touch.
+- Status cell: badge, never coloured text alone.
+- Empty state inside the table area: 16px heading, 13px secondary line, one action if there is a next step.
+- Loading state: skeleton rows in surface-muted, same row height, no spinner over the table.
+- Pagination under the table: caption text left, secondary small buttons right.
+
+### Sidebar navigation
+
+- Group label: 11px/500 uppercase muted, 16px top margin, 6px bottom, 12px side padding.
+- Item: 14px, padding 8px 12px, radius 8px, 18px icon, gap 10px. Default text-secondary. Hover surface-muted and text. Active accent-soft background, text colour, 500 weight, icon in accent.
+- Count badge right-aligned: caption size, surface-muted background, full radius, padding 1px 7px. Zero counts are hidden.
+- Footer: top border, health line or account row, caption text.
+- The active item is always visible and matches the current page. Highlight never goes stale.
+
+### Navbar and top bar
+
+- 56px, surface, bottom border. Title 16px/600 left. Actions right with 8px gaps.
+- Breadcrumb above the page title when depth needs it: 13px muted, separators are chevrons, current page in text colour.
+- Sticky headers never cover a focused element. Scroll margin accounts for the 56px bar.
+
+### Badge and pill
+
+- Badge: 12px/500, full radius, padding 2px 8px, soft background with matching status text colour. Neutral badge uses surface-muted and text-secondary.
+- Pill on the brand pane: outline style, brand-pane border, white text, emerald dot 6px for the panel pill.
+- Badges state facts: Active, Suspended, Missing, Verified. No decorative badges.
+
+### Banner and toast
+
+- Banner: radius 12px, 1px border, soft status background, 14px text, icon left, dismiss right when dismissible. Admin SSO and service degraded use this.
+- Toast: surface background, 1px border, radius 12px, one soft shadow, 14px text, bottom centre on mobile and bottom right on desktop. Announced with `aria-live="polite"`. Success toasts carry no icon colour beyond emerald check.
+- Toast text matches the action name: "Mailbox created", "Message sent", "Draft saved".
+
+### Modal and drawer
+
+- Modal: surface, radius 12px, padding 24px, max-width 480px, 1px border, one soft shadow. Overlay `rgba(9,9,11,0.48)`.
+- Heading 16px/600, description 13px secondary, body, footer actions right: secondary cancel, primary confirm. Destructive confirm is danger.
+- Destructive actions always confirm in a modal or offer undo. Never immediate.
+- Escape closes, focus traps inside, focus returns to the opener. Overscroll contained.
+- Drawer on mobile: full height, 300px wide, surface, same heading and action rules.
+
+### Menu and popover
+
+- Surface, radius 12px, 1px border, one soft shadow, padding 6px. Items 14px, padding 8px 10px, radius 8px, hover surface-muted. Danger item in danger text.
+- Keyboard: arrows move, Enter selects, Escape closes and returns focus.
+
+### Tabs
+
+- Underline style. Tab 14px/500, padding 10px 2px, gap 24px, bottom border on the strip. Active tab text colour with a 2px primary underline. Inactive text-muted, hover text.
+- Tabs reflect state in the URL where the page is linkable.
+
+### Empty, loading and error states
+
+- Empty: centred in its area, 16px/600 heading, 13px secondary line saying what will appear or what to do, one secondary action when useful. No illustration.
+- Loading list: skeleton rows. Loading page: skeleton blocks matching the layout. Spinner only inside buttons and small inline waits.
+- Error page or panel: what went wrong in plain words, one retry action. Never a blank white page. The app root has an error boundary with a reload action.
+
+### Avatar
+
+- 36px circle in lists and attribution, 28px in dense rows, 44px on profile. Initials in 13px/500 on surface-muted, or the photo when one exists.
+- Presence dot, when used, is emerald with a 2px surface ring at the bottom right.
+
+### Progress and quota meter
+
+- Track 6px, full radius, surface-muted. Fill primary normally, warning from 80%, danger from 95%.
+- Label row above: caption left, tabular value right.
+
+### Icons
+
+- One icon set, stroke style, 1.8px stroke, sizes 16, 18 and 20px only. Decorative icons are hidden from assistive tech. Icon-only buttons always carry an `aria-label`.
+
+---
+
+## 6. Focus and interaction rules
+
+- Exactly one focus indicator on every interactive element: border turns primary colour and a 3px ring in `--focus-ring` appears. Browser outline off, framework ring off, no double indicator ever.
+- Focus-visible for keyboard. Clicking a field shows the same single ring because the field is being edited. Buttons show the ring on keyboard focus, not on mouse click.
+- Compound controls use focus-within so the whole control shows one ring.
+- Hover increases contrast. Active presses darken one step. Disabled is 50% opacity with no hover change.
+- Touch targets minimum 40px. `touch-action: manipulation` on interactive elements. Tap highlight colour set intentionally.
+- Every interactive element is a real button or link. No clickable divs. Keyboard handlers on anything custom.
+- Async updates announce politely. Form errors focus the first error field on submit.
+- Unsaved changes warn before navigation.
+
+---
+
+## 7. Panel identity
+
+Same system, three labels. Identity comes from words, not from different colours or layouts.
+
+| | Webmail | Admin console | Domain Panel |
+|---|---|---|---|
+| Login headline | Welcome back | Admin sign in | Domain sign in |
+| Brand pills | Webmail, Secure mailbox | Admin console, Server control | Domain Panel, Domain owner |
+| Sidebar or rail footer | Storage meter | Service health, 3 of 3 | Domain and owner |
+| Primary action example | Compose | Add domain | Create mailbox |
+
+---
+
+## 8. Responsive breakpoints
+
+- 1280px and up: full layout.
+- 1024px to 1279px: sidebar icons only in panels, brand pane still shown on login, webmail list 340px.
+- 768px to 1023px: login brand pane hidden, panel sidebar becomes drawer, webmail list and reading stack.
+- Below 768px: single column, 16px page padding, tables scroll sideways inside their card, modals become bottom sheets with 12px top radius, buttons in form footers stack full width.
+- Check 390px, 768px and desktop before calling any screen responsive. Report which widths were actually seen.
+
+---
+
+## 9. Copy rules
+
+- Plain verbs, sentence case, second person, active voice.
+- Name things by what the user understands: mailbox, domain, delivery. Not by internal system names.
+- Empty screens invite action. Errors explain and direct. Neither apologises nor stays vague.
+- One element, one job. No decorative labels, no eyebrow text above headings, no numbered markers unless the content is a real sequence.
+
+---
+
+## 10. Build rules
+
+- Tokens live in one CSS file as custom properties. Components reference tokens, never raw hex.
+- Shared components live in one place and are imported by webmail and admin. The domain panel replicates the same tokens and component styles exactly.
+- Framework component classes are overridden completely or not used. Half-overridden classes cause double rings and wrong radii.
+- Before any UI work is called done: click every input, tick every checkbox, submit empty forms, check hover and focus, screenshot desktop and mobile widths, compare against this file.
+- New pattern needed: add it to this file first with tokens, sizes and states, then build it once, then reuse it.
