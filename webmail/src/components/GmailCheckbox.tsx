@@ -36,8 +36,8 @@ export const GmailCheckbox: React.FC<GmailCheckboxProps> = ({
       }}
       className={`w-4 h-4 rounded border transition-colors flex items-center justify-center cursor-pointer select-none shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gmail-blue ${
         checked || indeterminate
-          ? 'bg-[#0B57D0] border-[#0B57D0] dark:bg-[#A8C7FA] dark:border-[#A8C7FA] text-white dark:text-[#042B5C]'
-          : 'border-[#667085] bg-transparent hover:border-[#101828] dark:hover:border-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/5'
+          ? 'bg-[var(--primary)] border-[var(--accent)] dark:bg-[var(--accent)] dark:border-[var(--accent)] text-[var(--primary-text)] dark:text-[var(--primary-text)]'
+          : 'border-[var(--text-muted)] bg-transparent hover:border-[var(--text)] dark:hover:border-[var(--text)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
       }`}
     >
       {checked && <Check aria-hidden="true" className="w-3 h-3 stroke-[2]" />}

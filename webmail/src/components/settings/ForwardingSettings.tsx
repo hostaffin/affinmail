@@ -42,26 +42,26 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
   };
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
-  const labelClass = 'block text-xs font-medium text-[#344054] dark:text-[#C4C7C5]';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue';
+  const labelClass = 'block text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 
   return (
     <div className="max-w-md w-full space-y-5">
       <div>
         <div className="flex items-center gap-2">
           <CornerUpRight aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
             Email Forwarding
           </h3>
         </div>
-        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
+        <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
           Automatically redirect incoming messages to another email address using Sieve filtering rules.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Enable toggle */}
-        <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
+        <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
           <label className="flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"
@@ -70,10 +70,10 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
               className="checkbox checkbox-sm checkbox-primary mt-0.5"
             />
             <div>
-              <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">
+              <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">
                 Enable automatic forwarding
               </span>
-              <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
+              <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 Forward all new incoming messages to the designated address
               </p>
             </div>
@@ -102,10 +102,10 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
               className="checkbox checkbox-sm checkbox-primary mt-0.5"
             />
             <div>
-              <span className="text-xs font-medium text-[#101828] dark:text-[#E3E3E3]">
+              <span className="text-xs font-medium text-[var(--text)] dark:text-[var(--text)]">
                 Keep a copy of forwarded messages in mailbox
               </span>
-              <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
+              <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 When checked, messages remain in your AffinMail Inbox after forwarding.
               </p>
             </div>
@@ -113,7 +113,7 @@ export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify
         </div>
 
         {/* Tip */}
-        <div className="rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] p-3 text-xs text-[#475467] dark:text-[#98A2B3] flex items-start gap-2">
+        <div className="rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] p-3 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] flex items-start gap-2">
           <AlertCircle aria-hidden="true" className="w-4 h-4 text-gmail-blue shrink-0 mt-0.5" />
           <span>
             Forwarding rules are powered by server-side RFC 5228 Sieve scripts, guaranteeing zero-latency redirection before mail hits local storage.

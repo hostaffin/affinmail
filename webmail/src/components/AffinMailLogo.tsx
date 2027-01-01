@@ -46,8 +46,8 @@ export const AffinMailIcon: React.FC<{
   animated?: boolean;
 }> = ({ size = 32, className = '', withTile = false, animated = false }) => {
   // One accent, one deep step. No gradients, no filters, no glow.
-  const accent = 'fill-[#0B57D0] dark:fill-[#A8C7FA]';
-  const accentDeep = 'fill-[#0842A0] dark:fill-[#0B57D0]';
+  const accent = 'fill-[var(--accent)] dark:fill-[var(--accent)]';
+  const accentDeep = 'fill-[var(--accent)] dark:fill-[var(--accent)]';
   const paper = 'fill-white';
 
   if (withTile) {
@@ -64,16 +64,16 @@ export const AffinMailIcon: React.FC<{
           aria-label="AffinMail logo"
           className="w-full h-full select-none"
         >
-          <rect x="60" y="60" width="1134" height="1134" rx="255" className="fill-[#0B57D0]" />
+          <rect x="60" y="60" width="1134" height="1134" rx="255" className="fill-[var(--accent)]" />
           <g transform="translate(222 222) scale(0.84375)">
             {A_PATHS.map((d) => (
               <path key={d} d={d} className="fill-white" />
             ))}
             <rect x="400" y="578" width="456" height="238" className="fill-white" />
-            <rect x="408" y="600" width="440" height="212" rx="18" className="fill-[#0B57D0]" />
+            <rect x="408" y="600" width="440" height="212" rx="18" className="fill-[var(--accent)]" />
             <path
               d={FLAP_PATH}
-              stroke="#FFFFFF"
+              stroke="var(--surface)"
               strokeWidth={30}
               fill="none"
               strokeLinecap="round"
@@ -106,12 +106,12 @@ export const AffinMailIcon: React.FC<{
           <rect x="408" y="600" width="440" height="212" rx="18" className={paper} />
           <path
             d={FLAP_PATH}
-            stroke="#0842A0"
+            stroke="var(--accent)"
             strokeWidth={30}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="dark:[stroke:#0B57D0]"
+            className="dark:[stroke:var(--accent)]"
           />
         </g>
       </svg>
@@ -150,13 +150,13 @@ export const AffinMailLogo: React.FC<AffinMailLogoProps> = ({
 
       <div className="flex flex-col justify-center min-w-0">
         <span
-          className={`${conf.text} font-medium tracking-normal text-[#101828] dark:text-[#E3E3E3] font-sans leading-none`}
+          className={`${conf.text} font-medium tracking-normal text-[var(--text)] dark:text-[var(--text)] font-sans leading-none`}
         >
           AffinMail
         </span>
 
         {tagline && (
-          <span className="text-xs text-[#475467] dark:text-[#98A2B3] font-normal tracking-normal mt-1 truncate">
+          <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-normal tracking-normal mt-1 truncate">
             {tagline}
           </span>
         )}

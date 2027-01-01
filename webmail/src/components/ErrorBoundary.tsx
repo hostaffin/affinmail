@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return (
       <div style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
         <h1 style={{ fontSize: 18, fontWeight: 600 }}>Something went wrong</h1>
-        <p style={{ marginTop: 8, color: '#667085' }}>
+        <p style={{ marginTop: 8, color: 'var(--text-muted)' }}>
           This page failed to load. Reloading usually fixes it; if it keeps
           happening, report the message below.
         </p>
@@ -36,7 +36,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
           style={{
             marginTop: 16,
             padding: 12,
-            background: '#F8FAFC',
+            background: 'var(--canvas)',
             border: '1px solid #E4E7EC',
             borderRadius: 8,
             whiteSpace: 'pre-wrap',
@@ -54,7 +54,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             padding: '8px 16px',
             borderRadius: 8,
             border: '1px solid #D0D5DD',
-            background: '#fff',
+            background: 'var(--surface)',
             cursor: 'pointer',
           }}
         >

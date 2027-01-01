@@ -89,9 +89,9 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
   }, [load]);
 
   const card =
-    'rounded-xl border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] p-4';
-  const label = 'text-xs text-[#475467] dark:text-[#98A2B3]';
-  const value = 'mt-1 text-2xl font-semibold text-[#101828] dark:text-[#E3E3E3] tabular-nums';
+    'rounded-xl border border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)] p-4';
+  const label = 'text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]';
+  const value = 'mt-1 text-2xl font-semibold text-[var(--text)] dark:text-[var(--text)] tabular-nums';
 
   const maxBar = Math.max(
     1,
@@ -106,17 +106,17 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
     <div className="max-w-3xl w-full space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
+          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
             Domain activity
           </h3>
-          <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
             How mail is flowing for <span className="font-medium">{domain}</span> — sent,
             delivered, received and blocked, sampled from the mail server every 5 minutes.
           </p>
         </div>
         <button
           onClick={() => void load()}
-          className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] text-xs font-medium text-[#344054] dark:text-[#C4C7C5]"
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
         >
           <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 stroke-[1.5] ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -131,7 +131,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
       )}
 
       {loading && !stats && (
-        <p className="text-xs text-[#475467] dark:text-[#98A2B3]">Loading activity…</p>
+        <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Loading activity…</p>
       )}
 
       {stats && (
@@ -139,14 +139,14 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <ArrowUpFromLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
+                <ArrowUpFromLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--accent)]" />
                 <span className={label}>Sent · 7 days</span>
               </div>
               <div className={value}>{stats.totals.sent}</div>
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#137333]" />
+                <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--success-text)]" />
                 <span className={label}>Delivered</span>
               </div>
               <div className={value}>{stats.totals.delivered}</div>
@@ -159,14 +159,14 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <ArrowDownToLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#0B57D0]" />
+                <ArrowDownToLine aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--accent)]" />
                 <span className={label}>Received · 7 days</span>
               </div>
               <div className={value}>{stats.totals.received}</div>
             </div>
             <div className={card}>
               <div className="flex items-center gap-1.5">
-                <Ban aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#B3261E]" />
+                <Ban aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--danger)]" />
                 <span className={label}>Spam blocked</span>
               </div>
               <div className={value}>{stats.totals.spam}</div>
@@ -175,20 +175,20 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
 
           <div className={card}>
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
+              <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">
                 Mail flow — last 7 days
               </h4>
-              <div className="flex items-center gap-3 text-xs text-[#475467] dark:text-[#98A2B3]">
+              <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-sm bg-[#0B57D0]" /> Sent
+                  <span className="w-2 h-2 rounded-sm bg-[var(--primary)]" /> Sent
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-sm bg-[#34A853]" /> Received
+                  <span className="w-2 h-2 rounded-sm bg-[var(--success)]" /> Received
                 </span>
               </div>
             </div>
             {stats.totals.sent + stats.totals.received === 0 ? (
-              <p className="mt-6 mb-2 text-center text-xs text-[#475467] dark:text-[#98A2B3]">
+              <p className="mt-6 mb-2 text-center text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 No mail recorded for this domain in the last 7 days yet. New activity appears
                 here within a few minutes of sending or receiving.
               </p>
@@ -211,7 +211,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
                         width={barW}
                         height={sentH}
                         rx={2}
-                        className="fill-[#0B57D0]"
+                        className="fill-[var(--accent)]"
                       />
                       <rect
                         x={x0 + 1}
@@ -219,14 +219,14 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
                         width={barW}
                         height={recvH}
                         rx={2}
-                        className="fill-[#34A853]"
+                        className="fill-[var(--success)]"
                       />
                       <text
                         x={x0}
                         y={chartH + 15}
                         textAnchor="middle"
                         fontSize={10}
-                        className="fill-[#475467] dark:fill-[#667085]"
+                        className="fill-[var(--text-secondary)] dark:fill-[var(--text-muted)]"
                       >
                         {dayLabel(d.day)}
                       </text>
@@ -235,13 +235,13 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
                 })}
               </svg>
             )}
-            <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538]">
+            <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)]">
               {[...stats.days].reverse().map((d) => (
                 <div
                   key={d.day}
-                  className="flex items-center justify-between py-1.5 text-xs text-[#344054] dark:text-[#C4C7C5] tabular-nums"
+                  className="flex items-center justify-between py-1.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] tabular-nums"
                 >
-                  <span className="font-medium text-[#101828] dark:text-[#E3E3E3]">
+                  <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">
                     {dayLabel(d.day)}
                   </span>
                   <span>
@@ -254,7 +254,7 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
           </div>
 
           <div className={card}>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <span className="flex items-center gap-1.5">
                 <Activity aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                 {stats.mailboxes} mailbox{stats.mailboxes === 1 ? '' : 'es'} on this domain
@@ -267,12 +267,12 @@ export const DomainActivitySettings: React.FC<DomainActivitySettingsProps> = ({
               </span>
               {stats.reputation &&
                 (stats.reputation.blacklisted ? (
-                  <span className="flex items-center gap-1.5 text-[#B3261E] dark:text-[#F28B82]">
+                  <span className="flex items-center gap-1.5 text-[var(--danger)] dark:text-[var(--danger)]">
                     <ShieldAlert aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Sending IP is on a blocklist — contact support
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1.5 text-[#137333] dark:text-[#81C995]">
+                  <span className="flex items-center gap-1.5 text-[var(--success-text)] dark:text-[var(--success)]">
                     <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Sending IP reputation {stats.reputation.score.toFixed(1)} / 99.9 — not listed
                   </span>

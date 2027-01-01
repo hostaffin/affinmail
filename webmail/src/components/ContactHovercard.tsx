@@ -74,32 +74,32 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`hidden md:block absolute left-0 z-50 w-72 sm:w-80 bg-white dark:bg-[#1E1F20] rounded-xl shadow-gmail-modal border border-[#E4E7EC] dark:border-[#333538] p-4 text-[#101828] dark:text-[#E3E3E3] select-text ${
+          className={`hidden md:block absolute left-0 z-50 w-72 sm:w-80 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-xl shadow-gmail-modal border border-[var(--border)] dark:border-[var(--border)] p-4 text-[var(--text)] dark:text-[var(--text)] select-text ${
             position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
         >
           {/* Top Section: Avatar & Name */}
-          <div className="flex items-start gap-3 pb-3 border-b border-[#F2F4F7] dark:border-[#333538]">
+          <div className="flex items-start gap-3 pb-3 border-b border-[var(--border)] dark:border-[var(--border)]">
             <div
-              className="w-12 h-12 rounded-full bg-[#0B57D0] dark:bg-[#A8C7FA] text-white dark:text-[#042B5C] font-medium flex items-center justify-center text-lg shrink-0"
+              className="w-12 h-12 rounded-full bg-[var(--primary)] dark:bg-[var(--accent)] text-white dark:text-[var(--primary-text)] font-medium flex items-center justify-center text-lg shrink-0"
             >
               {senderName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-medium text-sm text-[#101828] dark:text-[#E3E3E3] truncate leading-tight">
+              <h4 className="font-medium text-sm text-[var(--text)] dark:text-[var(--text)] truncate leading-tight">
                 {senderName}
               </h4>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-[#475467] dark:text-[#98A2B3] truncate font-normal">
+                <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] truncate font-normal">
                   {senderEmail}
                 </span>
                 <button
                   onClick={handleCopyEmail}
-                  className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full text-[#667085] hover:text-[#101828] dark:hover:text-[#E3E3E3] transition-colors shrink-0"
+                  className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full text-[var(--text-muted)] hover:text-[var(--text)] dark:hover:text-[var(--text)] transition-colors shrink-0"
                   title="Copy email address" aria-label="Copy email address"
                 >
                   {copied ? (
-                    <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#137333] dark:text-[#81C995]" />
+                    <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--success-text)] dark:text-[var(--success)]" />
                   ) : (
                     <Copy aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                   )}
@@ -108,11 +108,11 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               {/* Organization / Domain Badge */}
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs px-2 py-0.5 rounded bg-[#EAF1FE] dark:bg-[#282A2C] text-[#344054] dark:text-[#C4C7C5] border border-[#E4E7EC] dark:border-[#333538] font-mono">
+                <span className="text-xs px-2 py-0.5 rounded bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] border border-[var(--border)] dark:border-[var(--border)] font-mono">
                   {contact?.organization || derivedDomain}
                 </span>
                 {contact && (
-                  <span className="text-xs text-[#137333] dark:text-[#81C995] flex items-center gap-1">
+                  <span className="text-xs text-[var(--success-text)] dark:text-[var(--success)] flex items-center gap-1">
                     <BadgeCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     Saved contact
                   </span>
@@ -123,7 +123,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
           {/* Saved contact details: only what the address book actually holds */}
           {contact && (contact.title || contact.phones.length > 0) && (
-            <div className="py-2.5 px-1 border-b border-[#F2F4F7] dark:border-[#333538] space-y-1 text-xs text-[#344054] dark:text-[#C4C7C5]">
+            <div className="py-2.5 px-1 border-b border-[var(--border)] dark:border-[var(--border)] space-y-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               {contact.title && (
                 <div className="flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
                 title="Start video meeting" aria-label="Start video meeting"
               >
                 <Video aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -164,7 +164,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
                 title="Schedule event" aria-label="Schedule event"
               >
                 <Calendar aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -172,7 +172,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               <button
                 onClick={() => setIsOpen(false)}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
                 title="Open chat" aria-label="Open chat"
               >
                 <MessageSquare aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />

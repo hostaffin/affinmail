@@ -33,7 +33,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between py-16 px-6 select-none bg-white dark:bg-gmail-dark-canvas transition-opacity duration-300 ease-out ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-between py-16 px-6 select-none bg-[var(--surface)] dark:bg-gmail-dark-canvas transition-opacity duration-300 ease-out ${
         isLoading ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       aria-label="Loading AffinMail"
@@ -51,21 +51,21 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           />
         </div>
 
-        <div className="w-64 sm:w-72 h-1 bg-[#E4E7EC] dark:bg-[#333538] rounded-full overflow-hidden relative mt-2">
+        <div className="w-64 sm:w-72 h-1 bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)] rounded-full overflow-hidden relative mt-2">
           <div className="animate-gmail-progress" />
         </div>
 
-        <p className="text-xs text-[#475467] dark:text-[#98A2B3] mt-4 text-center">
+        <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-4 text-center">
           {statusMessage}
         </p>
       </div>
 
-      <div className="flex flex-col items-center gap-1 text-xs text-[#475467] dark:text-[#98A2B3]">
+      <div className="flex flex-col items-center gap-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#137333] dark:bg-[#81C995]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--success-text)] dark:bg-[var(--success)]" />
           <span>Mail service online</span>
         </div>
-        <span className="text-xs text-[#475467]/70 dark:text-[#98A2B3]/70">
+        <span className="text-xs text-[var(--text-secondary)]/70 dark:text-[var(--text-muted)]/70">
           Secure cloud mail
         </span>
       </div>

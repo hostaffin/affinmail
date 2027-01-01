@@ -1422,7 +1422,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
-        <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-white dark:bg-[#1E1F20] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[#E4E7EC] dark:border-[#333538]">
+        <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[var(--border)] dark:border-[var(--border)]">
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />
           ) : view === 'contacts' ? (
@@ -1498,7 +1498,7 @@ export const App: React.FC = () => {
 
           {/* Thread List, Conversation View or Compare panes */}
           {compareThreads.length >= 2 && !comparePicking ? (
-            <div className="flex-1 flex flex-col min-h-0 divide-y divide-[#E4E7EC] dark:divide-[#333538]">
+            <div className="flex-1 flex flex-col min-h-0 divide-y divide-[var(--border)] dark:divide-[var(--border)]">
               {compareThreads.map((t) => (
                 <div key={t.id} className="flex flex-1 min-w-0 min-h-0 flex-col">
                   <ConversationView
@@ -1516,15 +1516,15 @@ export const App: React.FC = () => {
           ) : (
             <>
               {comparePicking && (
-                <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-b border-[#E4E7EC] dark:border-[#333538] bg-[#EAF1FE] dark:bg-[#282A2C] shrink-0">
-                  <Columns2 className="w-4 h-4 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA] shrink-0" />
-                  <span className="text-xs font-medium text-[#101828] dark:text-[#E3E3E3]">
+                <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] dark:border-[var(--border)] bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] shrink-0">
+                  <Columns2 className="w-4 h-4 stroke-[1.5] text-[var(--accent)] dark:text-[var(--accent)] shrink-0" />
+                  <span className="text-xs font-medium text-[var(--text)] dark:text-[var(--text)]">
                     Compare - pick up to 3 emails ({compareThreads.length} picked)
                   </span>
                   {compareThreads.map((t) => (
                     <span
                       key={t.id}
-                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1F20] border border-[#E4E7EC] dark:border-[#333538] text-xs text-[#344054] dark:text-[#C4C7C5]"
+                      className="flex items-center gap-1 max-w-[220px] px-2 py-0.5 rounded-md bg-[var(--surface)] dark:bg-[var(--surface)] border border-[var(--border)] dark:border-[var(--border)] text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
                     >
                       <span className="truncate">{t.subject || '(no subject)'}</span>
                       <button
@@ -1547,7 +1547,7 @@ export const App: React.FC = () => {
                   </button>
                   <button
                     onClick={exitCompare}
-                    className="h-8 px-3 rounded-md border border-[#C4C7C5] dark:border-[#5F6368] text-xs font-medium text-[#344054] dark:text-[#C4C7C5]"
+                    className="h-8 px-3 rounded-md border border-[var(--text-secondary)] dark:border-[var(--text-muted)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
                   >
                     Cancel
                   </button>

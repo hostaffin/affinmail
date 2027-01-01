@@ -316,48 +316,47 @@ function isAuthError(e: unknown): boolean {
    9-10px radii, soft single-layer shadows on surfaces only. No DaisyUI
    component classes, no WHM chrome. */
 
-const PANEL =
-  'rounded-xl border border-[#E4E7EC] bg-white dark:border-[#22304A] dark:bg-[#101828]';
+const PANEL = 'rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-none';
 const PANEL_HD =
-  'flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF1F5] px-5 py-3.5 dark:border-[#1B2740]';
+  'flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-6 py-4 dark:border-[var(--border)]';
 const INPUT =
-  'h-10 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-[13.5px] text-[#101828] placeholder:text-[#98A2B3] transition focus:border-[#0B57D0] focus:outline-none focus:ring-4 focus:ring-[#0B57D0]/10 dark:border-[#2A3A57] dark:bg-[#0D1526] dark:text-[#E6EAF2] dark:placeholder:text-[#5B6B82]';
-const LABEL = 'block text-[13px] font-medium text-[#344054] dark:text-[#C4CEDD] mb-1.5';
-const MUTED = 'text-[#667085] dark:text-[#8A94A6]';
+  'h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] transition focus:border-[var(--accent)] focus:outline-none focus:ring-[3px] focus:ring-[var(--focus-ring)] dark:border-[var(--border-strong)] dark:bg-[var(--surface)] dark:text-[var(--text)] dark:placeholder:text-[var(--text-muted)]';
+const LABEL = 'block text-[13px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] mb-1.5';
+const MUTED = 'text-[var(--text-muted)] dark:text-[var(--text-muted)]';
 
 type BtnVariant = 'primary' | 'outline' | 'ghost' | 'danger';
 const BTN: Record<BtnVariant, string> = {
   primary:
-    'bg-[#0B57D0] hover:bg-[#0A4DB8] text-white border-transparent shadow-[0_1px_2px_rgba(11,87,208,0.35)]',
+    'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] border-transparent shadow-none',
   outline:
-    'bg-white hover:bg-[#F8FAFC] text-[#344054] border-[#D0D5DD] dark:bg-[#101828] dark:hover:bg-[#16223C] dark:text-[#D7DEE9] dark:border-[#2A3A57]',
+    'bg-[var(--surface)] hover:bg-[var(--canvas)] text-[var(--text-secondary)] border-[var(--border-strong)] dark:bg-[var(--surface)] dark:hover:bg-[var(--surface-muted)] dark:text-[var(--text-secondary)] dark:border-[var(--border-strong)]',
   ghost:
-    'bg-transparent hover:bg-[#F2F4F7] text-[#475467] border-transparent dark:hover:bg-white/5 dark:text-[#A7B2C5]',
+    'bg-transparent hover:bg-[var(--surface-muted)] text-[var(--text-secondary)] border-transparent dark:hover:bg-[var(--surface)]/5 dark:text-[var(--text-secondary)]',
   danger:
-    'bg-transparent hover:bg-[#FEF3F2] text-[#D92D20] border-transparent dark:hover:bg-[#D92D20]/10 dark:text-[#F97066]',
+    'bg-transparent hover:bg-[var(--danger-soft)] text-[var(--danger)] border-transparent dark:hover:bg-[var(--danger)]/10 dark:text-[var(--danger)]',
 };
 const btn = (variant: BtnVariant = 'outline', size: 'sm' | 'xs' = 'sm'): string =>
   `inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-[background-color,color,border-color,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${
-    size === 'sm' ? 'h-9 px-3.5 text-[13px]' : 'h-7 px-2.5 text-[12px] rounded-[7px]'
+    size === 'sm' ? 'h-10 px-4 text-sm' : 'h-8 px-3 text-[13px]'
   } ${BTN[variant]}`;
 const btnIcon = (variant: BtnVariant = 'ghost'): string =>
   `inline-flex items-center justify-center h-10 w-10 rounded-lg border shrink-0 transition disabled:opacity-50 ${BTN[variant]}`;
 
 const BADGE =
-  'inline-flex items-center gap-1.5 rounded px-2.5 py-[3px] text-[11px] font-semibold leading-none whitespace-nowrap';
-const BADGE_OK = `${BADGE} bg-[#ECFDF3] text-[#067647] dark:bg-[#067647]/15 dark:text-[#32D583]`;
-const BADGE_WARN = `${BADGE} bg-[#FFFAEB] text-[#B54708] dark:bg-[#B54708]/15 dark:text-[#FDB022]`;
-const BADGE_BAD = `${BADGE} bg-[#FEF3F2] text-[#B42318] dark:bg-[#B42318]/15 dark:text-[#F97066]`;
-const BADGE_NEUTRAL = `${BADGE} bg-[#F2F4F7] text-[#475467] dark:bg-white/5 dark:text-[#A7B2C5]`;
+  'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium leading-none whitespace-nowrap';
+const BADGE_OK = `${BADGE} bg-[var(--success-soft)] text-[var(--success-text)] dark:bg-[var(--success-text)]/15 dark:text-[var(--success)]`;
+const BADGE_WARN = `${BADGE} bg-[var(--warning-soft)] text-[var(--warning-text)] dark:bg-[var(--warning-text)]/15 dark:text-[var(--warning)]`;
+const BADGE_BAD = `${BADGE} bg-[var(--danger-soft)] text-[var(--danger-text)] dark:bg-[var(--danger-text)]/15 dark:text-[var(--danger)]`;
+const BADGE_NEUTRAL = `${BADGE} bg-[var(--surface-muted)] text-[var(--text-secondary)] dark:bg-[var(--surface)]/5 dark:text-[var(--text-secondary)]`;
 const NAVCOUNT =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#F2F4F7] px-1.5 text-[11px] font-semibold text-[#475467] tabular-nums dark:bg-white/10 dark:text-[#C4CEDD]';
+  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums dark:bg-[var(--surface)]/10 dark:text-[var(--text-secondary)]';
 const NAVCOUNT_WARN =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#FFFAEB] px-1.5 text-[11px] font-semibold text-[#B54708] tabular-nums dark:bg-[#FDB022]/20 dark:text-[#FDB022]';
+  'inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[var(--warning-soft)] px-1.5 text-[11px] font-semibold text-[var(--warning-text)] tabular-nums dark:bg-[var(--warning)]/20 dark:text-[var(--warning)]';
 
 const Bar: React.FC<{ value: number }> = ({ value }) => (
-  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EEF1F5] dark:bg-[#1B2740]">
+  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)]">
     <div
-      className="h-full rounded-full bg-[#0B57D0] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#7FB0FF]"
+      className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[var(--accent)]"
       style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
     />
   </div>
@@ -390,8 +389,8 @@ const LineChart: React.FC<{
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Mail quota chart">
       {gridVals.map((gv, i) => (
         <g key={i}>
-          <line x1={PADL} x2={W - PADR} y1={y(gv)} y2={y(gv)} strokeWidth="1" className="stroke-[#EAECF0] dark:stroke-[#1B2740]" />
-          <text x={PADL - 6} y={y(gv) + 3} textAnchor="end" className="fill-[#98A2B3] text-[9px]">
+          <line x1={PADL} x2={W - PADR} y1={y(gv)} y2={y(gv)} strokeWidth="1" className="stroke-[var(--border)] dark:stroke-[var(--border)]" />
+          <text x={PADL - 6} y={y(gv) + 3} textAnchor="end" className="fill-[var(--text-muted)] text-[9px]">
             {formatY ? formatY(gv) : Math.round(gv)}
           </text>
         </g>
@@ -425,7 +424,7 @@ const LineChart: React.FC<{
                 x={x(i)}
                 y={H - 5}
                 textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}
-                className="fill-[#98A2B3] text-[9px]"
+                className="fill-[var(--text-muted)] text-[9px]"
               >
                 {lb}
               </text>
@@ -438,10 +437,10 @@ const LineChart: React.FC<{
 const ChartLegend: React.FC<{ items: { label: string; color: string; value?: string }[] }> = ({ items }) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
     {items.map((it) => (
-      <span key={it.label} className="inline-flex items-center gap-1.5 text-[12px] text-[#475467] dark:text-[#A7B2C5]">
+      <span key={it.label} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
         <span className="h-2 w-2 rounded-full" style={{ background: it.color }} />
         {it.label}
-        {it.value && <span className="font-semibold text-[#101828] dark:text-white">{it.value}</span>}
+        {it.value && <span className="font-semibold text-[var(--text)] dark:text-white">{it.value}</span>}
       </span>
     ))}
   </div>
@@ -477,7 +476,7 @@ const PageHeader: React.FC<{
 }> = ({ title, description, actions }) => (
   <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-center sm:justify-between">
     <div className="min-w-0">
-      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[#101828] dark:text-white">{title}</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text)] dark:text-white">{title}</h1>
       {description && <p className={`text-[13px] mt-1 ${MUTED}`}>{description}</p>}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
@@ -489,7 +488,7 @@ const SectionTitle: React.FC<{ children: React.ReactNode; actions?: React.ReactN
   actions,
 }) => (
   <div className={PANEL_HD}>
-    <h2 className="text-[13px] font-semibold text-[#101828] dark:text-[#E6EAF2]">{children}</h2>
+    <h2 className="text-[13px] font-semibold text-[var(--text)] dark:text-[var(--text)]">{children}</h2>
     {actions}
   </div>
 );
@@ -500,10 +499,10 @@ const EmptyState: React.FC<{
   description?: string;
 }> = ({ icon, title, description }) => (
   <div className={`flex flex-col items-center justify-center gap-2 px-4 py-12 text-center ${MUTED}`}>
-    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2F4F7] text-[#98A2B3] dark:bg-white/5 dark:text-[#5B6B82]">
+    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)] dark:bg-[var(--surface)]/5 dark:text-[var(--text-muted)]">
       {icon}
     </span>
-    <p className="text-[13.5px] font-medium text-[#344054] dark:text-[#D7DEE9]">{title}</p>
+    <p className="text-[13.5px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">{title}</p>
     {description && <p className="text-[12.5px] max-w-sm">{description}</p>}
   </div>
 );
@@ -511,9 +510,9 @@ const EmptyState: React.FC<{
 const SkeletonRows: React.FC<{ cols: number; rows?: number }> = ({ cols, rows = 6 }) => (
   <>
     {Array.from({ length: rows }).map((_, r) => (
-      <tr key={r} className="border-t border-[#EEF1F5] dark:border-[#1B2740]">
+      <tr key={r} className="border-t border-[var(--border)] dark:border-[var(--border)]">
         <td colSpan={cols} className="px-4 py-3">
-          <div className="h-3 w-full animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
+          <div className="h-3 w-full animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
         </td>
       </tr>
     ))}
@@ -572,18 +571,18 @@ const AdminModal: React.FC<{
 
   return (
     <div
-      className="am-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#0A0F1A]/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
+      className="am-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[var(--canvas)]/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
         ref={dialogRef}
-        className={`am-sheet sm:am-pop my-auto max-h-[92dvh] w-full overflow-y-auto overscroll-contain ${wide ? 'sm:max-w-3xl' : 'sm:max-w-md'} rounded-t-2xl border border-[#E4E7EC] bg-white shadow-[0_24px_64px_-16px_rgba(16,24,40,0.35)] dark:border-[#22304A] dark:bg-[#101828] sm:rounded-[18px]`}
+        className={`am-sheet sm:am-pop my-auto max-h-[92dvh] w-full overflow-y-auto overscroll-contain ${wide ? 'sm:max-w-3xl' : 'sm:max-w-md'} rounded-t-xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_8px_24px_rgba(9,9,11,0.08)] dark:border-[var(--border)] dark:bg-[var(--surface)] sm:rounded-xl`}
       >
         <div className="flex items-start justify-between gap-3 px-6 pt-5">
           <div className="min-w-0">
-            <h3 className="text-[16px] font-semibold tracking-[-0.01em] break-words text-[#101828] dark:text-white">{title}</h3>
+            <h3 className="text-[16px] font-semibold tracking-[-0.01em] break-words text-[var(--text)] dark:text-white">{title}</h3>
             {description && <p className={`text-[12.5px] mt-1 break-words ${MUTED}`}>{description}</p>}
           </div>
           <button
@@ -647,7 +646,7 @@ const ChangePasswordForm: React.FC<{ onNotify: ChangePasswordNotify }> = ({ onNo
   return (
     <div className={`${PANEL} overflow-hidden`}>
       <SectionTitle>Change password</SectionTitle>
-      <form className="space-y-4 p-5" onSubmit={(e) => void handleSubmit(e)}>
+      <form className="space-y-4 p-6" onSubmit={(e) => void handleSubmit(e)}>
         <div>
           <label className={LABEL} htmlFor="cp-current-password">
             Current password
@@ -687,7 +686,7 @@ const ChangePasswordForm: React.FC<{ onNotify: ChangePasswordNotify }> = ({ onNo
             className={INPUT}
           />
         </div>
-        <p className="text-[12px] text-[#667085] dark:text-[#8A94A6]">New password must be at least 10 characters.</p>
+        <p className="text-[12px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">New password must be at least 10 characters.</p>
         <div>
           <button type="submit" className={btn('primary')} disabled={busy}>
             {busy ? 'Changing…' : 'Change password'}
@@ -701,17 +700,17 @@ const ChangePasswordForm: React.FC<{ onNotify: ChangePasswordNotify }> = ({ onNo
 /* Custom table: hairline row rules, no zebra, generous cells; narrow
    screens hide low-priority columns and wrap the rest instead of scrolling. */
 const T = {
-  row: 'border-t border-[#EEF1F5] transition-colors hover:bg-[#F8FAFF] dark:border-[#1B2740] dark:hover:bg-white/[0.03]',
+  row: 'border-t border-[var(--border)] transition-colors hover:bg-[#F8FAFF] dark:border-[var(--border)] dark:hover:bg-[var(--surface)]/[0.03]',
   primary: '',
   cell: '',
   actions: 'text-right',
 };
 const TABLE =
-  'w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
+  'w-full border-collapse text-left text-[13.5px] text-[var(--text)] dark:text-[var(--text-secondary)]';
 /* For small tables inside half-width panels: fit the panel, never clip. */
 const TABLE_FIT =
-  'am-table-fit w-full border-collapse text-left text-[13.5px] text-[#1D2939] dark:text-[#D7DEE9]';
-const TH = 'border-b border-[#E4E7EC] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[#98A2B3] dark:border-[#22304A] dark:text-[#5B6B82]';
+  'am-table-fit w-full border-collapse text-left text-[13.5px] text-[var(--text)] dark:text-[var(--text-secondary)]';
+const TH = 'border-b border-[var(--border)] px-4 py-2.5 text-[11px] font-medium tracking-[0.01em] text-[var(--text-muted)] dark:border-[var(--border)] dark:text-[var(--text-muted)]';
 const TD = 'px-4 py-3 align-middle break-words';
 const CODE = 'font-mono text-[12.5px] tabular-nums';
 
@@ -2250,11 +2249,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const sidebar = (
     <>
-      <div className="flex h-[60px] shrink-0 items-center gap-2.5 px-4">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4">
         <AffinMailLogo variant="icon" size="sm" />
         <div className="min-w-0">
-          <p className="truncate text-[14px] font-semibold leading-tight text-[#101828] dark:text-white">AffinMail</p>
-          <p className="truncate text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
+          <p className="truncate text-[14px] font-semibold leading-tight text-[var(--text)] dark:text-white">AffinMail</p>
+          <p className="truncate text-[12px] font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             {serverInfo
               ? `${serverInfo.hostname} · load ${serverInfo.load.one.toFixed(2)}`
               : t('adminConsole')}
@@ -2263,7 +2262,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <button
           type="button"
           onClick={() => setIsMobileNavOpen(false)}
-          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#475467] hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5 lg:hidden"
+          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface)]/5 lg:hidden"
           aria-label="Close navigation"
           aria-expanded={isMobileNavOpen}
         >
@@ -2271,10 +2270,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 pb-3" aria-label="Admin sections">
+      <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Admin sections">
         {navGroups.map((group) => (
           <div key={group.label} className="mb-2">
-            <p className="px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#98A2B3] dark:text-[#5B6B82]">
+            <p className="px-3 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
               {group.label}
             </p>
             <ul className="space-y-0.5">
@@ -2288,14 +2287,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setActiveTab(item.id);
                         if (window.innerWidth < 1024) setIsMobileNavOpen(false);
                       }}
-                      className={`flex h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] transition-colors ${
+                      className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                         active
-                          ? 'bg-[#EAF1FE] font-semibold text-[#0B57D0] dark:bg-[#0B57D0]/15 dark:text-[#7FB0FF]'
-                          : 'font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5 dark:hover:text-white'
+                          ? 'bg-[var(--accent-soft)] font-medium text-[var(--text)]'
+                          : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface)]/5 dark:hover:text-white'
                       }`}
                       aria-current={active ? 'page' : undefined}
                     >
-                      <span className={active ? 'text-[#0B57D0] dark:text-[#7FB0FF]' : 'text-[#98A2B3] dark:text-[#5B6B82]'}>{item.icon}</span>
+                      <span className={active ? 'text-[var(--accent)] dark:text-[var(--accent)]' : 'text-[var(--text-muted)] dark:text-[var(--text-muted)]'}>{item.icon}</span>
                       <span className="truncate">{item.label}</span>
                       {item.trailing && <span className="ml-auto">{item.trailing}</span>}
                     </button>
@@ -2307,18 +2306,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         ))}
       </nav>
 
-      <div className="shrink-0 space-y-1.5 p-3">
-        <div className="space-y-1.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] p-3 text-[12px] dark:border-[#22304A] dark:bg-white/[0.04]">
-          <div className="flex items-center justify-between gap-2 font-semibold text-[#101828] dark:text-white">
+      <div className="shrink-0 space-y-2 border-t border-[var(--border)] p-3">
+        <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[12px] dark:border-[var(--border)] dark:bg-[var(--surface)]/[0.04]">
+          <div className="flex items-center justify-between gap-2 font-semibold text-[var(--text)] dark:text-white">
             <span>AffinMail core</span>
-            <span className="font-mono text-[11px] tabular-nums text-[#8A94A6]">
+            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
               {healthData?.version ?? '—'}
             </span>
           </div>
-          <p className="text-[#667085] dark:text-[#8A94A6]">Postfix · Dovecot · PostgreSQL 16 · Redis 7</p>
+          <p className="text-[var(--text-muted)] dark:text-[var(--text-muted)]">Postfix · Dovecot · PostgreSQL 16 · Redis 7</p>
           <div
             className={`flex items-center gap-1.5 font-medium ${
-              healthyCount === 3 ? 'text-[#32D583]' : 'text-[#FDB022]'
+              healthyCount === 3 ? 'text-[var(--success)]' : 'text-[var(--warning)]'
             }`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -2328,7 +2327,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <button
           type="button"
           onClick={() => logout()}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-[#344054] transition hover:bg-[#F2F4F7] hover:text-[#101828] dark:text-[#A7B2C5] dark:hover:bg-white/5 dark:hover:text-white"
+          className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-normal text-[var(--text-secondary)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface)]/5 dark:hover:text-white"
         >
           <Power className="w-4 h-4" />
           Sign out
@@ -2338,12 +2337,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
 
   const navBtn =
-    'inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#475467] transition hover:bg-[#F2F4F7] dark:text-[#A7B2C5] dark:hover:bg-white/5';
+    'inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--surface-muted)] dark:text-[var(--text-secondary)] dark:hover:bg-[var(--surface)]/5';
 
   return (
-    <div className="adm-root flex h-dvh w-full bg-[#F4F5F7] text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">
+    <div className="adm-root flex h-dvh w-full bg-[var(--canvas)] text-[var(--text)] dark:bg-[var(--canvas)] dark:text-[var(--text)]">
       {/* Desktop sidebar */}
-      <aside className="adm-sidebar hidden w-[250px] shrink-0 flex-col lg:flex">{sidebar}</aside>
+      <aside className="adm-sidebar hidden w-[248px] shrink-0 flex-col lg:flex">{sidebar}</aside>
 
       {/* Mobile sidebar drawer: always mounted so it slides both ways */}
       <div
@@ -2356,7 +2355,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         aria-label="Mobile navigation"
       >
         <div
-          className="am-drawer-backdrop absolute inset-0 bg-[#0A0F1A]/50"
+          className="am-drawer-backdrop absolute inset-0 bg-[var(--canvas)]/50"
           role="button"
           aria-label="Close mobile navigation"
           tabIndex={isMobileNavOpen ? 0 : -1}
@@ -2368,14 +2367,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           }}
           onClick={() => setIsMobileNavOpen(false)}
         />
-        <aside className="am-drawer-panel adm-sidebar absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col overscroll-contain">
+        <aside className="am-drawer-panel adm-sidebar absolute inset-y-0 left-0 flex w-[300px] max-w-[85vw] flex-col overscroll-contain">
           {sidebar}
         </aside>
       </div>
 
       <div className="flex flex-col h-dvh min-w-0 flex-1 overflow-hidden">
         {/* Top bar */}
-        <header className="flex h-[60px] shrink-0 items-center gap-2 border-b border-[#E4E7EC] bg-white px-4 dark:border-[#1B2740] dark:bg-[#0D1526] sm:px-6">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 dark:border-[var(--border)] dark:bg-[var(--surface)] sm:px-6">
           <div className="flex-none lg:hidden">
             <button
               type="button"
@@ -2390,11 +2389,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <AffinMailLogo variant="icon" size="sm" />
-            <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#101828] dark:text-white">
+            <span className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text)] dark:text-white">
               AffinMail
             </span>
-            <div className="hidden h-5 w-px shrink-0 bg-[#E4E7EC] dark:bg-[#22304A] sm:block" />
-            <span className="truncate text-[13.5px] text-[#667085] max-sm:hidden dark:text-[#8A94A6]">{activeLabel}</span>
+            <div className="hidden h-5 w-px shrink-0 bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)] sm:block" />
+            <span className="truncate text-[13.5px] text-[var(--text-muted)] max-sm:hidden dark:text-[var(--text-muted)]">{activeLabel}</span>
           </div>
 
           <div className="flex flex-none items-center gap-1 sm:gap-1.5">
@@ -2406,7 +2405,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             >
               <Bell className="w-4 h-4" />
               {notifUnread > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[#D92D20] px-1 text-[9px] font-bold text-white tabular-nums">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--danger)] px-1 text-[9px] font-bold text-white tabular-nums">
                   {notifUnread}
                 </span>
               )}
@@ -2414,8 +2413,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div
               className={`hidden items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-semibold md:inline-flex ${
                 healthyCount === 3
-                  ? 'bg-[#ECFDF3] text-[#067647] dark:bg-[#067647]/15 dark:text-[#32D583]'
-                  : 'bg-[#FFFAEB] text-[#B54708] dark:bg-[#B54708]/15 dark:text-[#FDB022]'
+                  ? 'bg-[var(--success-soft)] text-[var(--success-text)] dark:bg-[var(--success-text)]/15 dark:text-[var(--success)]'
+                  : 'bg-[var(--warning-soft)] text-[var(--warning-text)] dark:bg-[var(--warning-text)]/15 dark:text-[var(--warning)]'
               }`}
               title={`${healthyCount} of 3 services healthy`}
             >
@@ -2455,27 +2454,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
         {/* Loading hairline */}
         {loading && (
-          <div className="relative h-0.5 w-full overflow-hidden bg-[#0B57D0]/20 shrink-0">
+          <div className="relative h-0.5 w-full overflow-hidden bg-[var(--primary)]/20 shrink-0">
             <span className="animate-gmail-progress" />
           </div>
         )}
 
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           {ownerCredential && (
-            <div className="border-b border-[#FEC84B] bg-[#FFFAEB] px-4 py-3 dark:border-[#B54708]/40 dark:bg-[#B54708]/15 sm:px-6">
+            <div className="border-b border-[var(--warning)] bg-[var(--warning-soft)] px-4 py-3 dark:border-[var(--warning-text)]/40 dark:bg-[var(--warning-text)]/15 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold break-words text-[#B54708] dark:text-[#FDB022]">
+                  <p className="text-[13px] font-semibold break-words text-[var(--warning-text)] dark:text-[var(--warning)]">
                     Domain owner credential for {ownerCredential.domain} — shown once, copy now
                   </p>
-                  <p className="mt-1 text-[12px] text-[#93370D] dark:text-[#FDB022]/80">
+                  <p className="mt-1 text-[12px] text-[#93370D] dark:text-[var(--warning)]/80">
                     Stored only as a bcrypt hash and never shown again. Use it to sign in to Workspace Admin (:2083).
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <code className="max-w-full break-all rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                    <code className="max-w-full break-all rounded border border-[var(--warning)] bg-[var(--surface)] px-2 py-1 font-mono text-[12px] text-[var(--text)] dark:border-[var(--warning-text)]/40 dark:bg-[var(--surface)] dark:text-[var(--primary-text)]">
                       {ownerCredential.email}
                     </code>
-                    <code className="max-w-full break-all rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
+                    <code className="max-w-full break-all rounded border border-[var(--warning)] bg-[var(--surface)] px-2 py-1 font-mono text-[12px] text-[var(--text)] dark:border-[var(--warning-text)]/40 dark:bg-[var(--surface)] dark:text-[var(--primary-text)]">
                       {ownerCredential.password}
                     </code>
                   </div>
@@ -2501,7 +2500,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
           )}
-          <div key={activeTab} className="am-page-in w-full space-y-4 p-4 sm:p-6">
+          <div key={activeTab} className="am-page-in mx-auto w-full max-w-[1200px] space-y-6 p-4 sm:p-6">
             {/* ===================== TAB 1: DASHBOARD ===================== */}
             {activeTab === 'dashboard' && (
               <>
@@ -2551,21 +2550,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       bad: healthyCount !== 3,
                     },
                   ].map((m) => (
-                    <div key={m.label} className={`${PANEL} p-5`}>
+                    <div key={m.label} className={`${PANEL} p-6`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className={`text-[11px] font-medium ${MUTED}`}>
                           {m.label}
                         </span>
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#EEF4FF] text-[#0B57D0] dark:bg-[#0B57D0]/15 dark:text-[#7FB0FF]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#EEF4FF] text-[var(--accent)] dark:bg-[var(--primary)]/15 dark:text-[var(--accent)]">
                           {m.icon}
                         </span>
                       </div>
-                      <div className="mt-3 text-[26px] font-semibold leading-none tracking-[-0.01em] tabular-nums text-[#101828] dark:text-white">
+                      <div className="mt-3 text-[26px] font-semibold leading-none tracking-[-0.01em] tabular-nums text-[var(--text)] dark:text-[var(--primary-text)]">
                         {m.value}
                       </div>
                       <div
                         className={`mt-1.5 text-[12px] ${
-                          'bad' in m && m.bad ? 'text-[#B54708] dark:text-[#FDB022]' : MUTED
+                          'bad' in m && m.bad ? 'text-[var(--warning-text)] dark:text-[var(--warning)]' : MUTED
                         }`}
                       >
                         {m.sub}
@@ -2575,7 +2574,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {serverInfo && (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <SectionTitle>Server</SectionTitle>
@@ -2585,7 +2584,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </p>
                       </div>
                       <div className="text-right">
-                        <div className="text-[26px] font-semibold leading-none tabular-nums text-[#101828] dark:text-white">
+                        <div className="text-[26px] font-semibold leading-none tabular-nums text-[var(--text)] dark:text-white">
                           {serverInfo.load.one.toFixed(2)}
                         </div>
                         <div className={`mt-1.5 text-[12px] ${MUTED}`}>
@@ -2603,13 +2602,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div key={r.label}>
                             <div className="flex items-center justify-between text-[12px]">
                               <span className={MUTED}>{r.label}</span>
-                              <span className="tabular-nums text-[#101828] dark:text-white">
+                              <span className="tabular-nums text-[var(--text)] dark:text-[var(--primary-text)]">
                                 {formatBytes(r.used)} / {formatBytes(r.total)} · {pct}%
                               </span>
                             </div>
-                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EAECF0] dark:bg-white/10">
+                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface)]/10">
                               <div
-                                className="h-full rounded-full bg-[#0B57D0] transition-[width] duration-300"
+                                className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -2633,22 +2632,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   const svcNames = ['Mail stack', 'PostgreSQL', 'Redis'];
                   return (
                     <>
-                      <div className={`${PANEL} p-5`}>
+                      <div className={`${PANEL} p-6`}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <SectionTitle>Mail flow — last 7 days</SectionTitle>
                             <div className="mt-2">
                               <ChartLegend
                                 items={[
-                                  { label: 'Queued', color: '#0B57D0', value: String(days.reduce((a, d) => a + d.queued, 0)) },
-                                  { label: 'Delivered', color: '#079455', value: String(days.reduce((a, d) => a + d.delivered, 0)) },
-                                  { label: 'Failed', color: '#D92D20', value: String(days.reduce((a, d) => a + d.failed, 0)) },
+                                  { label: 'Queued', color: 'var(--accent)', value: String(days.reduce((a, d) => a + d.queued, 0)) },
+                                  { label: 'Delivered', color: 'var(--success)', value: String(days.reduce((a, d) => a + d.delivered, 0)) },
+                                  { label: 'Failed', color: 'var(--danger)', value: String(days.reduce((a, d) => a + d.failed, 0)) },
                                 ]}
                               />
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="text-[26px] font-semibold leading-none tabular-nums text-[#101828] dark:text-white">
+                            <div className="text-[26px] font-semibold leading-none tabular-nums text-[var(--text)] dark:text-white">
                               {rateDay?.rate != null ? `${rateDay.rate}%` : '—'}
                             </div>
                             <div className={`mt-1.5 text-[12px] ${MUTED}`}>
@@ -2662,9 +2661,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               height={150}
                               xLabels={dayLabels}
                               series={[
-                                { label: 'Queued', color: '#0B57D0', points: days.map((d) => d.queued) },
-                                { label: 'Delivered', color: '#079455', points: days.map((d) => d.delivered) },
-                                { label: 'Failed', color: '#D92D20', points: days.map((d) => d.failed) },
+                                { label: 'Queued', color: 'var(--accent)', points: days.map((d) => d.queued) },
+                                { label: 'Delivered', color: 'var(--success)', points: days.map((d) => d.delivered) },
+                                { label: 'Failed', color: 'var(--danger)', points: days.map((d) => d.failed) },
                               ]}
                             />
                           ) : (
@@ -2676,7 +2675,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
 
                       <div className="grid gap-4 xl:grid-cols-2">
-                        <div className={`${PANEL} p-5`}>
+                        <div className={`${PANEL} p-6`}>
                           <SectionTitle>Delivery rate</SectionTitle>
                           <p className={`mt-1 text-[12px] ${MUTED}`}>Delivered ÷ (delivered + failed), per day</p>
                           <div className="mt-3">
@@ -2686,7 +2685,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 yMax={100}
                                 formatY={(v) => `${Math.round(v)}%`}
                                 xLabels={dayLabels}
-                                series={[{ label: 'Rate', color: '#079455', points: days.map((d) => d.rate), area: true }]}
+                                series={[{ label: 'Rate', color: 'var(--success)', points: days.map((d) => d.rate), area: true }]}
                               />
                             ) : (
                               <p className={`py-6 text-center text-[13px] ${MUTED}`}>No completed deliveries yet.</p>
@@ -2694,7 +2693,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className={`${PANEL} p-5`}>
+                        <div className={`${PANEL} p-6`}>
                           <SectionTitle>IP reputation</SectionTitle>
                           <p className={`mt-1 text-[12px] ${MUTED}`}>
                             Average pool score from DNSBL checks (Spamhaus, SpamCop, Barracuda), sampled every 5 minutes
@@ -2706,7 +2705,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 yMax={100}
                                 formatY={(v) => `${Math.round(v)}`}
                                 xLabels={hist.repSeries.map((p) => p.ts.slice(11, 16))}
-                                series={[{ label: 'Reputation', color: '#0B57D0', points: hist.repSeries.map((p) => p.score), area: true }]}
+                                series={[{ label: 'Reputation', color: 'var(--accent)', points: hist.repSeries.map((p) => p.score), area: true }]}
                               />
                             ) : (
                               <p className={`py-4 text-center text-[13px] ${MUTED}`}>
@@ -2714,15 +2713,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </p>
                             )}
                           </div>
-                          <div className="mt-2 divide-y divide-[#EAECF0] dark:divide-[#1B2740]">
+                          <div className="mt-2 divide-y divide-[var(--border)] dark:divide-[var(--border)]">
                             {hist.ips.map((ip) => (
                               <div key={ip.ip} className="flex items-center justify-between gap-3 py-2">
-                                <span className="break-all font-mono text-[12.5px] text-[#101828] dark:text-white">{ip.ip}</span>
+                                <span className="break-all font-mono text-[12.5px] text-[var(--text)] dark:text-white">{ip.ip}</span>
                                 <span className="flex items-center gap-2">
                                   <span className={ip.listedNow > 0 ? BADGE_BAD : BADGE_OK}>
                                     {ip.listedNow > 0 ? `Listed on ${ip.listedNow}` : 'Not listed'}
                                   </span>
-                                  <span className="text-[12.5px] font-semibold tabular-nums text-[#101828] dark:text-white">
+                                  <span className="text-[12.5px] font-semibold tabular-nums text-[var(--text)] dark:text-white">
                                     {ip.score.toFixed(1)}
                                   </span>
                                 </span>
@@ -2734,14 +2733,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
 
                       <div className="grid gap-4 xl:grid-cols-2">
-                        <div className={`${PANEL} p-5`}>
+                        <div className={`${PANEL} p-6`}>
                           <SectionTitle>Mail queue — last 24 hours</SectionTitle>
                           <div className="mt-3">
                             {queuePts.length > 1 ? (
                               <LineChart
                                 height={120}
                                 xLabels={queueLabels}
-                                series={[{ label: 'Queue', color: '#B54708', points: queuePts, area: true }]}
+                                series={[{ label: 'Queue', color: 'var(--warning-text)', points: queuePts, area: true }]}
                               />
                             ) : (
                               <p className={`py-6 text-center text-[13px] ${MUTED}`}>
@@ -2751,7 +2750,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className={`${PANEL} p-5`}>
+                        <div className={`${PANEL} p-6`}>
                           <SectionTitle>Service status — last 24 hours</SectionTitle>
                           <div className="mt-3">
                             <LineChart
@@ -2762,9 +2761,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               series={svcNames.map((name, si) => ({
                                 label: name,
                                 color: [
-                                  '#0B57D0',
-                                  '#079455',
-                                  '#B54708',
+                                  'var(--accent)',
+                                  'var(--success)',
+                                  'var(--warning-text)',
                                   '#8B5CF6',
                                 ][si],
                                 points: hist.queueSeries
@@ -2777,7 +2776,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       </div>
 
-                      <div className={`${PANEL} p-5`}>
+                      <div className={`${PANEL} p-6`}>
                         <SectionTitle>Mailbox activity — last 8 days</SectionTitle>
                         <p className={`mt-1 text-[12px] ${MUTED}`}>Mailboxes created per day</p>
                         <div className="mt-3">
@@ -2785,7 +2784,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <LineChart
                               height={120}
                               xLabels={hist.mailboxDaily.map((d) => dayLabel(d.day))}
-                              series={[{ label: 'Created', color: '#0B57D0', points: hist.mailboxDaily.map((d) => d.created), area: true }]}
+                              series={[{ label: 'Created', color: 'var(--accent)', points: hist.mailboxDaily.map((d) => d.created), area: true }]}
                             />
                           ) : (
                             <p className={`py-6 text-center text-[13px] ${MUTED}`}>
@@ -2852,7 +2851,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {(stats?.byDomain ?? []).slice(0, 5).map((d) => (
                         <div key={d.domain}>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="min-w-0 truncate font-medium text-[#101828] dark:text-[#E6EAF2]" title={d.domain}>
+                            <span className="min-w-0 truncate font-medium text-[var(--text)] dark:text-[var(--text)]" title={d.domain}>
                               {d.domain}
                             </span>
                             <span className={`${MUTED} shrink-0 tabular-nums`}>
@@ -2875,7 +2874,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {(stats?.topMailboxes ?? []).map((m) => (
                         <div key={m.email}>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="min-w-0 truncate font-medium text-[#101828] dark:text-[#E6EAF2]" title={m.email}>
+                            <span className="min-w-0 truncate font-medium text-[var(--text)] dark:text-[var(--text)]" title={m.email}>
                               {m.email}
                             </span>
                             <span className={`${MUTED} shrink-0 tabular-nums`}>
@@ -2910,7 +2909,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="space-y-4 px-5 py-4">
                         <div>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">Disk</span>
+                            <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">Disk</span>
                             <span className={`${MUTED} tabular-nums`}>
                               {fmtBytes(stats.server.diskTotal - stats.server.diskFree)} used ·{' '}
                               {fmtBytes(stats.server.diskFree)} free of {fmtBytes(stats.server.diskTotal)}
@@ -2919,7 +2918,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                         <div>
                           <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                            <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">Memory</span>
+                            <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">Memory</span>
                             <span className={`${MUTED} tabular-nums`}>
                               {fmtBytes((stats.server.memTotalKb - stats.server.memAvailKb) * 1024)} used ·{' '}
                               {fmtBytes(stats.server.memTotalKb * 1024)} total
@@ -2927,7 +2926,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                          <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">Load average</span>
+                          <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">Load average</span>
                           <span className={`${CODE} ${MUTED} tabular-nums`}>
                             {stats.server.load.map((v) => v.toFixed(2)).join(' · ')}
                           </span>
@@ -2950,11 +2949,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </SectionTitle>
                     {stats ? (
                       <>
-                        <div className="divide-y divide-[#EEF1F5] dark:divide-[#1B2740]">
+                        <div className="divide-y divide-[var(--border)] dark:divide-[var(--border)]">
                           {stats.recentMailboxes.map((m) => (
                             <div key={m.email} className="flex items-center justify-between gap-2 px-5 py-2.5 text-[12.5px]">
                               <span className="min-w-0 truncate" title={m.email}>
-                                <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{m.email}</span>{' '}
+                                <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">{m.email}</span>{' '}
                                 <span className={MUTED}>mailbox created</span>
                               </span>
                               <span className={`${MUTED} tabular-nums min-w-0 break-all`}>{fmtWhen(m.createdAt)}</span>
@@ -2963,7 +2962,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {stats.recentDomains.map((d) => (
                             <div key={d.domain} className="flex items-center justify-between gap-2 px-5 py-2.5 text-[12.5px]">
                               <span className="min-w-0 truncate" title={d.domain}>
-                                <span className="font-medium text-[#101828] dark:text-[#E6EAF2]">{d.domain}</span>{' '}
+                                <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">{d.domain}</span>{' '}
                                 <span className={MUTED}>domain added</span>
                               </span>
                               <span className={`${MUTED} tabular-nums min-w-0 break-all`}>{fmtWhen(d.createdAt)}</span>
@@ -2973,7 +2972,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <p className={`px-5 py-4 text-[13px] ${MUTED}`}>Nothing yet.</p>
                           )}
                         </div>
-                        <div className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] break-all dark:border-[#1B2740] ${MUTED}`}>
+                        <div className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] break-all dark:border-[var(--border)] ${MUTED}`}>
                           {stats.lastBackup
                             ? `Last backup ${stats.lastBackup.file} · ${fmtBytes(stats.lastBackup.sizeBytes)} · ${stats.lastBackup.at} UTC`
                             : 'No backup has been taken yet.'}
@@ -3019,7 +3018,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         })}
                       </tbody>
                     </table></div>
-                    <div className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED} ${CODE}`}>
+                    <div className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] dark:border-[var(--border)] ${MUTED} ${CODE}`}>
                       {healthData?.service ?? 'api'} {healthData?.version ?? ''}
                     </div>
                   </div>
@@ -3186,7 +3185,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         Filter mailboxes
                       </label>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 w-4 h-4 -translate-y-1/2 text-[#98A2B3]" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 w-4 h-4 -translate-y-1/2 text-[var(--text-muted)]" />
                         <input
                           id="mailbox-filter"
                           type="search"
@@ -3342,7 +3341,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Create alias</SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]"
+                    className="grid grid-cols-1 items-end gap-3 p-6 sm:grid-cols-[1fr_1fr_auto]"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleCreateAlias();
@@ -3447,7 +3446,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Create API key</SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]"
+                    className="grid grid-cols-1 items-end gap-3 p-6 sm:grid-cols-[1fr_1fr_auto]"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleCreateApiKey();
@@ -3633,7 +3632,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   title="Retry now"
                                   aria-label={`Retry message ${item.id}`}
                                 >
-                                  <Play className="w-3.5 h-3.5 text-[#0B57D0] dark:text-[#A8C7FA]" />
+                                  <Play className="w-3.5 h-3.5 text-[var(--accent)] dark:text-[var(--accent)]" />
                                 </button>
                                 <button
                                   onClick={() => void handleQueueDelete(item)}
@@ -3677,7 +3676,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Log search</SectionTitle>
                   <form
-                    className="flex flex-col gap-3 p-5 sm:flex-row"
+                    className="flex flex-col gap-3 p-6 sm:flex-row"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleTrackSearch();
@@ -3722,7 +3721,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   >
                     Results
                   </SectionTitle>
-                  <div className="p-5">
+                  <div className="p-6">
                     {trackLines === null && (
                       <EmptyState
                         icon={<Search className="w-5 h-5" />}
@@ -3738,7 +3737,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                     )}
                     {trackLines !== null && trackLines.length > 0 && (
-                      <div className="max-h-[480px] overflow-y-auto overflow-x-hidden rounded-xl border border-[#E4E7EC] bg-[#F8FAFC] p-4 dark:border-[#22304A] dark:bg-[#0A0F1A]">
+                      <div className="max-h-[480px] overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-4 dark:border-[var(--border)] dark:bg-[var(--canvas)]">
                         <div className={`${CODE} space-y-0.5`}>
                           {trackLines.map((line, i) => (
                             <p key={i} className="text-gray-700 break-all dark:text-gray-300">
@@ -3835,11 +3834,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   >
                     Shared IP rotation strategy
                   </SectionTitle>
-                  <div className="divide-y divide-[#EEF1F5] dark:divide-[#1B2740]">
+                  <div className="divide-y divide-[var(--border)] dark:divide-[var(--border)]">
                     {rotationPools.map((p) => (
-                      <div key={p.pool} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                      <div key={p.pool} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                         <div className="min-w-0">
-                          <p className="text-[13px] font-medium text-[#101828] dark:text-white">{p.poolName}</p>
+                          <p className="text-[13px] font-medium text-[var(--text)] dark:text-white">{p.poolName}</p>
                           <p className={`${CODE} mt-0.5 text-[12px] break-all ${MUTED}`}>{p.ips.join(', ')}</p>
                         </div>
                         <select
@@ -3859,7 +3858,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <p className={`px-5 py-4 text-[13px] ${MUTED}`}>No pools configured.</p>
                     )}
                   </div>
-                  <div className="border-t border-[#EEF1F5] p-5 dark:border-[#1B2740]">
+                  <div className="border-t border-[var(--border)] p-6 dark:border-[var(--border)]">
                     <p className={`text-[12px] font-semibold ${MUTED}`}>Test: pick an IP for a sender domain</p>
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                       <input
@@ -3876,7 +3875,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </button>
                     </div>
                     {pickResult && (
-                      <p className={`mt-2 ${CODE} text-[13px] break-all text-[#101828] dark:text-[#E6EAF2]`}>{pickResult}</p>
+                      <p className={`mt-2 ${CODE} text-[13px] break-all text-[var(--text)] dark:text-[var(--text)]`}>{pickResult}</p>
                     )}
                   </div>
                 </div>
@@ -3897,7 +3896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     IP warmup
                   </SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 border-b border-[#EEF1F5] p-5 dark:border-[#1B2740] sm:grid-cols-[1fr_1fr_auto_auto]"
+                    className="grid grid-cols-1 items-end gap-3 border-b border-[var(--border)] p-6 dark:border-[var(--border)] sm:grid-cols-[1fr_1fr_auto_auto]"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleStartWarmup();
@@ -4055,7 +4054,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </tbody>
                     </table></div>
                   </div>
-                  <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
+                  <p className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] dark:border-[var(--border)] ${MUTED}`}>
                     PTR records are stored here and forward-confirmed (PTR → A → IP). Provider APIs
                     (Hetzner/DO/OVH) are not connected — set the PTR at your provider, then save it here.
                   </p>
@@ -4111,7 +4110,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className={`${PANEL} overflow-hidden`}>
                     <SectionTitle>Listing history — last 7 days</SectionTitle>
-                    <div className="max-h-[300px] overflow-y-auto divide-y divide-[#EEF1F5] dark:divide-[#1B2740]">
+                    <div className="max-h-[300px] overflow-y-auto divide-y divide-[var(--border)] dark:divide-[var(--border)]">
                       {blEvents.filter((e) => e.listed).length === 0 && (
                         <p className={`px-5 py-4 text-[13px] ${MUTED}`}>
                           No listings recorded in the last 7 days.
@@ -4122,7 +4121,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         .map((e, i) => (
                           <div key={i} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[12.5px]">
                             <span className="min-w-0">
-                              <span className={`${CODE} font-medium break-all text-[#101828] dark:text-[#E6EAF2]`}>{e.ip}</span>{' '}
+                              <span className={`${CODE} font-medium break-all text-[var(--text)] dark:text-[var(--text)]`}>{e.ip}</span>{' '}
                               <span className={MUTED}>listed on {e.provider}</span>
                             </span>
                             <span className={`${MUTED} min-w-0 break-all tabular-nums`}>{fmtWhen(e.at)}</span>
@@ -4143,7 +4142,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
 
                 {bouncesLoading ? (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <p className={`text-[13px] ${MUTED}`}>Loading bounce data…</p>
                     <SkeletonRows cols={8} />
                   </div>
@@ -4151,10 +4150,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <>
                     {/* Alert banner */}
                     {bounces.alert && (
-                      <div className={`${PANEL} mb-4 p-4 bg-[#FEF3F2] border border-[#FECACA] dark:bg-[#B42318]/20 dark:border-[#D92D20]/50`}>
+                      <div className={`${PANEL} mb-4 p-4 bg-[var(--danger-soft)] border border-[#FECACA] dark:bg-[var(--danger-text)]/20 dark:border-[var(--danger)]/50`}>
                         <div className="flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 text-[#D92D20] shrink-0" />
-                          <span className="text-[13.5px] font-medium text-[#B42318] dark:text-[#F97066]">
+                          <AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0" />
+                          <span className="text-[13.5px] font-medium text-[var(--danger-text)] dark:text-[var(--danger)]">
                             Alert: {bounces.domains.filter((d: BounceDomain) => d.bounce_rate_pct > 3).length} domain(s) exceed 3% hard bounce rate
                           </span>
                         </div>
@@ -4231,7 +4230,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     {/* Days selector */}
-                    <div className={`${PANEL} p-5`}>
+                    <div className={`${PANEL} p-6`}>
                       <label className={LABEL} htmlFor="delivery-days">Time window</label>
                       <select
                         id="delivery-days"
@@ -4251,7 +4250,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </>
                 ) : (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <p className={`text-[13px] ${MUTED}`}>No bounce data loaded.</p>
                   </div>
                 )}
@@ -4267,12 +4266,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
 
                 {suspensionsLoading ? (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <p className={`text-[13px] ${MUTED}`}>Loading suspension data…</p>
                     <SkeletonRows cols={6} />
                   </div>
                 ) : suspensions.length === 0 ? (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <p className={`text-[13px] ${MUTED}`}>No domains currently suspended.</p>
                   </div>
                 ) : (
@@ -4337,7 +4336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 )}
 
                 {/* Evaluation section */}
-                <div className={`${PANEL} p-5`}>
+                <div className={`${PANEL} p-6`}>
                   <SectionTitle>Evaluate triggers</SectionTitle>
                   <p className={`mt-1 text-[12px] ${MUTED}`}>
                     Runs trigger evaluation over all domains (&gt;5% hard bounce rate,
@@ -4352,13 +4351,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {suspensionsLoading ? ' Evaluating…' : 'Evaluate Triggers'}
                   </button>
                   {suspendEvalResult && (
-                    <div className={`${PANEL} mt-3 p-3 bg-[#F0F4FF] dark:bg-[#0D1526]/20`}>
+                    <div className={`${PANEL} mt-3 p-3 bg-[#F0F4FF] dark:bg-[var(--surface)]/20`}>
                       <div className="flex items-center gap-2">
                         <span className="text-[12px] font-medium">{suspendEvalResult.suspended_domains.length} suspended</span>
                         <span className="text-[12px] font-medium ml-2">{suspendEvalResult.manual_review_domains.length} manual review</span>
                       </div>
                       {suspendEvalResult.already_suspended.length > 0 && (
-                        <div className="mt-1 text-[11px] text-[#667085] dark:text-[#8A94A6]">
+                        <div className="mt-1 text-[11px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
                           Already suspended: {suspendEvalResult.already_suspended.join(', ')}
                         </div>
                       )}
@@ -4387,11 +4386,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     const svc = n.health?.services;
                     const upCount = svc ? [svc.mail, svc.redis, svc.postgres].filter(Boolean).length : 0;
                     return (
-                      <div key={n.id} className={`${PANEL} p-5`}>
+                      <div key={n.id} className={`${PANEL} p-6`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <p className="truncate text-[15px] font-semibold text-[#101828] dark:text-white">
+                              <p className="truncate text-[15px] font-semibold text-[var(--text)] dark:text-white">
                                 {n.hostname}
                               </p>
                               {n.isLocal ? (
@@ -4451,13 +4450,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </div>
                           </>
                         ) : (
-                          <p className={`mt-4 rounded-[10px] bg-[#FFFAEB] px-3.5 py-3 text-[12.5px] text-[#B54708] dark:bg-[#B54708]/10 dark:text-[#FDB022]`}>
+                          <p className={`mt-4 rounded-[10px] bg-[var(--warning-soft)] px-3.5 py-3 text-[12.5px] text-[var(--warning-text)] dark:bg-[var(--warning-text)]/10 dark:text-[var(--warning)]`}>
                             Health unknown — remote monitoring needs an SSH key or agent on this node,
                             which is not configured in this build.
                           </p>
                         )}
 
-                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
                           {(['active', 'maintenance', 'draining'] as const).map((s) => (
                             <button
                               key={s}
@@ -4481,7 +4480,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   })}
                 </div>
                 {servers.length === 0 && loading && (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <SkeletonRows cols={1} rows={2} />
                   </div>
                 )}
@@ -4497,9 +4496,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
                 {rateLimits ? (
                   <>
-                    <div className={`${PANEL} p-5`}>
+                    <div className={`${PANEL} p-6`}>
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="text-[13px] font-medium text-[#101828] dark:text-white">Server total</p>
+                        <p className="text-[13px] font-medium text-[var(--text)] dark:text-white">Server total</p>
                         <span className={`${CODE} text-[12.5px] tabular-nums ${MUTED}`}>
                           {rateLimits.server.sentToday} sent today · limit {rateLimits.server.limitPerHour}/h
                         </span>
@@ -4532,13 +4531,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ))}
                         </tbody>
                       </table></div>
-                      <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
+                      <p className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] dark:border-[var(--border)] ${MUTED}`}>
                         {rateLimits.note}
                       </p>
                     </div>
                   </>
                 ) : (
-                  <div className={`${PANEL} p-5`}>
+                  <div className={`${PANEL} p-6`}>
                     <p className={`text-[13px] ${MUTED}`}>Loading…</p>
                   </div>
                 )}
@@ -4555,10 +4554,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Configuration templates</SectionTitle>
-                  <div className="grid grid-cols-1 gap-3 p-5 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 p-6 lg:grid-cols-3">
                     {mtaTemplates.map((t) => (
-                      <div key={t.id} className="rounded-xl border border-[#E4E7EC] p-4 dark:border-[#22304A]">
-                        <p className="text-[13.5px] font-semibold text-[#101828] dark:text-white">{t.name}</p>
+                      <div key={t.id} className="rounded-xl border border-[var(--border)] p-4 dark:border-[var(--border)]">
+                        <p className="text-[13.5px] font-semibold text-[var(--text)] dark:text-white">{t.name}</p>
                         <p className={`mt-1 text-[12px] ${MUTED}`}>{t.description}</p>
                         <button onClick={() => void handleApplyTemplate(t.id)} className={`${btn('outline', 'xs')} mt-3`}>
                           <MousePointerClick className="w-3 h-3" />
@@ -4568,22 +4567,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     ))}
                   </div>
                   {mtaResult && (
-                    <div className="border-t border-[#EEF1F5] p-5 dark:border-[#1B2740]">
-                      <p className="text-[12px] font-semibold tracking-[0.04em] text-[#98A2B3]">
+                    <div className="border-t border-[var(--border)] p-6 dark:border-[var(--border)]">
+                      <p className="text-[12px] font-semibold tracking-[0.04em] text-[var(--text-muted)]">
                         RENDERED CONFIG — template “{mtaResult.template}”
                       </p>
-                      <pre className={`mt-2 whitespace-pre-wrap break-words rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300`}>
+                      <pre className={`mt-2 whitespace-pre-wrap break-words rounded-xl bg-[var(--canvas)] p-4 ${CODE} text-gray-700 dark:bg-[var(--canvas)] dark:text-gray-300`}>
                         {mtaResult.rendered}
                       </pre>
                       <p className={`mt-3 text-[12px] font-semibold ${MUTED}`}>Diff vs current config</p>
-                      <pre className={`mt-1 max-h-48 overflow-y-auto rounded-xl bg-[#F8FAFC] p-4 ${CODE} text-gray-700 dark:bg-[#0A0F1A] dark:text-gray-300 whitespace-pre-wrap break-words`}>
+                      <pre className={`mt-1 max-h-48 overflow-y-auto rounded-xl bg-[var(--canvas)] p-4 ${CODE} text-gray-700 dark:bg-[var(--canvas)] dark:text-gray-300 whitespace-pre-wrap break-words`}>
                         {mtaResult.diff.length > 0 ? mtaResult.diff.join('\n') : '(no textual diff — template starts from the live file)'}
                       </pre>
                       <p className={`mt-3 text-[11.5px] ${MUTED}`}>{mtaResult.note}</p>
                     </div>
                   )}
                   {mtaVersions.length > 0 && (
-                    <div className="border-t border-[#EEF1F5] px-5 py-4 dark:border-[#1B2740]">
+                    <div className="border-t border-[var(--border)] px-5 py-4 dark:border-[var(--border)]">
                       <p className={`text-[12px] font-semibold ${MUTED}`}>Config snapshots (rollback points)</p>
                       <ul className="mt-2 space-y-1">
                         {mtaVersions.map((v) => (
@@ -4599,7 +4598,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Domain migration</SectionTitle>
                   <form
-                    className="grid grid-cols-1 items-end gap-3 border-b border-[#EEF1F5] p-5 dark:border-[#1B2740] sm:grid-cols-[1fr_1fr_auto]"
+                    className="grid grid-cols-1 items-end gap-3 border-b border-[var(--border)] p-6 dark:border-[var(--border)] sm:grid-cols-[1fr_1fr_auto]"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void handleCreateMigration();
@@ -4640,11 +4639,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Create migration
                     </button>
                   </form>
-                  <div className="divide-y divide-[#EEF1F5] dark:divide-[#1B2740]">
+                  <div className="divide-y divide-[var(--border)] dark:divide-[var(--border)]">
                     {migrations.map((m) => (
                       <div key={m.id} className="px-5 py-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-[13.5px] font-medium break-words text-[#101828] dark:text-white">
+                          <p className="text-[13.5px] font-medium break-words text-[var(--text)] dark:text-white">
                             {m.domain} → {m.target_node}
                           </p>
                           <span className={m.status === 'blocked' ? BADGE_WARN : BADGE_NEUTRAL}>{m.status}</span>
@@ -4686,21 +4685,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Alerts
                     </SectionTitle>
-                    <div className="max-h-[420px] divide-y divide-[#EEF1F5] overflow-y-auto dark:divide-[#1B2740]">
+                    <div className="max-h-[420px] divide-y divide-[var(--border)] overflow-y-auto dark:divide-[var(--border)]">
                       {notifs.length === 0 && (
                         <p className={`px-5 py-6 text-[13px] ${MUTED}`}>
                           No alerts. Everything is inside the configured thresholds.
                         </p>
                       )}
                       {notifs.map((n) => (
-                        <div key={n.id} className={`px-5 py-3.5 ${n.read ? 'opacity-60' : ''}`}>
+                        <div key={n.id} className={`px-6 py-4 ${n.read ? 'opacity-60' : ''}`}>
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className={n.severity === 'critical' ? BADGE_BAD : BADGE_WARN}>
                                   {n.severity}
                                 </span>
-                                <p className="text-[13px] font-medium break-words text-[#101828] dark:text-white">{n.title}</p>
+                                <p className="text-[13px] font-medium break-words text-[var(--text)] dark:text-white">{n.title}</p>
                               </div>
                               <p className={`mt-1 text-[12px] break-words ${MUTED}`}>{n.detail}</p>
                               <p className={`mt-1 text-[11px] ${MUTED} tabular-nums`}>{fmtWhen(n.createdAt)}</p>
@@ -4731,7 +4730,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       ))}
                     </div>
-                    <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
+                    <p className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] dark:border-[var(--border)] ${MUTED}`}>
                       Delivery: {notifDelivery || 'in-panel'}.
                     </p>
                   </div>
@@ -4739,7 +4738,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className={`${PANEL} overflow-hidden`}>
                     <SectionTitle>Thresholds & delivery</SectionTitle>
                     <form
-                      className="space-y-4 p-5"
+                      className="space-y-4 p-6"
                       onSubmit={(e) => {
                         e.preventDefault();
                         void handleSaveRules();
@@ -4784,7 +4783,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Domain</SectionTitle>
-                  <div className="flex flex-wrap items-end gap-3 p-5">
+                  <div className="flex flex-wrap items-end gap-3 p-6">
                     <div className="w-full sm:w-auto sm:min-w-[220px]">
                       <label className={LABEL} htmlFor="sec-domain">
                         Per-domain records apply to
@@ -4802,7 +4801,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ))}
                       </select>
                     </div>
-                    <p className="max-w-xl text-[12px] leading-relaxed text-[#667085]">
+                    <p className="max-w-xl text-[12px] leading-relaxed text-[var(--text-muted)]">
                       DKIM keys, certificates, spam and brute-force settings are server-wide. DMARC,
                       MTA-STS and TLS-RPT are shown per domain.
                     </p>
@@ -4883,7 +4882,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </tbody>
                     </table></div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 border-t border-[#EAECF0] px-5 py-4">
+                  <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] px-5 py-4">
                     <button
                       type="button"
                       className={btn('primary')}
@@ -4892,10 +4891,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       {secBusy ? 'Rotating...' : 'Rotate DKIM key'}
                     </button>
-                    {secMsg && <span className="text-[12px] text-[#667085]">{secMsg}</span>}
+                    {secMsg && <span className="text-[12px] text-[var(--text-muted)]">{secMsg}</span>}
                   </div>
                   {secDkim?.note && (
-                    <p className="border-t border-[#EAECF0] px-5 py-3 text-[12px] leading-relaxed text-[#667085]">
+                    <p className="border-t border-[var(--border)] px-5 py-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
                       {secDkim.note}
                     </p>
                   )}
@@ -4916,10 +4915,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       DMARC
                     </SectionTitle>
-                    <div className="space-y-3 p-5">
+                    <div className="space-y-3 p-6">
                       {secDmarc?.record ? (
                         <div className="flex items-start gap-2">
-                          <code className={`${CODE} flex-1 break-all rounded-[8px] bg-[#F9FAFB] px-3 py-2`}>
+                          <code className={`${CODE} flex-1 break-all rounded-[8px] bg-[var(--surface-muted)] px-3 py-2`}>
                             {secDmarc.dnsHost} TXT {secDmarc.record}
                           </code>
                           <button
@@ -4937,7 +4936,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </button>
                         </div>
                       ) : (
-                        <p className="text-[12.5px] text-[#667085]">
+                        <p className="text-[12.5px] text-[var(--text-muted)]">
                           No DMARC record published for this domain yet. Suggested starting points:
                         </p>
                       )}
@@ -4965,46 +4964,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       )}
                       {secDmarc?.note && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">{secDmarc.note}</p>
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secDmarc.note}</p>
                       )}
                     </div>
                   </div>
 
                   <div className={`${PANEL} overflow-hidden`}>
                     <SectionTitle>MTA-STS &amp; TLS-RPT</SectionTitle>
-                    <div className="space-y-4 p-5">
+                    <div className="space-y-4 p-6">
                       <div>
                         <p className={`mb-1.5 text-[12px] font-semibold ${T.primary}`}>MTA-STS</p>
                         {secMtaSts?.dnsTxt && secMtaSts.dnsTxt.length > 0 ? (
-                          <code className={`${CODE} block break-all rounded-[8px] bg-[#F9FAFB] px-3 py-2`}>
+                          <code className={`${CODE} block break-all rounded-[8px] bg-[var(--surface-muted)] px-3 py-2`}>
                             {secMtaSts.dnsTxtHost} TXT {secMtaSts.dnsTxt.join(' ')}
                           </code>
                         ) : (
-                          <code className={`${CODE} block break-all rounded-[8px] bg-[#F9FAFB] px-3 py-2`}>
+                          <code className={`${CODE} block break-all rounded-[8px] bg-[var(--surface-muted)] px-3 py-2`}>
                             Template: {secMtaSts?.recordTemplate ?? '—'}
                           </code>
                         )}
-                        <p className="mt-1.5 text-[12px] text-[#667085]">
+                        <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
                           Policy: {secMtaSts?.dnsWellKnown ?? '—'}
                         </p>
                       </div>
                       <div>
                         <p className={`mb-1.5 text-[12px] font-semibold ${T.primary}`}>TLS-RPT</p>
                         {secTlsRpt?.dnsTxt && secTlsRpt.dnsTxt.length > 0 ? (
-                          <code className={`${CODE} block break-all rounded-[8px] bg-[#F9FAFB] px-3 py-2`}>
+                          <code className={`${CODE} block break-all rounded-[8px] bg-[var(--surface-muted)] px-3 py-2`}>
                             {secTlsRpt.dnsTxtHost} TXT {secTlsRpt.dnsTxt.join(' ')}
                           </code>
                         ) : (
-                          <code className={`${CODE} block break-all rounded-[8px] bg-[#F9FAFB] px-3 py-2`}>
+                          <code className={`${CODE} block break-all rounded-[8px] bg-[var(--surface-muted)] px-3 py-2`}>
                             Template: {secTlsRpt?.recordTemplate ?? '—'}
                           </code>
                         )}
-                        <p className="mt-1.5 text-[12px] text-[#667085]">
+                        <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
                           Reports received: {String(secTlsRpt?.reportsReceived ?? '—')}
                         </p>
                       </div>
                       {(secMtaSts?.note || secTlsRpt?.note) && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
                           {secMtaSts?.note ?? secTlsRpt?.note}
                         </p>
                       )}
@@ -5021,21 +5020,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       TLS certificates
                     </SectionTitle>
-                    <div className="space-y-3 p-5">
+                    <div className="space-y-3 p-6">
                       {(secCerts?.certificates ?? []).map((c, i) => (
                         <div
                           key={`${c.listener}-${i}`}
-                          className="rounded-[10px] border border-[#EAECF0] px-3.5 py-3"
+                          className="rounded-[10px] border border-[var(--border)] px-3.5 py-3"
                         >
                           <p className={`${CODE} text-[12px] font-medium ${T.primary}`}>
                             {c.listener}
                           </p>
-                          <p className="mt-1 text-[12px] text-[#667085]">
+                          <p className="mt-1 text-[12px] text-[var(--text-muted)]">
                             {c.subject ?? 'Unknown subject'}
                           </p>
-                          <p className="text-[12px] text-[#667085]">{c.issuer ?? ''}</p>
+                          <p className="text-[12px] text-[var(--text-muted)]">{c.issuer ?? ''}</p>
                           {(c.validity ?? []).map((v) => (
-                            <p key={v} className="text-[12px] text-[#667085]">
+                            <p key={v} className="text-[12px] text-[var(--text-muted)]">
                               {v}
                             </p>
                           ))}
@@ -5048,7 +5047,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         />
                       )}
                       {secCerts?.note && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">{secCerts.note}</p>
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secCerts.note}</p>
                       )}
                     </div>
                   </div>
@@ -5067,7 +5066,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       Spam &amp; brute-force protection
                     </SectionTitle>
-                    <div className="space-y-3 p-5">
+                    <div className="space-y-3 p-6">
                       <div className="flex flex-wrap gap-2">
                         <span className={BADGE_NEUTRAL}>
                           DNSBL servers: {String(secSpam?.dnsblCount ?? '—')}
@@ -5089,21 +5088,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ))}
                       </div>
                       {secSpam?.quarantine && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
                           {secSpam.quarantine}
                         </p>
                       )}
                       {secSpam?.note && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">{secSpam.note}</p>
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secSpam.note}</p>
                       )}
                       {secBrute?.note && (
-                        <p className="text-[12px] leading-relaxed text-[#667085]">{secBrute.note}</p>
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secBrute.note}</p>
                       )}
                       <details>
                         <summary className="cursor-pointer text-[12px] font-medium text-[#175CD3]">
                           Raw Stalwart settings (spam / security / ARC)
                         </summary>
-                        <pre className="mt-2 max-h-[300px] overflow-y-auto rounded-[8px] bg-[#F9FAFB] p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                        <pre className="mt-2 max-h-[300px] overflow-y-auto rounded-[8px] bg-[var(--surface-muted)] p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
                           {JSON.stringify(
                             {
                               spam: secSpam?.settings ?? null,
@@ -5225,7 +5224,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </tbody>
                   </table></div>
                   {loginGeoNote && (
-                    <p className={`border-t border-[#EEF1F5] px-5 py-3 text-[11.5px] dark:border-[#1B2740] ${MUTED}`}>
+                    <p className={`border-t border-[var(--border)] px-5 py-3 text-[11.5px] dark:border-[var(--border)] ${MUTED}`}>
                       {loginGeoNote}
                     </p>
                   )}
@@ -5247,9 +5246,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     ['Free', storage ? fmtBytes(storage.free_bytes) : '—'],
                     ['Total', storage ? fmtBytes(storage.total_bytes) : '—'],
                   ].map(([label, value]) => (
-                    <div key={label} className={`${PANEL} p-5`}>
+                    <div key={label} className={`${PANEL} p-6`}>
                       <div className="text-[11px] font-medium text-muted ${MUTED}">{label}</div>
-                      <div className="mt-2 text-[20px] font-semibold tabular-nums text-[#101828] dark:text-white">
+                      <div className="mt-2 text-[20px] font-semibold tabular-nums text-[var(--text)] dark:text-[var(--primary-text)]">
                         {value}
                       </div>
                     </div>
@@ -5258,12 +5257,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Capacity</SectionTitle>
-                  <div className="space-y-2 p-5">
+                  <div className="space-y-2 p-6">
                     {storage && storage.total_bytes > 0 ? (
                       <>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEF1F5] dark:bg-white/5">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5">
                           <div
-                            className="h-full rounded-full bg-[#0B57D0] dark:bg-[#4C8DFF]"
+                            className="h-full rounded-full bg-[var(--primary)] dark:bg-[var(--accent)]"
                             style={{
                               width: `${Math.min(100, Math.round((storage.used_bytes / storage.total_bytes) * 100))}%`,
                             }}
@@ -5303,7 +5302,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className={`${PANEL} overflow-hidden`}>
                   <SectionTitle>Cluster operations</SectionTitle>
-                  <div className="flex flex-wrap gap-2 p-5">
+                  <div className="flex flex-wrap gap-2 p-6">
                     <button onClick={() => void handleBackup()} className={btn('outline')}>
                       <Database className="w-3.5 h-3.5" />
                       Create database backup
@@ -5358,7 +5357,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       CLI management
                     </SectionTitle>
-                    <div className={`${CODE} space-y-0.5 border-t border-[#EEF1F5] bg-[#F8FAFC] p-4 dark:border-[#1B2740] dark:bg-[#0A0F1A]`}>
+                    <div className={`${CODE} space-y-0.5 border-t border-[var(--border)] bg-[var(--canvas)] p-4 dark:border-[var(--border)] dark:bg-[var(--canvas)]`}>
                       {['status', 'restart', 'update', 'backup', 'logs stalwart'].map((cmd) => (
                         <p key={cmd} className="text-gray-700 dark:text-gray-300">
                           <span className="select-none text-gray-400">$ </span>
@@ -5387,12 +5386,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       Mail server log
                     </span>
                   </SectionTitle>
-                  <div className="max-h-80 space-y-0.5 overflow-y-auto overflow-x-hidden bg-[#F8FAFC] p-4 font-mono text-[12px] dark:bg-[#0A0F1A]">
+                  <div className="max-h-80 space-y-0.5 overflow-y-auto overflow-x-hidden bg-[var(--canvas)] p-4 font-mono text-[12px] dark:bg-[var(--canvas)]">
                     {logsLoading && (
                       <div className="space-y-1.5">
-                        <div className="h-3 w-full animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
-                        <div className="h-3 w-5/6 animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
-                        <div className="h-3 w-4/6 animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
+                        <div className="h-3 w-full animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
+                        <div className="h-3 w-5/6 animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
+                        <div className="h-3 w-4/6 animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
                       </div>
                     )}
                     {!logsLoading &&
@@ -5460,7 +5459,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setShowAddDomainModal(false)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5547,7 +5546,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setShowAddMailboxModal(false)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5594,7 +5593,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               The mailbox user signs in with this password from now on. Panel SSO into this mailbox
               keeps working after a reset.
             </p>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => {
@@ -5641,7 +5640,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 autoFocus
               />
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setQuotaTarget(null)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5708,7 +5707,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <option value="dedicated">Dedicated</option>
               </select>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setShowAddIpModal(false)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5757,7 +5756,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               Unassigned or shared IPs are listed. Assigning updates SPF guidance in the
               deliverability panel; the DKIM record stays unchanged.
             </p>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setShowAssignModal(null)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5795,9 +5794,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 autoFocus
               />
             </div>
-            <div className="rounded-[10px] bg-[#F8FAFC] px-3.5 py-3 text-[12px] dark:bg-white/5">
+            <div className="rounded-[10px] bg-[var(--canvas)] px-3.5 py-3 text-[12px] dark:bg-[var(--surface)]/5">
               <p className={MUTED}>
-                Stored PTR: <span className={`${CODE} text-[#101828] dark:text-[#E6EAF2]`}>{rdnsEdit.info.rdns || '—'}</span>
+                Stored PTR: <span className={`${CODE} text-[var(--text)] dark:text-[var(--text)]`}>{rdnsEdit.info.rdns || '—'}</span>
               </p>
               <p className={`mt-1 ${MUTED}`}>
                 Forward-confirmed: {rdnsEdit.info.forwardConfirmed ? 'yes' : 'no'}
@@ -5810,7 +5809,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               Set the same PTR at your hosting provider first — no provider API is connected, so this
               panel records and validates it (PTR → A → IP) but cannot push it upstream.
             </p>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setRdnsEdit(null)} className={btn('outline')}>
                 Cancel
               </button>
@@ -5833,15 +5832,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="space-y-3">
             {delivLoading && (
               <div className="space-y-1.5">
-                <div className="h-3 w-full animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
-                <div className="h-3 w-5/6 animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
-                <div className="h-3 w-4/6 animate-pulse rounded-md bg-[#EEF1F5] dark:bg-white/5" />
+                <div className="h-3 w-full animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
+                <div className="h-3 w-5/6 animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
+                <div className="h-3 w-4/6 animate-pulse rounded-md bg-[var(--surface-muted)] dark:bg-[var(--surface)]/5" />
               </div>
             )}
 
             {!delivLoading && deliv && (
               <>
-                <div className="overflow-hidden rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
+                <div className="overflow-hidden rounded-xl border border-[var(--border)] dark:border-[var(--border)]">
                   <div className="am-table-scroll"><table className={TABLE}>
                     <thead>
                       <tr>
@@ -5897,11 +5896,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </table></div>
                 </div>
 
-                <div className="rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
-                  <div className="border-b border-[#EEF1F5] px-4 py-3 text-[11px] font-semibold tracking-[0.06em] text-[#98A2B3] dark:border-[#1B2740] dark:text-[#5B6B82]">
+                <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)]">
+                  <div className="border-b border-[var(--border)] px-4 py-3 text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] dark:border-[var(--border)] dark:text-[var(--text-muted)]">
                     DKIM signing keys
                   </div>
-                  <div className="space-y-2 p-5">
+                  <div className="space-y-2 p-6">
                     {deliv.signatures.length === 0 ? (
                       <p className={`text-[12px] ${MUTED}`}>No signing keys found for this domain.</p>
                     ) : (
@@ -5925,11 +5924,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E4E7EC] dark:border-[#22304A]">
-                  <div className="border-b border-[#EEF1F5] px-4 py-3 text-[11px] font-semibold tracking-[0.06em] text-[#98A2B3] dark:border-[#1B2740] dark:text-[#5B6B82]">
+                <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)]">
+                  <div className="border-b border-[var(--border)] px-4 py-3 text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] dark:border-[var(--border)] dark:text-[var(--text-muted)]">
                     Catch-all address
                   </div>
-                  <div className="space-y-2 p-5">
+                  <div className="space-y-2 p-6">
                     <p className={`text-[11px] ${MUTED}`}>
                       Mail to addresses that do not exist on this domain is delivered to the catch-all
                       mailbox instead of bouncing.
@@ -5959,7 +5958,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </>
             )}
 
-            <div className="flex items-center justify-end border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button onClick={() => setSelectedDnsDomain(null)} className={btn('outline')}>
                 Close
               </button>
@@ -6032,7 +6031,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </select>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-[#EEF1F5] pt-4 dark:border-[#1B2740]">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4 dark:border-[var(--border)]">
               <button type="button" onClick={() => setShowAddNodeModal(false)} className={btn('outline')}>
                 Cancel
               </button>

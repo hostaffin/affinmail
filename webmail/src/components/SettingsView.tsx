@@ -279,13 +279,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   ];
 
   const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue';
-  const labelClass = 'block text-xs text-[#344054] dark:text-[#C4C7C5]';
+    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue';
+  const labelClass = 'block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 bg-white dark:bg-[#1E1F20]">
-      <nav className="shrink-0 border-b md:border-b-0 md:border-r border-[#F2F4F7] dark:border-[#333538] p-2 md:w-56 flex md:flex-col flex-wrap md:flex-nowrap gap-0.5">
-        <h2 className="px-3 py-2 text-base font-medium shrink-0 text-[#101828] dark:text-[#E3E3E3]">Settings</h2>
+    <div className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 bg-[var(--surface)] dark:bg-[var(--surface)]">
+      <nav className="shrink-0 border-b md:border-b-0 md:border-r border-[var(--border)] dark:border-[var(--border)] p-2 md:w-56 flex md:flex-col flex-wrap md:flex-nowrap gap-0.5">
+        <h2 className="px-3 py-2 text-base font-medium shrink-0 text-[var(--text)] dark:text-[var(--text)]">Settings</h2>
         {sections.map((s) => {
           const Icon = s.icon;
           return (
@@ -294,8 +294,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               onClick={() => selectSection(s.id)}
               className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                 section === s.id
-                  ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#0842A0] dark:text-[#C2E7FF]'
-                  : 'text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5'
+                  ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-[var(--accent)] dark:text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
               }`}
             >
               <Icon aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
@@ -306,7 +306,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {onOpenImport && (
           <button
             onClick={onOpenImport}
-            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/5 whitespace-nowrap"
+            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 whitespace-nowrap"
           >
             <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
             <span className="truncate">Import mail</span>
@@ -317,7 +317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
       <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
         {section === 'profile' && (
           <form onSubmit={saveName} className="max-w-md w-full space-y-3">
-            <h3 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Profile</h3>
+            <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Profile</h3>
             <label className={labelClass}>
               Display name
               <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClass} />
@@ -338,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
         {section === 'password' && (
           <form onSubmit={savePassword} className="max-w-md w-full space-y-3">
-            <h3 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Change password</h3>
+            <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Change password</h3>
             <label className={labelClass}>
               Current password
               <input
@@ -369,7 +369,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                 className={inputClass}
               />
             </label>
-            <p className="text-xs text-[#475467] dark:text-[#98A2B3]">
+            <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               The server must allow password changes over JMAP; the exact server error is shown if not.
             </p>
             <button
@@ -385,14 +385,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {section === 'filters' && (
           <div className="max-w-2xl w-full space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Sieve filters</h3>
+              <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Sieve filters</h3>
               <button
                 onClick={() => {
                   setScriptId(null);
                   setScriptName('filter');
                   setScriptBody(NEW_SCRIPT);
                 }}
-                className="flex items-center gap-1 h-10 px-3 rounded-lg border border-[#E4E7EC] dark:border-[#333538] text-xs font-medium text-[#344054] dark:text-[#C4C7C5]"
+                className="flex items-center gap-1 h-10 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
               >
                 <Plus aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                 New filter
@@ -400,15 +400,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             </div>
 
             {scripts.length > 0 && (
-              <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] divide-y divide-[#F2F4F7] dark:divide-[#333538]">
+              <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)]">
                 {scripts.map((script) => (
                   <div key={script.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <button onClick={() => openScript(script.id)} className="flex items-center gap-2 min-w-0 text-left">
-                      <Filter aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[#475467] dark:text-[#98A2B3] shrink-0" />
-                      <span className="text-xs font-medium text-[#101828] dark:text-[#E3E3E3] truncate">{script.name}</span>
+                      <Filter aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] text-[var(--text-secondary)] dark:text-[var(--text-muted)] shrink-0" />
+                      <span className="text-xs font-medium text-[var(--text)] dark:text-[var(--text)] truncate">{script.name}</span>
                       {script.isActive && (
-                        <span className="text-xs text-[#137333] dark:text-[#81C995] flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#137333] dark:bg-[#81C995]" />
+                        <span className="text-xs text-[var(--success-text)] dark:text-[var(--success)] flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--success-text)] dark:bg-[var(--success)]" />
                           Active
                         </span>
                       )}
@@ -417,7 +417,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                       {!script.isActive && (
                         <button
                           onClick={() => activateScript(script.id)}
-                          className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#344054] dark:text-[#C4C7C5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                          className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 transition-colors"
                           title="Activate" aria-label="Activate"
                         >
                           <Zap aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -425,7 +425,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                       )}
                       <button
                         onClick={() => removeScript(script.id)}
-                        className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[#344054] dark:text-[#C4C7C5] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                        className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center rounded-md text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                         title="Delete" aria-label="Delete"
                       >
                         <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -447,7 +447,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                 onChange={(e) => setScriptBody(e.target.value)}
                 rows={12}
                 spellCheck={false}
-                className="mt-1 w-full px-3 py-2 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-[#F4F5F7] dark:bg-[#131314] font-mono text-xs leading-relaxed text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue resize-y"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-[var(--canvas)] dark:bg-[var(--canvas)] font-mono text-xs leading-relaxed text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-y"
               />
             </label>
             <button
@@ -464,13 +464,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {section === 'vacation' && (
           <form onSubmit={saveVacation} className="max-w-md w-full space-y-4">
             <div>
-              <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">Vacation Auto-Responder</h3>
-              <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
+              <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Vacation Auto-Responder</h3>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 Send automated responses to incoming emails while you are away from the office.
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] p-4 space-y-4 bg-white dark:bg-[#1E1F20]">
+            <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -479,10 +479,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                   className="checkbox checkbox-sm checkbox-primary mt-0.5"
                 />
                 <div>
-                  <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">
+                  <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">
                     Enable out-of-office replies
                   </span>
-                  <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
+                  <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                     When active, AffinMail replies automatically to each unique sender.
                   </p>
                 </div>
@@ -505,7 +505,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
                   onChange={(e) => setVacationState({ ...vacation, textBody: e.target.value })}
                   placeholder="Thank you for your message. I am currently out of the office with limited access to email..."
                   rows={6}
-                  className="mt-1 w-full px-3 py-2 rounded-lg border border-[#E4E7EC] dark:border-[#333538] bg-transparent text-sm text-[#101828] dark:text-[#E3E3E3] outline-none focus:border-gmail-blue resize-none"
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-gmail-blue resize-none"
                 />
               </label>
 

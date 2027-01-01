@@ -66,24 +66,24 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div
         ref={dialogRef}
-        className="fixed z-[101] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111827] border border-[#E4E7EC] dark:border-white/10 rounded-xl p-6 shadow-lg w-full max-w-md am-pop"
+        className="fixed z-[101] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--surface)] dark:bg-[var(--surface)] border border-[var(--border)] dark:border-white/10 rounded-xl p-6 shadow-lg w-full max-w-md am-pop"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
       >
-        <h3 id="confirm-title" className="text-sm font-medium text-[#101828] dark:text-[#E6EAF2] mb-4">
+        <h3 id="confirm-title" className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] mb-4">
           {message}
         </h3>
         <div className="flex gap-3 justify-end">
           <button
             onClick={onCancel}
-            className="btn btn-ghost h-9 px-3.5 rounded-lg border border-[#E4E7EC] dark:border-white/10 text-[13px] font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-[#F9FAFB] dark:hover:bg-white/5 transition-colors"
+            className="btn btn-ghost h-9 px-3.5 rounded-lg border border-[var(--border)] dark:border-white/10 text-[13px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface)]/5 transition-colors"
           >
             {cancelText}
           </button>
           <button
             onClick={onConfirm}
-            className="btn btn-primary h-9 px-3.5 rounded-lg bg-[#0B57D0] hover:bg-[#0a4cb8] text-white text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-colors disabled:opacity-40"
+            className="btn btn-primary h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-colors disabled:opacity-40"
             disabled={false}
           >
             {actionText}

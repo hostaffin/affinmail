@@ -39,10 +39,10 @@ interface EmailThreadListProps {
 
 const TAB_BASE =
   'flex items-center justify-center gap-2 px-3 sm:px-5 h-12 text-sm border-b-2 -mb-px transition-colors flex-1 sm:flex-none sm:min-w-[160px]';
-const TAB_IDLE = 'border-b-transparent text-[#344054] dark:text-[#C4C7C5] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] font-normal';
+const TAB_IDLE = 'border-b-transparent text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] font-normal';
 const TAB_ACTIVE = 'border-b-gmail-blue dark:border-b-gmail-dark-blue-text text-gmail-blue dark:text-gmail-dark-blue-text font-medium';
 const ROW_ACTION =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:text-[#101828] dark:hover:text-[#E3E3E3] hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors';
 
 export const EmailThreadList: React.FC<EmailThreadListProps> = ({
   threads,
@@ -67,8 +67,8 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
 
   if (threads.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[#344054] dark:text-[#C4C7C5] bg-white dark:bg-[#1E1F20]">
-        <div className="w-16 h-16 rounded-full bg-[#EAF1FE] dark:bg-[#282A2C] flex items-center justify-center mb-4 text-[#344054] dark:text-[#C4C7C5]">
+      <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] bg-[var(--surface)] dark:bg-[var(--surface)]">
+        <div className="w-16 h-16 rounded-full bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] flex items-center justify-center mb-4 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
           {currentFolder === 'promotions' ? (
             <Tag aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           ) : currentFolder === 'social' ? (
@@ -77,8 +77,8 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
             <Inbox aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
           )}
         </div>
-        <h3 className="font-medium text-base text-[#101828] dark:text-[#E3E3E3]">{loading ? 'Loading conversations…' : 'No conversations here'}</h3>
-        <p className="text-sm text-[#475467] dark:text-[#98A2B3] mt-2 max-w-sm">
+        <h3 className="font-medium text-base text-[var(--text)] dark:text-[var(--text)]">{loading ? 'Loading conversations…' : 'No conversations here'}</h3>
+        <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-2 max-w-sm">
           {loading ? 'Searching the mail server, please wait.' : 'New messages for this folder appear here automatically.'}
         </p>
       </div>
@@ -86,10 +86,10 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1E1F20] flex flex-col select-none">
+    <div className="flex-1 overflow-y-auto bg-[var(--surface)] dark:bg-[var(--surface)] flex flex-col select-none">
       {/* Category tabs */}
       {isInbox && (
-        <div className="flex items-center flex-wrap gap-0 border-b border-[#E4E7EC] dark:border-[#333538] px-2 select-none shrink-0 bg-white dark:bg-[#1E1F20]">
+        <div className="flex items-center flex-wrap gap-0 border-b border-[var(--border)] dark:border-[var(--border)] px-2 select-none shrink-0 bg-[var(--surface)] dark:bg-[var(--surface)]">
           <button
             onClick={() => onTabChange?.('primary')}
             className={`${TAB_BASE} ${activeTab === 'primary' ? TAB_ACTIVE : TAB_IDLE}`}
@@ -117,7 +117,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
       )}
 
       {/* Rows */}
-      <div className="divide-y divide-[#F2F4F7] dark:divide-[#333538]">
+      <div className="divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)]">
         {threads.map((thread, index) => {
           const isSelected = selectedThreadIds.has(thread.id);
           const isPicked = comparePickedIds?.has(thread.id) ?? false;
@@ -138,14 +138,14 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
               }}
               className={`gmail-row group cursor-pointer text-xs transition-colors flex flex-wrap items-center px-3 sm:px-4 min-h-12 sm:min-h-10 py-2 relative border-l-2 ${
                 isPicked
-                  ? 'bg-[#C2E7FF]/60 dark:bg-[#004A77]/40 border-l-gmail-blue dark:border-l-gmail-dark-blue-text'
+                  ? 'bg-[var(--accent-soft)]/60 dark:bg-[var(--accent)]/40 border-l-gmail-blue dark:border-l-gmail-dark-blue-text'
                   : isSelected
-                  ? 'bg-[#C2E7FF]/60 dark:bg-[#004A77]/40 border-l-gmail-blue dark:border-l-gmail-dark-blue-text'
+                  ? 'bg-[var(--accent-soft)]/60 dark:bg-[var(--accent)]/40 border-l-gmail-blue dark:border-l-gmail-dark-blue-text'
                   : isCursor
-                  ? 'bg-[#EAF1FE] dark:bg-[#282A2C] border-l-transparent'
+                  ? 'bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] border-l-transparent'
                   : isUnread
-                  ? 'bg-white dark:bg-[#1E1F20] font-medium border-l-transparent'
-                  : 'bg-[#F4F5F7] dark:bg-[#131314] hover:bg-white dark:hover:bg-[#1E1F20] border-l-transparent'
+                  ? 'bg-[var(--surface)] dark:bg-[var(--surface)] font-medium border-l-transparent'
+                  : 'bg-[var(--canvas)] dark:bg-[var(--canvas)] hover:bg-[var(--surface)] dark:hover:bg-[var(--surface)] border-l-transparent'
               }`}
             >
               <div
@@ -176,21 +176,21 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   e.stopPropagation();
                   onToggleStar(thread.id);
                 }}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-0.5 md:mr-1 text-[#667085] hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-full shrink-0 transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-0.5 md:mr-1 text-[var(--text-muted)] hover:text-[var(--warning-text)] dark:hover:text-[var(--warning)] rounded-full shrink-0 transition-colors"
                 title="Star conversation" aria-label="Star conversation"
               >
                 <Star
                   className={`w-4 h-4 stroke-[1.5] ${
                     thread.isStarred
-                      ? 'fill-[#F4B400] text-[#B06000] dark:fill-[#F4B400] dark:text-[#F4B400]'
-                      : 'text-[#667085]'
+                      ? 'fill-[var(--warning)] text-[var(--warning-text)] dark:fill-[var(--warning)] dark:text-[var(--warning)]'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 />
               </button>
 
               <button
                 onClick={(e) => e.stopPropagation()}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-1 md:mr-2 text-[#667085] hover:text-[#B06000] dark:hover:text-[#F4B400] rounded-md transition-colors shrink-0 hidden sm:flex"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-1 md:mr-2 text-[var(--text-muted)] hover:text-[var(--warning-text)] dark:hover:text-[var(--warning)] rounded-md transition-colors shrink-0 hidden sm:flex"
                 title="Mark as important" aria-label="Mark as important"
               >
                 <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -211,15 +211,15 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   <span
                     className={`truncate text-xs hover:underline block max-w-[130px] md:max-w-[170px] ${
                       isUnread
-                        ? 'font-medium text-[#101828] dark:text-[#E3E3E3]'
-                        : 'font-normal text-[#344054] dark:text-[#C4C7C5]'
+                        ? 'font-medium text-[var(--text)] dark:text-[var(--text)]'
+                        : 'font-normal text-[var(--text-secondary)] dark:text-[var(--text-secondary)]'
                     }`}
                   >
                     {thread.senderName}
                   </span>
                 </ContactHovercard>
                 {thread.messageCount > 1 && (
-                  <span className="text-xs text-[#475467] dark:text-[#98A2B3] font-mono tabular-nums shrink-0">
+                  <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-mono tabular-nums shrink-0">
                     {thread.messageCount}
                   </span>
                 )}
@@ -232,7 +232,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   .map((lbl) => (
                       <span
                         key={lbl}
-                        className="max-w-[8rem] truncate px-2 py-1 rounded bg-[#EAF1FE] dark:bg-[#282A2C] text-xs font-normal text-[#344054] dark:text-[#C4C7C5] shrink-0 border border-[#E4E7EC] dark:border-[#333538]"
+                        className="max-w-[8rem] truncate px-2 py-1 rounded bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-xs font-normal text-[var(--text-secondary)] dark:text-[var(--text-secondary)] shrink-0 border border-[var(--border)] dark:border-[var(--border)]"
                     >
                       {lbl}
                     </span>
@@ -241,21 +241,21 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 <span
                   className={`truncate text-xs ${
                     isUnread
-                      ? 'font-medium text-[#101828] dark:text-[#E3E3E3]'
-                      : 'font-normal text-[#101828] dark:text-[#E3E3E3]'
+                      ? 'font-medium text-[var(--text)] dark:text-[var(--text)]'
+                      : 'font-normal text-[var(--text)] dark:text-[var(--text)]'
                   }`}
                 >
                   {thread.subject}
                 </span>
 
-                <span className="text-[#475467] dark:text-[#98A2B3] truncate text-xs font-normal hidden sm:inline">
+                <span className="text-[var(--text-secondary)] dark:text-[var(--text-muted)] truncate text-xs font-normal hidden sm:inline">
                   — {thread.snippet}
                 </span>
               </div>
 
               {thread.hasAttachments && (
                 <div
-                  className="shrink-0 text-[#475467] dark:text-[#98A2B3] mr-3 hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-[#EAF1FE] dark:bg-[#282A2C] border border-[#E4E7EC] dark:border-[#333538]"
+                  className="shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-muted)] mr-3 hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] border border-[var(--border)] dark:border-[var(--border)]"
                   title="Attachment included"
                 >
                   <Paperclip aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -267,14 +267,14 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 <span
                   className={`gmail-date font-sans text-xs tabular-nums text-right ${
                     isUnread
-                      ? 'font-medium text-[#101828] dark:text-[#E3E3E3]'
-                      : 'text-[#475467] dark:text-[#98A2B3]'
+                      ? 'font-medium text-[var(--text)] dark:text-[var(--text)]'
+                      : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)]'
                   }`}
                 >
                   {thread.latestReceivedAt}
                 </span>
 
-                <div className="gmail-hover-actions hidden group-hover:flex items-center gap-1 bg-white/95 dark:bg-[#1E1F20]/95 px-1 rounded-full">
+                <div className="gmail-hover-actions hidden group-hover:flex items-center gap-1 bg-[var(--surface)]/95 dark:bg-[var(--surface)]/95 px-1 rounded-full">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -292,7 +292,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                       onDeleteThread?.(thread.id);
                     }}
                     title="Delete" aria-label="Delete"
-                    className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[#344054] dark:text-[#C4C7C5] hover:text-red-600 dark:hover:text-red-400 hover:bg-[#EAF1FE] dark:hover:bg-[#282A2C] rounded-full transition-colors"
+                    className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
                   >
                     <Trash2 className="w-4 h-4 stroke-[1.5]" />
                   </button>

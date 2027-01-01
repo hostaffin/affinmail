@@ -23,7 +23,7 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onDismiss }) => 
         <div
           key={toast.id}
           role={toast.type === 'error' ? 'alert' : 'status'}
-          className="w-full max-w-md bg-[#101828] dark:bg-[#E3E3E3] text-white dark:text-[#101828] border border-white/10 dark:border-black/10 shadow-md text-xs py-2 px-3 rounded-lg flex items-center justify-between gap-3 pointer-events-auto am-toast-in"
+          className="w-full max-w-md bg-[var(--text)] dark:bg-[var(--surface)] text-white dark:text-[var(--text)] border border-white/10 dark:border-black/10 shadow-md text-xs py-2 px-3 rounded-lg flex items-center justify-between gap-3 pointer-events-auto am-toast-in"
         >
           <div className="flex items-center gap-2 min-w-0">
             {toast.type === 'error' && <AlertCircle aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-red-400 dark:text-red-600 shrink-0" />}

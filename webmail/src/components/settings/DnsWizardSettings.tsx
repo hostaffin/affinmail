@@ -92,12 +92,12 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <Globe aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-            <h3 className="text-base font-semibold text-[#101828] dark:text-[#E3E3E3]">
+            <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
               DNS Setup & Verification Wizard
             </h3>
           </div>
-          <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3]">
-            Configure and verify your DNS records for domain <span className="font-semibold text-[#101828] dark:text-[#E3E3E3]">{domain}</span> to ensure 100% email deliverability without landing in spam.
+          <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+            Configure and verify your DNS records for domain <span className="font-semibold text-[var(--text)] dark:text-[var(--text)]">{domain}</span> to ensure 100% email deliverability without landing in spam.
           </p>
         </div>
 
@@ -117,28 +117,28 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
       <div
         className={`rounded-xl border p-4 flex items-start gap-3 ${
           allVerified
-            ? 'border-[#CEEAD6] dark:border-[#0F5223] bg-[#E6F4EA] dark:bg-[#0F5223]/20'
-            : 'border-[#FDD663] dark:border-[#B06000] bg-[#FEF7E0] dark:bg-[#B06000]/10'
+            ? 'border-[var(--success-soft)] dark:border-[var(--success-text)] bg-[var(--success-soft)] dark:bg-[var(--success-text)]/20'
+            : 'border-[var(--warning)] dark:border-[var(--warning-text)] bg-[var(--warning-soft)] dark:bg-[var(--warning-text)]/10'
         }`}
       >
         {allVerified ? (
-          <CheckCircle2 className="w-5 h-5 text-[#137333] dark:text-[#81C995] shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-5 h-5 text-[var(--success-text)] dark:text-[var(--success)] shrink-0 mt-0.5" />
         ) : (
-          <Clock aria-hidden="true" className="w-5 h-5 text-[#B06000] dark:text-[#FDD663] shrink-0 mt-0.5" />
+          <Clock aria-hidden="true" className="w-5 h-5 text-[var(--warning-text)] dark:text-[var(--warning)] shrink-0 mt-0.5" />
         )}
         <div className="text-xs space-y-1">
-          <p className="font-semibold text-[#101828] dark:text-[#E3E3E3]">
+          <p className="font-semibold text-[var(--text)] dark:text-[var(--text)]">
             {allVerified
               ? 'DNS Configuration Fully Verified'
               : 'DNS Records Verification Pending'}
           </p>
-          <p className="text-[#344054] dark:text-[#C4C7C5]">
+          <p className="text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
             {allVerified
               ? `All MX, SPF, DKIM, and DMARC records for ${domain} are actively resolving and passing validation checks.`
               : `Add the records below to your DNS provider (Cloudflare, Namecheap, Route53, GoDaddy) and click "Verify DNS Now". DNS changes may take up to 24-48 hours to propagate.`}
           </p>
           {lastVerifiedAt && (
-            <p className="text-[11px] text-[#475467] dark:text-[#98A2B3]">
+            <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               Last verified at {lastVerifiedAt}
             </p>
           )}
@@ -147,8 +147,8 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
 
       {/* DNS Records Table / Cards */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] flex items-center gap-2">
-          <ShieldCheck aria-hidden="true" className="w-4 h-4 text-[#475467] dark:text-[#98A2B3]" />
+        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] flex items-center gap-2">
+          <ShieldCheck aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
           Required DNS Records ({records.length})
         </h4>
 
@@ -160,27 +160,27 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
             return (
               <div
                 key={idx}
-                className="rounded-xl border border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20] p-4 space-y-3"
+                className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)] p-4 space-y-3"
               >
                 {/* Header row */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2F4F7] dark:border-[#333538] pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] dark:border-[var(--border)] pb-2">
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 rounded text-[11px] font-bold font-mono bg-gmail-blue/10 dark:bg-gmail-blue/20 text-gmail-blue dark:text-gmail-dark-blue-text">
                       {rec.type}
                     </span>
-                    <span className="text-xs font-semibold text-[#101828] dark:text-[#E3E3E3]">
+                    <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">
                       {rec.type === 'MX' ? 'MX Record' : rec.name.includes('_domainkey') ? 'DKIM Record' : rec.name.includes('_dmarc') ? 'DMARC Record' : 'SPF Record'}
                     </span>
                   </div>
 
                   <div>
                     {rec.status === 'verified' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#E6F4EA] dark:bg-[#0F5223]/30 text-[#137333] dark:text-[#81C995]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--success-soft)] dark:bg-[var(--success-text)]/30 text-[var(--success-text)] dark:text-[var(--success)]">
                         <CheckCircle2 className="w-3 h-3" />
                         Verified
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#FEF7E0] dark:bg-[#B06000]/20 text-[#B06000] dark:text-[#FDD663]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--warning-soft)] dark:bg-[var(--warning-text)]/20 text-[var(--warning-text)] dark:text-[var(--warning)]">
                         <Clock aria-hidden="true" className="w-3 h-3" />
                         Pending
                       </span>
@@ -189,7 +189,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                 </div>
 
                 {/* Purpose text */}
-                <p className="text-xs text-[#475467] dark:text-[#98A2B3] flex items-center gap-1">
+                <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] flex items-center gap-1">
                   <Info aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                   {rec.purpose}
                 </p>
@@ -199,7 +199,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                   {/* Hostname */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-[#344054] dark:text-[#C4C7C5]">Host / Name</span>
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Host / Name</span>
                       <button
                         onClick={() => copyText(rec.name, hostKey, 'Host copied')}
                         className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
@@ -208,7 +208,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                         {copiedKey === hostKey ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <code className="block px-2.5 py-1.5 rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] font-mono text-xs text-[#101828] dark:text-[#E3E3E3] truncate">
+                    <code className="block px-2.5 py-1.5 rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] font-mono text-xs text-[var(--text)] dark:text-[var(--text)] truncate">
                       {rec.name}
                     </code>
                   </div>
@@ -216,8 +216,8 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                   {/* Priority (for MX) */}
                   {rec.priority !== undefined && (
                     <div className="space-y-1">
-                      <span className="text-[11px] font-medium text-[#344054] dark:text-[#C4C7C5]">Priority</span>
-                      <code className="block px-2.5 py-1.5 rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] font-mono text-xs text-[#101828] dark:text-[#E3E3E3]">
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Priority</span>
+                      <code className="block px-2.5 py-1.5 rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] font-mono text-xs text-[var(--text)] dark:text-[var(--text)]">
                         {rec.priority}
                       </code>
                     </div>
@@ -226,7 +226,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                   {/* Target / Value */}
                   <div className={`space-y-1 ${rec.priority !== undefined ? 'sm:col-span-2' : 'sm:col-span-2'}`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-[#344054] dark:text-[#C4C7C5]">Target / Value</span>
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Target / Value</span>
                       <button
                         onClick={() => copyText(rec.value, valKey, 'Value copied')}
                         className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
@@ -235,7 +235,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                         {copiedKey === valKey ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <code className="block px-2.5 py-1.5 rounded-lg bg-[#F4F5F7] dark:bg-[#131314] border border-[#E4E7EC] dark:border-[#333538] font-mono text-xs text-[#101828] dark:text-[#E3E3E3] break-all leading-relaxed select-all">
+                    <code className="block px-2.5 py-1.5 rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] font-mono text-xs text-[var(--text)] dark:text-[var(--text)] break-all leading-relaxed select-all">
                       {rec.value}
                     </code>
                   </div>

@@ -1,6 +1,6 @@
 # AffinMail Design System
 
-Version 1.3 — 2027-01-01
+Version 1.4 — 2027-01-01
 Scope: Webmail, Admin console (2087), Workspace Admin (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
@@ -393,3 +393,5 @@ Same system, three labels. Identity comes from words, not from different colours
 
 - Only Server Admin URLs carry a WHM cpsess-style security token after login (`/cpsess<random>/overview`): generated per login, bound to the session, invalid on logout/expiry, and required as the `X-AffinMail-Security-Token` header on panel API calls — the URL alone grants nothing. A wrong/old token returns to sign-in. Workspace Admin and webmail are client-facing and keep clean normal paths (no cpsess in the URL; the Workspace security token travels only in the API header, and old cpsess bookmarks redirect to the clean path). All surfaces send security headers (CSP with `frame-ancestors 'none'`, `X-Frame-Options: DENY`, nosniff, Referrer-Policy, HSTS, Permissions-Policy, Cross-Origin-Opener-Policy) from Caddy.
 - Client-facing surfaces (Workspace Admin, webmail) never leak internal stack or node details: no mail-engine/database/cache/proxy product names, hostname, server IP, internal paths or versions in UI text, errors or client API responses — use generic words (mail service, spam filter, service status). Internal names belong in Server Admin only. (IMAP/SMTP setup instructions are exempt: clients need those.)
+
+- Inner panels (2027-01-01 alignment): sidebar 248px in Server/Workspace Admin, folder rail same nav-item format in webmail (40px item, 8px 12px padding, 18px icon, 10px gap, accent-soft active with accent icon, section label 11px uppercase); cards 1px border, radius 12, no shadow, padding 24 (16 compact/mobile); content container max-width 1200px, padding 24 (16 mobile), section gap 24, card grid gap 16. Inner panels use the same tokens as login: black primary (blue only link/selected/unread), system sans, no web fonts, no hardcoded component hex. Liquid Glass (`.am-glass`) only on floating modal/menu/toast/popover.

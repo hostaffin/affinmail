@@ -177,23 +177,23 @@ const enc = encodeURIComponent;
 
 /* Shared style tokens — same palette as SettingsView / DomainActivitySettings. */
 const card =
-  'rounded-xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] p-5';
-const label = 'text-[11px] font-medium uppercase tracking-wide text-[#667085] dark:text-[#98A2B3]';
+  'rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] p-6';
+const label = 'text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)] dark:text-[var(--text-muted)]';
 const btnGhost =
-  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-transparent text-[13px] font-medium text-[#344054] dark:text-[#C4C7C5] hover:bg-[#F9FAFB] dark:hover:bg-white/5 transition-colors disabled:opacity-40';
+  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-transparent text-[13px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface)]/5 transition-colors disabled:opacity-40';
 const btnPrimary =
-  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#0B57D0] hover:bg-[#0a4cb8] text-white text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-colors disabled:opacity-40';
+  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] transition-colors disabled:opacity-40';
 const btnDanger =
-  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-red-200 dark:border-red-900/50 text-[13px] font-medium text-[#B3261E] dark:text-[#F28B82] hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors disabled:opacity-40';
+  'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-red-200 dark:border-red-900/50 text-[13px] font-medium text-[var(--danger)] dark:text-[var(--danger)] hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors disabled:opacity-40';
 const inputCls =
-  'input input-bordered h-10 w-full rounded-lg border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] text-sm focus:border-[#0B57D0] focus:outline-none';
+  'input input-bordered h-10 w-full rounded-lg border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] text-sm focus:border-[var(--accent)] focus:outline-none';
 
 function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'muted'; children: React.ReactNode }) {
   const tones: Record<string, string> = {
-    ok: 'bg-[#E6F4EA] text-[#137333] dark:bg-[#1E3329] dark:text-[#81C995]',
-    warn: 'bg-[#FEF7E0] text-[#B06000] dark:bg-[#3C3226] dark:text-[#FDD663]',
-    bad: 'bg-red-50 text-[#B3261E] dark:bg-red-900/20 dark:text-[#F28B82]',
-    muted: 'bg-[#F1F3F4] text-[#475467] dark:bg-[#2D2F31] dark:text-[#9AA0A6]',
+    ok: 'bg-[var(--success-soft)] text-[var(--success-text)] dark:bg-[var(--success-soft)] dark:text-[var(--success)]',
+    warn: 'bg-[var(--warning-soft)] text-[var(--warning-text)] dark:bg-[var(--warning-soft)] dark:text-[var(--warning)]',
+    bad: 'bg-red-50 text-[var(--danger)] dark:bg-red-900/20 dark:text-[var(--danger)]',
+    muted: 'bg-[var(--surface-muted)] text-[var(--text-secondary)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-muted)]',
   };
   return (
     <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>
@@ -227,7 +227,7 @@ function CopyBtn({ text, onNotify }: { text: string; onNotify: ClientPanelProps[
 
 function Loading({ text = 'Loading…' }: { text?: string }) {
   return (
-    <div className="flex items-center gap-2 py-6 text-xs text-[#475467] dark:text-[#98A2B3]">
+    <div className="flex items-center gap-2 py-6 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
       <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5] animate-spin" />
       {text}
     </div>
@@ -236,7 +236,7 @@ function Loading({ text = 'Loading…' }: { text?: string }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-[#D0D5DD] dark:border-white/15 px-4 py-10 text-center text-[13px] text-[#667085] dark:text-[#98A2B3]">
+    <div className="rounded-xl border border-dashed border-[var(--border-strong)] dark:border-white/15 px-4 py-10 text-center text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
       {text}
     </div>
   );
@@ -252,10 +252,10 @@ function DomainSelect({
   onChange: (d: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
+    <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
       Domain
       <select
-        className="h-10 rounded-lg border border-[#D0D5DD] dark:border-white/10 bg-white dark:bg-[#111827] px-3 text-sm text-[#101828] dark:text-[#E6EAF2] focus:border-[#0B57D0] focus:outline-none disabled:opacity-40 w-full max-w-56"
+        className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full max-w-56"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -314,10 +314,10 @@ function KpiCard({
         </span>
         <div className="min-w-0">
           <div className={label}>{lbl}</div>
-          <div className="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums text-[#101828] dark:text-[#E6EAF2]">
+          <div className="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums text-[var(--text)] dark:text-[var(--text)]">
             {value}
           </div>
-          {sub && <div className="mt-0.5 text-xs text-[#667085] dark:text-[#98A2B3]">{sub}</div>}
+          {sub && <div className="mt-0.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">{sub}</div>}
         </div>
       </div>
       {children}
@@ -405,8 +405,8 @@ const DashboardSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Overview</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Overview</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Usage, mail flow and status across your domains.
           </p>
         </div>
@@ -423,14 +423,14 @@ const DashboardSection: React.FC<{
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               icon={MailboxIcon}
-              tint="bg-[#E8F0FE] dark:bg-[#173A6B]"
-              iconColor="text-[#0B57D0] dark:text-[#A8C7FA]"
+              tint="bg-[var(--accent-soft)] dark:bg-[var(--accent)]"
+              iconColor="text-[var(--accent)] dark:text-[var(--accent)]"
               label="Mailboxes"
               value={
                 <>
                   {data?.mailbox_count ?? 0}
                   {data?.mailbox_limit ? (
-                    <span className="text-base font-medium text-[#667085]"> / {data.mailbox_limit}</span>
+                    <span className="text-base font-medium text-[var(--text-muted)]"> / {data.mailbox_limit}</span>
                   ) : null}
                 </>
               }
@@ -438,16 +438,16 @@ const DashboardSection: React.FC<{
             />
             <KpiCard
               icon={HardDrive}
-              tint="bg-[#E6F4EA] dark:bg-[#1E3329]"
-              iconColor="text-[#137333] dark:text-[#81C995]"
+              tint="bg-[var(--success-soft)] dark:bg-[var(--success-soft)]"
+              iconColor="text-[var(--success-text)] dark:text-[var(--success)]"
               label="Storage used"
               value={fmtMb(data?.storage_used_mb)}
               sub={`of ${fmtMb(data?.storage_limit_mb)} total`}
             >
               <div className="mt-3 flex items-center gap-2">
-                <div className="h-2 flex-1 rounded-full bg-[#EAECF0] dark:bg-white/10">
+                <div className="h-2 flex-1 rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface)]/10">
                   <div
-                    className="h-2 rounded-full bg-[#0B57D0]"
+                    className="h-2 rounded-full bg-[var(--primary)]"
                     style={{ width: `${pct}%` }}
                     role="progressbar"
                     aria-valuenow={pct}
@@ -455,21 +455,21 @@ const DashboardSection: React.FC<{
                     aria-valuemax={100}
                   />
                 </div>
-                <span className="text-xs font-medium text-[#667085] dark:text-[#98A2B3]">{pct}%</span>
+                <span className="text-xs font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)]">{pct}%</span>
               </div>
             </KpiCard>
             <KpiCard
               icon={Send}
-              tint="bg-[#FEF7E0] dark:bg-[#3C3226]"
-              iconColor="text-[#B06000] dark:text-[#FDD663]"
+              tint="bg-[var(--warning-soft)] dark:bg-[var(--warning-soft)]"
+              iconColor="text-[var(--warning-text)] dark:text-[var(--warning)]"
               label="Emails sent today"
               value={data?.emails_sent_today ?? '—'}
               sub={data?.daily_limit ? `Daily limit ${data.daily_limit}` : 'No daily limit set'}
             />
             <KpiCard
               icon={ShieldCheck}
-              tint="bg-[#E6F4EA] dark:bg-[#1E3329]"
-              iconColor="text-[#137333] dark:text-[#81C995]"
+              tint="bg-[var(--success-soft)] dark:bg-[var(--success-soft)]"
+              iconColor="text-[var(--success-text)] dark:text-[var(--success)]"
               label="Security score"
               value={data?.security_score_pct != null ? `${data.security_score_pct}%` : '—'}
               sub={data?.dns_verified ? 'DNS verified for your domains' : 'DNS verification pending'}
@@ -479,17 +479,17 @@ const DashboardSection: React.FC<{
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E6EAF2]">Mail activity</h4>
-                <p className="mt-0.5 text-xs text-[#667085] dark:text-[#98A2B3]">
+                <h4 className="text-sm font-semibold text-[var(--text)] dark:text-[var(--text)]">Mail activity</h4>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">
                   Last 7 days{primary ? ` · ${primary}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-4 text-xs text-[#667085] dark:text-[#98A2B3]">
+              <div className="flex items-center gap-4 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0B57D0]" /> Sent
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[var(--primary)]" /> Sent
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#A8C7FA]" /> Received
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[var(--accent)]" /> Received
                 </span>
               </div>
             </div>
@@ -501,17 +501,17 @@ const DashboardSection: React.FC<{
                   <div key={d.day} className="flex flex-1 flex-col items-center gap-2">
                     <div className="flex h-28 w-full items-end justify-center gap-1">
                       <div
-                        className="w-3.5 rounded-t-md bg-[#0B57D0] sm:w-4"
+                        className="w-3.5 rounded-t-md bg-[var(--primary)] sm:w-4"
                         style={{ height: `${Math.max(3, ((d.sent || 0) / maxActivity) * 100)}%` }}
                         title={`Sent: ${d.sent || 0}`}
                       />
                       <div
-                        className="w-3.5 rounded-t-md bg-[#A8C7FA] sm:w-4"
+                        className="w-3.5 rounded-t-md bg-[var(--accent)] sm:w-4"
                         style={{ height: `${Math.max(3, ((d.received || 0) / maxActivity) * 100)}%` }}
                         title={`Received: ${d.received || 0}`}
                       />
                     </div>
-                    <span className="text-[11px] text-[#667085] dark:text-[#98A2B3]">{dayLabel(d.day)}</span>
+                    <span className="text-[11px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">{dayLabel(d.day)}</span>
                   </div>
                 ))}
               </div>
@@ -520,21 +520,21 @@ const DashboardSection: React.FC<{
 
           <div className={card}>
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-[#101828] dark:text-[#E6EAF2]">Your domains</h4>
-              <span className="text-xs text-[#667085] dark:text-[#98A2B3]">{domains.length} total</span>
+              <h4 className="text-sm font-semibold text-[var(--text)] dark:text-[var(--text)]">Your domains</h4>
+              <span className="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">{domains.length} total</span>
             </div>
             {domains.length === 0 ? (
               <Empty text="No domains yet. Domains appear here once they are added to the workspace." />
             ) : (
-              <div className="mt-3 divide-y divide-[#F2F4F7] dark:divide-white/5">
+              <div className="mt-3 divide-y divide-[var(--surface-muted)] dark:divide-white/5">
                 {domains.map((d) => (
                   <div key={d.domain} className="flex flex-wrap items-center gap-3 py-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F0FE] dark:bg-[#173A6B]">
-                      <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[#0B57D0] dark:text-[#A8C7FA]" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] dark:bg-[var(--accent)]">
+                      <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[var(--accent)] dark:text-[var(--accent)]" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-[#101828] dark:text-[#E6EAF2]" title={d.domain}>{d.domain}</div>
-                      <div className="mt-0.5 text-xs text-[#667085] dark:text-[#98A2B3]">
+                      <div className="truncate text-sm font-medium text-[var(--text)] dark:text-[var(--text)]" title={d.domain}>{d.domain}</div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">
                         {counts[d.domain] == null ? '—' : counts[d.domain]} mailbox
                         {counts[d.domain] === 1 ? '' : 'es'}
                         {d.maxMailboxes ? ` of ${d.maxMailboxes}` : ''} · {fmtMb(d.diskQuotaMb)} storage
@@ -690,8 +690,8 @@ const MailboxSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Mailboxes</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Mailboxes</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Create, edit and remove mailboxes on your domains.
           </p>
         </div>
@@ -700,7 +700,7 @@ const MailboxSection: React.FC<{
 
       <div className={card}>
         <h4
-          className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] truncate"
+          className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.email}` : 'Create mailbox'}
         >
           {editing ? `Edit ${editing.email}` : 'Create mailbox'}
@@ -708,23 +708,23 @@ const MailboxSection: React.FC<{
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {!editing && (
             <label className="form-control">
-              <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Prefix</span>
+              <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Prefix</span>
               <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="alice" />
             </label>
           )}
           {!editing && (
             <label className="form-control">
-              <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Domain</span>
+              <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Domain</span>
               <input className={`${inputCls} opacity-70`} value={domain} readOnly />
             </label>
           )}
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Display name</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Display name</span>
             <input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Alice Anderson" />
           </label>
           {!editing && (
             <label className="form-control">
-              <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Password</span>
+              <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Password</span>
               <input
                 type="password"
                 className={inputCls}
@@ -735,7 +735,7 @@ const MailboxSection: React.FC<{
             </label>
           )}
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Quota (MB)</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Quota (MB)</span>
             <input type="number" min={64} className={inputCls} value={quotaMb} onChange={(e) => setQuotaMb(e.target.value)} />
           </label>
         </div>
@@ -752,10 +752,10 @@ const MailboxSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
-        <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
+      <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
+        <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
           <thead>
-            <tr className="text-xs text-[#475467] dark:text-[#98A2B3]">
+            <tr className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               <th>Address</th>
               <th className="hidden sm:table-cell">Display name</th>
               <th className="hidden sm:table-cell">Quota used</th>
@@ -781,8 +781,8 @@ const MailboxSection: React.FC<{
             )}
             {rows.map((m) => (
               <React.Fragment key={m.id}>
-                <tr className="text-sm text-[#344054] dark:text-[#C4C7C5]">
-                  <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{m.email}</td>
+                <tr className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
+                  <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{m.email}</td>
                   <td className="hidden sm:table-cell break-all">{m.display_name || '—'}</td>
                   <td className="hidden sm:table-cell tabular-nums">
                     {fmtMb(m.quota_used_mb)} / {fmtMb(m.quota_limit_mb)}
@@ -812,7 +812,7 @@ const MailboxSection: React.FC<{
                       >
                         <KeyRound aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                       </button>
-                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
+                      <button onClick={() => void doDelete(m)} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Delete" aria-label="Delete">
                         <Trash2 className="w-4 h-4 stroke-[1.5]" />
                       </button>
                     </div>
@@ -822,7 +822,7 @@ const MailboxSection: React.FC<{
                   <tr>
                     <td colSpan={6} className="bg-[#F8F9FA] dark:bg-[#26282A]">
                       <div className="flex flex-wrap items-center gap-2 py-1">
-                        <span className="min-w-0 text-xs break-all text-[#475467] dark:text-[#98A2B3]">New password for {m.email}:</span>
+                        <span className="min-w-0 text-xs break-all text-[var(--text-secondary)] dark:text-[var(--text-muted)]">New password for {m.email}:</span>
                         <input
                           type="password"
                           aria-label={`New password for ${m.email}`}
@@ -963,8 +963,8 @@ const AliasSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Aliases</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Aliases</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Forward one address to one or more mailboxes. Aliases do not consume mailbox slots.
           </p>
         </div>
@@ -973,18 +973,18 @@ const AliasSection: React.FC<{
 
       <div className={card}>
         <h4
-          className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] truncate"
+          className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.source_email}` : 'Create alias'}
         >
           {editing ? `Edit ${editing.source_email}` : 'Create alias'}
         </h4>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Alias prefix</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Alias prefix</span>
             <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="sales" />
           </label>
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Targets (comma-separated)</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Targets (comma-separated)</span>
             <input className={inputCls} value={targets} onChange={(e) => setTargets(e.target.value)} placeholder="alice@domain, bob@domain" />
           </label>
         </div>
@@ -1001,10 +1001,10 @@ const AliasSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
-        <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
+      <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
+        <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
           <thead>
-            <tr className="text-xs text-[#475467] dark:text-[#98A2B3]">
+            <tr className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               <th>Alias</th>
               <th className="hidden sm:table-cell">Targets</th>
               <th className="hidden sm:table-cell">Created</th>
@@ -1027,8 +1027,8 @@ const AliasSection: React.FC<{
               </tr>
             )}
             {rows.map((a) => (
-              <tr key={a.id} className="text-sm text-[#344054] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{a.source_email}</td>
+              <tr key={a.id} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
+                <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{a.source_email}</td>
                 <td className="hidden sm:table-cell text-[13px] break-all">
                   {(a.destinations && a.destinations.length > 0 ? a.destinations : [a.destination_email]).join(', ')}
                 </td>
@@ -1038,7 +1038,7 @@ const AliasSection: React.FC<{
                     <button onClick={() => startEdit(a)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit targets" aria-label="Edit targets">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
+                    <button onClick={() => void doDelete(a)} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
                       </button>
                     </div>
@@ -1174,8 +1174,8 @@ const ListSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Distribution lists</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Distribution lists</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Team addresses that forward to one or more members.
           </p>
         </div>
@@ -1184,7 +1184,7 @@ const ListSection: React.FC<{
 
       <div className={card}>
         <h4
-          className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3] truncate"
+          className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.address}` : 'Create list'}
         >
           {editing ? `Edit ${editing.address}` : 'Create list'}
@@ -1192,27 +1192,27 @@ const ListSection: React.FC<{
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
           {!editing && (
             <label className="form-control">
-              <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Address prefix</span>
+              <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Address prefix</span>
               <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="team" />
-              <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3] mt-1">
+              <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-1">
                 Will be {prefix || 'team'}@{domain || 'your-domain'}
               </span>
             </label>
           )}
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Name</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Name</span>
             <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Engineering team" />
           </label>
           <label className="form-control">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Who can post</span>
-            <select className="h-10 rounded-lg border border-[#D0D5DD] dark:border-white/10 bg-white dark:bg-[#111827] px-3 text-sm text-[#101828] dark:text-[#E6EAF2] focus:border-[#0B57D0] focus:outline-none disabled:opacity-40 w-full" value={postPolicy} onChange={(e) => setPostPolicy(e.target.value)}>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Who can post</span>
+            <select className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full" value={postPolicy} onChange={(e) => setPostPolicy(e.target.value)}>
               <option value="members">Members only</option>
               <option value="anyone">Anyone</option>
               <option value="moderated">Moderated</option>
             </select>
           </label>
           <label className="form-control lg:col-span-3">
-            <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Members (one email per line)</span>
+            <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Members (one email per line)</span>
             <textarea
               className="textarea textarea-bordered w-full text-sm font-mono"
               rows={4}
@@ -1235,10 +1235,10 @@ const ListSection: React.FC<{
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
-        <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
+      <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
+        <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
           <thead>
-            <tr className="text-xs text-[#475467] dark:text-[#98A2B3]">
+            <tr className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               <th>Address</th>
               <th className="hidden sm:table-cell">Name</th>
               <th className="hidden sm:table-cell">Members</th>
@@ -1262,8 +1262,8 @@ const ListSection: React.FC<{
               </tr>
             )}
             {rows.map((l) => (
-              <tr key={l.id} className="text-sm text-[#344054] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{l.address}</td>
+              <tr key={l.id} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
+                <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{l.address}</td>
                 <td className="hidden sm:table-cell break-all">{l.name || '—'}</td>
                 <td className="hidden sm:table-cell tabular-nums">{(l.members ?? []).length}</td>
                 <td className="hidden sm:table-cell">
@@ -1274,7 +1274,7 @@ const ListSection: React.FC<{
                     <button onClick={() => startEdit(l)} className="btn btn-ghost btn-xs h-10 w-10" title="Edit" aria-label="Edit">
                       <Pencil aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                     </button>
-                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete" aria-label="Delete">
+                    <button onClick={() => void doDelete(l)} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Delete" aria-label="Delete">
                       <Trash2 className="w-4 h-4 stroke-[1.5]" />
                     </button>
                   </div>
@@ -1381,8 +1381,8 @@ const SettingsSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Domain settings</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Domain settings</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Password rules and DNS status for your domain.
           </p>
         </div>
@@ -1390,8 +1390,8 @@ const SettingsSection: React.FC<{
       </div>
 
       <div className={card}>
-        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Password policy</h4>
-        <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
+        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Password policy</h4>
+        <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
           Applied when mailboxes on <span className="font-medium">{domain || 'your domain'}</span> are created and when
           passwords are changed.
         </p>
@@ -1401,7 +1401,7 @@ const SettingsSection: React.FC<{
           <>
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="form-control">
-                <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Minimum length (8–32)</span>
+                <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Minimum length (8–32)</span>
                 <input
                   type="number"
                   min={8}
@@ -1412,8 +1412,8 @@ const SettingsSection: React.FC<{
                 />
               </label>
               <label className="form-control">
-                <span className="label-text text-xs text-[#475467] dark:text-[#98A2B3]">Password expiry</span>
-                <select className="h-10 rounded-lg border border-[#D0D5DD] dark:border-white/10 bg-white dark:bg-[#111827] px-3 text-sm text-[#101828] dark:text-[#E6EAF2] focus:border-[#0B57D0] focus:outline-none disabled:opacity-40 w-full max-w-48" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
+                <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Password expiry</span>
+                <select className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full max-w-48" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
                   <option value="0">Never expires</option>
                   <option value="30">Every 30 days</option>
                   <option value="60">Every 60 days</option>
@@ -1421,17 +1421,17 @@ const SettingsSection: React.FC<{
                 </select>
               </label>
             </div>
-            <div className="mt-3 flex flex-col gap-2 text-sm text-[#344054] dark:text-[#C4C7C5]">
+            <div className="mt-3 flex flex-col gap-2 text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[#0B57D0]" checked={reqUpper} onChange={(e) => setReqUpper(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]" checked={reqUpper} onChange={(e) => setReqUpper(e.target.checked)} />
                 Require an uppercase letter
               </label>
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[#0B57D0]" checked={reqNumber} onChange={(e) => setReqNumber(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]" checked={reqNumber} onChange={(e) => setReqNumber(e.target.checked)} />
                 Require a number
               </label>
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[#0B57D0]" checked={reqSpecial} onChange={(e) => setReqSpecial(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]" checked={reqSpecial} onChange={(e) => setReqSpecial(e.target.checked)} />
                 Require a special character
               </label>
             </div>
@@ -1444,10 +1444,10 @@ const SettingsSection: React.FC<{
       </div>
 
       <div className={card}>
-        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">DNS setup &amp; verification</h4>
-        <p className="mt-1 text-xs text-[#475467] dark:text-[#98A2B3] leading-relaxed">
+        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">DNS setup &amp; verification</h4>
+        <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] leading-relaxed">
           DNS records for your domains — MX, SPF, DKIM and DMARC — are managed under{' '}
-          <span className="font-medium text-[#101828] dark:text-[#E3E3E3]">Settings → DNS setup &amp; verify</span> in the
+          <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">Settings → DNS setup &amp; verify</span> in the
           webmail. Open Settings from the gear icon in the header, choose the domain, and follow the verification steps
           there. Verification status for each domain shows on the Dashboard.
         </p>
@@ -1516,8 +1516,8 @@ const ReportsSection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Reports</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Reports</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Outbound volume and delivery health per mailbox on {domain || 'your domain'}.
           </p>
         </div>
@@ -1534,28 +1534,28 @@ const ReportsSection: React.FC<{
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className={card}>
             <div className={label}>Sent · 7 days</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#101828] dark:text-[#E3E3E3]">{stats.totals?.sent ?? 0}</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)] dark:text-[var(--text)]">{stats.totals?.sent ?? 0}</div>
           </div>
           <div className={card}>
             <div className={label}>Delivered</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#101828] dark:text-[#E3E3E3]">{stats.totals?.delivered ?? 0}</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)] dark:text-[var(--text)]">{stats.totals?.delivered ?? 0}</div>
             <div className={label}>{stats.totals?.rate !== null && stats.totals?.rate !== undefined ? `${stats.totals.rate}% rate` : 'No deliveries yet'}</div>
           </div>
           <div className={card}>
             <div className={label}>Failed</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#101828] dark:text-[#E3E3E3]">{stats.totals?.failed ?? 0}</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)] dark:text-[var(--text)]">{stats.totals?.failed ?? 0}</div>
           </div>
           <div className={card}>
             <div className={label}>Spam blocked</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums text-[#101828] dark:text-[#E3E3E3]">{stats.totals?.spam ?? 0}</div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)] dark:text-[var(--text)]">{stats.totals?.spam ?? 0}</div>
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border border-[#E4E7EC] dark:border-white/10 bg-white dark:bg-[#111827] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
-        <table className="w-full text-sm [&_thead_th]:bg-[#F9FAFB] [&_thead_th]:dark:bg-white/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[#667085] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[#F2F4F7] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[#F9FAFB] [&_tbody_tr:hover]:dark:bg-white/5">
+      <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
+        <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
           <thead>
-            <tr className="text-xs text-[#475467] dark:text-[#98A2B3]">
+            <tr className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               <th>Mailbox</th>
               <th>Sent today</th>
               <th className="hidden sm:table-cell">This week</th>
@@ -1581,8 +1581,8 @@ const ReportsSection: React.FC<{
               </tr>
             )}
             {rows.map((r, i) => (
-              <tr key={`${r.email ?? i}`} className="text-sm text-[#344054] dark:text-[#C4C7C5]">
-                <td className="text-[13px] text-[#101828] dark:text-[#E6EAF2] break-all">{r.email ?? '—'}</td>
+              <tr key={`${r.email ?? i}`} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
+                <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{r.email ?? '—'}</td>
                 <td className="tabular-nums">{r.sent_today ?? 0}</td>
                 <td className="hidden sm:table-cell tabular-nums">{r.sent_this_week ?? 0}</td>
                 <td className="hidden sm:table-cell tabular-nums">{r.sent_this_month ?? 0}</td>
@@ -1592,7 +1592,7 @@ const ReportsSection: React.FC<{
               </tr>
             ))}
             {rows.length > 0 && (
-              <tr className="border-t-2 border-[#E4E7EC] dark:border-[#333538] text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">
+              <tr className="border-t-2 border-[var(--border)] dark:border-[var(--border)] text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">
                 <td>Totals</td>
                 <td className="tabular-nums sm:hidden">{totals.sent ?? 0} sent</td>
                 <td colSpan={3} className="hidden tabular-nums sm:table-cell">{totals.sent ?? 0} sent</td>
@@ -1709,7 +1709,7 @@ const TwoFaCard: React.FC<{
   return (
     <div className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Two-factor authentication</h4>
+        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Two-factor authentication</h4>
         {enabled === null ? (
           <Badge tone="muted">…</Badge>
         ) : enabled ? (
@@ -1736,14 +1736,14 @@ const TwoFaCard: React.FC<{
               <span className={label}>Secret key</span>
               <CopyBtn text={secret} onNotify={onNotify} />
             </div>
-            <p className="mt-1 font-mono text-sm break-all text-[#101828] dark:text-[#E3E3E3]">{secret || '—'}</p>
+            <p className="mt-1 font-mono text-sm break-all text-[var(--text)] dark:text-[var(--text)]">{secret || '—'}</p>
           </div>
           <div>
             <div className="flex items-center gap-1">
               <span className={label}>otpauth URL</span>
               <CopyBtn text={otpauthUrl} onNotify={onNotify} />
             </div>
-            <p className="mt-1 text-[13px] break-all text-[#475467] dark:text-[#98A2B3]">{otpauthUrl || '—'}</p>
+            <p className="mt-1 text-[13px] break-all text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{otpauthUrl || '—'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -1773,16 +1773,16 @@ const TwoFaCard: React.FC<{
 
       {phase === 'recovery' && (
         <div className="mt-3 space-y-2">
-          <p className="text-xs text-[#B06000] dark:text-[#FDD663]">
+          <p className="text-xs text-[var(--warning-text)] dark:text-[var(--warning)]">
             Recovery codes are shown once. Copy them somewhere safe — they will not be shown again.
           </p>
           <div className="flex items-center gap-1">
             <CopyBtn text={codes.join('\n')} onNotify={onNotify} />
             <span className={label}>Copy all {codes.length} codes</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 text-[13px] text-[#101828] dark:text-[#E6EAF2]">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 text-[13px] text-[var(--text)] dark:text-[var(--text)]">
             {codes.map((c) => (
-              <span key={c} className="rounded bg-[#F1F3F4] dark:bg-[#2D2F31] px-2 py-1">
+              <span key={c} className="rounded bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)] px-2 py-1">
                 {c}
               </span>
             ))}
@@ -1879,7 +1879,7 @@ const ListEditor: React.FC<{
 
   return (
     <div className={card}>
-      <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">{title}</h4>
+      <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">{title}</h4>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
           aria-label="Sender email or domain"
@@ -1898,11 +1898,11 @@ const ListEditor: React.FC<{
       ) : rows.length === 0 ? (
         <Empty text={`Nothing ${kind}ed yet.`} />
       ) : (
-        <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538]">
+        <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)]">
           {rows.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-[13px] text-[#101828] dark:text-[#E6EAF2]" title={r.value}>{r.value}</span>
-              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Remove" aria-label="Remove">
+              <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text)] dark:text-[var(--text)]" title={r.value}>{r.value}</span>
+              <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Remove" aria-label="Remove">
                 <Trash2 className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
@@ -2044,15 +2044,15 @@ const SecuritySection: React.FC<{
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#101828] dark:text-[#E6EAF2]">Security</h3>
-          <p className="mt-1 text-[13px] text-[#667085] dark:text-[#98A2B3]">
+          <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Security</h3>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
             Per-mailbox login history, sessions, quarantine, sender lists and 2FA.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-[#344054] dark:text-[#C4C7C5]">
+        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
           Mailbox
           <select
-            className="h-10 rounded-lg border border-[#D0D5DD] dark:border-white/10 bg-white dark:bg-[#111827] px-3 text-sm text-[#101828] dark:text-[#E6EAF2] focus:border-[#0B57D0] focus:outline-none disabled:opacity-40 w-full max-w-64"
+            className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full max-w-64"
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
             disabled={loadingList}
@@ -2075,7 +2075,7 @@ const SecuritySection: React.FC<{
             {/* Login history — F-089 */}
             <div className={card}>
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Login history</h4>
+                <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Login history</h4>
                 <span className={label}>Last 100 events</span>
               </div>
               {secLoading ? (
@@ -2083,15 +2083,15 @@ const SecuritySection: React.FC<{
               ) : logins.length === 0 ? (
                 <Empty text="No logins recorded for this mailbox yet." />
               ) : (
-                <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538] max-h-72 overflow-y-auto">
+                <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] max-h-72 overflow-y-auto">
                   {logins.map((l, i) => (
                     <div key={`${l.ts ?? i}-${i}`} className="py-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-[#101828] dark:text-[#E3E3E3]">{fmtWhen(l.ts)}</span>
+                        <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">{fmtWhen(l.ts)}</span>
                         <Badge tone={l.success ? 'ok' : 'bad'}>{l.success ? 'Success' : 'Failed'}</Badge>
                         <Badge tone="muted">{l.protocol || 'Unknown'}</Badge>
                       </div>
-                      <div className="mt-0.5 break-words text-[#475467] dark:text-[#98A2B3]">
+                      <div className="mt-0.5 break-words text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                         {l.ip || '—'}
                         {l.geo_city || l.geo_country ? ` · ${[l.geo_city, l.geo_country].filter(Boolean).join(', ')}` : ''}
                         {l.user_agent ? ` · ${l.user_agent}` : ''}
@@ -2105,7 +2105,7 @@ const SecuritySection: React.FC<{
             {/* Active sessions — F-090 */}
             <div className={card}>
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Active sessions</h4>
+                <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Active sessions</h4>
                 {sessions.length > 0 && (
                   <button onClick={() => void revokeAll()} disabled={busy} className={btnGhost}>
                     <LogOut aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -2118,15 +2118,15 @@ const SecuritySection: React.FC<{
               ) : sessions.length === 0 ? (
                 <Empty text="No active sessions for this mailbox." />
               ) : (
-                <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538] max-h-72 overflow-y-auto">
+                <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] max-h-72 overflow-y-auto">
                   {sessions.map((s) => (
                     <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <Badge tone="muted">{s.protocol || 'session'}</Badge>
-                          <span className="text-[#101828] dark:text-[#E3E3E3] font-medium">{s.ip || '—'}</span>
+                          <span className="text-[var(--text)] dark:text-[var(--text)] font-medium">{s.ip || '—'}</span>
                         </div>
-                        <div className="mt-0.5 break-words text-[#475467] dark:text-[#98A2B3]">
+                        <div className="mt-0.5 break-words text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                           Started {fmtWhen(s.started_at)}
                           {s.idle_seconds !== null && s.idle_seconds !== undefined ? ` · idle ${Math.round(s.idle_seconds / 60)} min` : ''}
                           {s.user_agent ? ` · ${s.user_agent}` : ''}
@@ -2144,18 +2144,18 @@ const SecuritySection: React.FC<{
 
             {/* Quarantine — F-091 */}
             <div className={card}>
-              <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Quarantine</h4>
+              <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Quarantine</h4>
               {secLoading ? (
                 <Loading />
               ) : quarantine.length === 0 ? (
                 <Empty text="No messages in quarantine." />
               ) : (
-                <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538] max-h-72 overflow-y-auto">
+                <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] max-h-72 overflow-y-auto">
                   {quarantine.map((q) => (
                     <div key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                       <div className="min-w-0">
-                        <div className="font-medium text-[#101828] dark:text-[#E3E3E3] truncate">{q.subject || '(no subject)'}</div>
-                        <div className="mt-0.5 break-words text-[#475467] dark:text-[#98A2B3]">
+                        <div className="font-medium text-[var(--text)] dark:text-[var(--text)] truncate">{q.subject || '(no subject)'}</div>
+                        <div className="mt-0.5 break-words text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                           {q.sender || '—'} · score {q.spam_score ?? '—'} · {fmtWhen(q.received_at)} · {fmtBytes(q.size_bytes)}
                         </div>
                       </div>
@@ -2164,7 +2164,7 @@ const SecuritySection: React.FC<{
                           <MailCheck aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Release
                         </button>
-                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[#B3261E] dark:text-[#F28B82]" title="Delete permanently" aria-label="Delete permanently">
+                        <button onClick={() => void deleteQuarantined(q.id)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Delete permanently" aria-label="Delete permanently">
                           <Trash2 className="w-4 h-4 stroke-[1.5]" />
                         </button>
                       </div>
@@ -2186,8 +2186,8 @@ const SecuritySection: React.FC<{
 
           {/* Audit log — F-095 */}
           <div className={card}>
-            <h4 className="text-sm font-medium text-[#101828] dark:text-[#E3E3E3]">Audit log</h4>
-            <p className="mt-0.5 text-xs text-[#475467] dark:text-[#98A2B3]">
+            <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Audit log</h4>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               Recent actions taken on this workspace by client admins and the platform.
             </p>
             {auditLoading ? (
@@ -2195,22 +2195,22 @@ const SecuritySection: React.FC<{
             ) : audit.length === 0 ? (
               <Empty text="No audit entries yet." />
             ) : (
-              <div className="mt-2 divide-y divide-[#F2F4F7] dark:divide-[#333538] max-h-80 overflow-y-auto">
+              <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] max-h-80 overflow-y-auto">
                 {audit.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-[#101828] dark:text-[#E3E3E3]">{a.action || 'action'}</span>
+                        <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">{a.action || 'action'}</span>
                         <Badge tone="muted">{a.target_type || '—'}</Badge>
                       </div>
-                      <div className="mt-0.5 text-[#475467] dark:text-[#98A2B3] truncate">
+                      <div className="mt-0.5 text-[var(--text-secondary)] dark:text-[var(--text-muted)] truncate">
                         {a.actor || '—'}
                         {a.target_id ? ` → ${a.target_id}` : ''}
                         {a.details ? ` · ${typeof a.details === 'string' ? a.details : JSON.stringify(a.details)}` : ''}
                         {a.ip ? ` · ${a.ip}` : ''}
                       </div>
                     </div>
-                    <span className="text-[#475467] dark:text-[#98A2B3]">{fmtWhen(a.created_at)}</span>
+                    <span className="text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{fmtWhen(a.created_at)}</span>
                   </div>
                 ))}
               </div>
@@ -2299,19 +2299,19 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
   }, [onNotify]);
 
   return (
-    <div className="adm-root flex h-dvh w-full overflow-hidden bg-[#F4F5F7] text-[#101828] dark:bg-[#0A0F1A] dark:text-[#E6EAF2]">
+    <div className="adm-root flex h-dvh w-full overflow-hidden bg-[var(--canvas)] text-[var(--text)] dark:bg-[var(--canvas)] dark:text-[var(--text)]">
       {/* Left section nav — AffinMail Console ink sidebar */}
-      <nav className="adm-sidebar hidden w-[248px] shrink-0 flex-col p-4 text-white md:flex">
+      <nav className="adm-sidebar hidden w-[248px] shrink-0 flex-col p-4 text-[var(--primary-text)] md:flex">
         <div className="flex items-center gap-3 px-1 py-2">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B57D0]">
-            <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-white" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]">
+            <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[var(--primary-text)]" />
           </span>
           <div className="min-w-0">
             <div className="truncate text-[15px] font-semibold leading-5">Domain panel</div>
-            <div className="text-[11px] leading-4 text-white/50">AffinMail self-service</div>
+            <div className="text-[11px] leading-4 text-[var(--primary-text)]/50">AffinMail self-service</div>
           </div>
         </div>
-        <div className="mt-6 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
+        <div className="mt-6 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--primary-text)]/40">
           Manage
         </div>
         <div className="mt-2 flex flex-col gap-1">
@@ -2322,12 +2322,12 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
               aria-current={section === id ? 'page' : undefined}
               className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                 section === id
-                  ? 'bg-white/10 font-medium text-white'
-                  : 'text-white/65 hover:bg-white/5 hover:text-white'
+                  ? 'bg-[var(--surface)]/10 font-medium text-white'
+                  : 'text-white/65 hover:bg-[var(--surface)]/5 hover:text-white'
               }`}
             >
               {section === id && (
-                <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#4C8DFF]" />
+                <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]" />
               )}
               <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0 stroke-[1.5]" />
               {lbl}
@@ -2337,14 +2337,14 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
         <div className="flex-1" />
         <div className="border-t border-white/10 pt-3">
           <div className="flex items-center gap-2.5 px-1">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B57D0] text-xs font-semibold text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--primary-text)]">
               {(userEmail || '?').charAt(0).toUpperCase()}
             </span>
             <p className="min-w-0 flex-1 truncate text-xs text-white/70">{userEmail}</p>
           </div>
           <button
             onClick={onBack}
-            className="mt-3 flex w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/5 hover:text-white"
+            className="mt-3 flex w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-[13px] font-medium text-white/80 transition-colors hover:bg-[var(--surface)]/5 hover:text-white"
           >
             <ArrowLeft aria-hidden="true" className="h-4 w-4 stroke-[1.5]" />
             Back to webmail
@@ -2354,9 +2354,9 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile top bar */}
-        <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 border-b border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
+        <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)]">
           <div className="flex items-center gap-2 min-w-0">
-            <Globe aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[#0B57D0] shrink-0" />
+            <Globe aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[var(--accent)] shrink-0" />
             <span className="text-sm font-semibold truncate">Domain panel</span>
           </div>
           <button onClick={onBack} className={btnGhost}>
@@ -2365,7 +2365,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
           </button>
         </div>
         {/* Mobile section switcher */}
-        <div className="md:hidden flex flex-col gap-2 px-2 py-2 border-b border-[#E4E7EC] dark:border-[#333538] bg-white dark:bg-[#1E1F20]">
+        <div className="md:hidden flex flex-col gap-2 px-2 py-2 border-b border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)]">
           {NAV.map(({ id, label: lbl, icon: Icon }) => (
             <button
               key={id}
@@ -2373,8 +2373,8 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
               aria-current={section === id ? 'page' : undefined}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs ${
                 section === id
-                  ? 'bg-[#E8F0FE] dark:bg-[#1E3329] text-[#0B57D0] dark:text-[#A8C7FA] font-medium'
-                  : 'text-[#344054] dark:text-[#C4C7C5]'
+                  ? 'bg-[var(--accent-soft)] dark:bg-[var(--success-soft)] text-[var(--accent)] dark:text-[var(--accent)] font-medium'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)]'
               }`}
             >
               <Icon aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
