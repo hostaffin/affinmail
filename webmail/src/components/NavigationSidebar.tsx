@@ -176,8 +176,8 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
   };
 
   const renderContent = (isMini = false) => (
-    <div className="flex flex-col justify-between h-full py-2">
-      <div className="flex flex-col">
+    <div className="flex flex-col justify-between h-full min-h-0 py-2">
+      <div className="flex flex-col min-h-0 overflow-y-auto">
         {/* Mobile header */}
         {isOpenMobile && (
           <div className="flex items-center justify-between pb-3 px-4 mb-2 border-b border-gmail-border dark:border-gmail-dark-border">
@@ -291,7 +291,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
         {/* Folders (server-backed custom IMAP mailboxes) */}
         {!isMini && (
-          <div className="mt-4 pt-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
+          <div className="mt-4 pt-4 pb-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
             <div className="pl-6 pr-4 pb-2 flex items-center justify-between text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <span>Folders</span>
               <button
@@ -407,14 +407,14 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
       </div>
 
       {!isMini && footerText && (
-        <div className="px-6 py-3 border-t border-gmail-border dark:border-gmail-dark-border text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] break-words">
+        <div className="shrink-0 px-6 py-3 border-t border-gmail-border dark:border-gmail-dark-border text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] break-words">
           {footerText}
         </div>
       )}
 
       {/* Storage */}
       {!isMini && quota && (
-        <div className="px-6 py-3 space-y-2 border-t border-gmail-border dark:border-gmail-dark-border">
+        <div className="shrink-0 px-6 py-3 space-y-2 border-t border-gmail-border dark:border-gmail-dark-border">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
             <span>{quota.usedFormatted} of {quota.limitFormatted} used</span>
             <span className="font-mono tabular-nums">{quota.percent.toFixed(0)}%</span>
