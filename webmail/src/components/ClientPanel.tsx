@@ -1919,6 +1919,7 @@ const ListEditor: React.FC<{
           ))}
         </div>
       )}
+      <TablePager pager={pager} label={kind === "whitelist" ? "Whitelist" : "Blacklist"} />
     </div>
   );
 };
