@@ -786,6 +786,8 @@ pub async fn run_collector() {
             collect_logs(&pg, first_run).await;
             collect_sample(&pg).await;
             collect_rbl(&pg).await;
+            // Auto-sync maildir usage to DB (best-effort measurement, no mail deletion).
+            let _ = crate::provision_db::sync_mailbox_usage(&pg).await;
         }
         first_run = false;
         tokio::time::sleep(Duration::from_secs(300)).await;
