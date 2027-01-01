@@ -114,6 +114,24 @@ async fn rspamd_stat() -> Option<Value> {
     req.send().await.ok()?.json().await.ok()
 }
 
+
+/// SpamAssassin (spamd) live check: TCP connect to 127.0.0.1:783.
+/// Role split: Rspamd = DKIM/ARC/rate-limit, SpamAssassin = content
+/// scoring -> Junk quarantine via Dovecot Sieve.
+async fn spamassassin_status() -> Value {
+    let running = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        tokio::net::TcpStream::connect("127.0.0.1:783"),
+    ).await.map(|r| r.is_ok()).unwrap_or(false);
+    json!({
+        "engine": "spamassassin",
+        "installed": std::path::Path::new("/usr/bin/spamassassin").exists(),
+        "running": running,
+        "endpoint": "127.0.0.1:783",
+        "role": "content scoring -> Junk quarantine (Dovecot Sieve)",
+        "requiredScore": 5.0,
+    })
+}
 /// Count configured DNSBL checks (`rbl = "..."`) in the Rspamd rbl module
 /// config plus any local override.
 fn count_dnsbl_checks() -> usize {
@@ -586,6 +604,7 @@ pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
 /// counts from the real config. Unreachable only if the controller is down.
 pub async fn spam_settings(State(_state): State<AppState>) -> impl IntoResponse {
     let stat = rspamd_stat().await;
+    let spamassassin = spamassassin_status().await;
     let settings = stat.as_ref().map(|st| json!({
         "engine": "rspamd",
         "version": st.get("version"),
@@ -603,6 +622,7 @@ pub async fn spam_settings(State(_state): State<AppState>) -> impl IntoResponse 
         "spamCount": stat.as_ref().and_then(|st| st.get("spam_count").cloned()).unwrap_or(Value::Null),
         "rejected": stat.as_ref().and_then(|st| st.pointer("/actions/reject").cloned()).unwrap_or(Value::Null),
         "dnsblCount": count_dnsbl_checks(),
+        "spamassassin": spamassassin,
         "ruleCount": count_rspamd_modules(),
         "quarantine": "Spam handling is by Rspamd score actions (reject / add header / greylist); messages delivered to a recipient's Junk folder can be listed, moved to INBOX, and deleted from the quarantine view via IMAP — there is no separate quarantine store.",
         "note": if stat.is_some() {
