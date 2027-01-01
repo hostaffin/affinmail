@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, listDomains, type Domain } from '../lib/adminApi';
 import { ConfirmDialog } from './ConfirmDialog';
+import { TablePager, usePagination } from '../lib/pagination';
 
 /* ------------------------------------------------------------------ */
 /* Types mirroring server/src/routes/client.rs (flat JSON, snake_case) */
@@ -575,6 +576,7 @@ const MailboxSection: React.FC<{
 }> = ({ domains, onNotify }) => {
   const [domain, setDomain] = useState(domains[0]?.domain ?? '');
   const [rows, setRows] = useState<ClientMailbox[]>([]);
+  const pager = usePagination(rows);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   // One form doubles as create (F-080) and edit display name / quota.
@@ -698,7 +700,7 @@ const MailboxSection: React.FC<{
         <DomainSelect domains={domains} value={domain} onChange={setDomain} />
       </div>
 
-      <div className={card}>
+      <form className={card} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <h4
           className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.email}` : 'Create mailbox'}
@@ -707,9 +709,9 @@ const MailboxSection: React.FC<{
         </h4>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {!editing && (
-            <label className="form-control">
+            <label className="form-control" htmlFor="mb-prefix">
               <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Prefix</span>
-              <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="alice" />
+              <input className={inputCls} value={prefix} id="mb-prefix" name="mb-prefix" onChange={(e) => setPrefix(e.target.value)} placeholder="alice" />
             </label>
           )}
           {!editing && (
@@ -718,14 +720,14 @@ const MailboxSection: React.FC<{
               <input className={`${inputCls} opacity-70`} value={domain} readOnly />
             </label>
           )}
-          <label className="form-control">
+          <label className="form-control" htmlFor="mb-display-name">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Display name</span>
-            <input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Alice Anderson" />
+            <input className={inputCls} value={displayName} id="mb-display-name" name="mb-display-name" onChange={(e) => setDisplayName(e.target.value)} placeholder="Alice Anderson" />
           </label>
           {!editing && (
-            <label className="form-control">
+            <label className="form-control" htmlFor="mb-password">
               <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Password</span>
-              <input
+              <input id="mb-password" name="mb-password"
                 type="password"
                 className={inputCls}
                 value={password}
@@ -734,23 +736,23 @@ const MailboxSection: React.FC<{
               />
             </label>
           )}
-          <label className="form-control">
+          <label className="form-control" htmlFor="mb-quota">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Quota (MB)</span>
-            <input type="number" min={64} className={inputCls} value={quotaMb} onChange={(e) => setQuotaMb(e.target.value)} />
+            <input type="number" id="mb-quota" name="mb-quota" min={64} className={inputCls} value={quotaMb} onChange={(e) => setQuotaMb(e.target.value)} />
           </label>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
+          <button type="submit" disabled={busy || !domain} className={btnPrimary}>
             {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save changes' : 'Create mailbox'}
           </button>
           {editing && (
-            <button onClick={resetForm} className={btnGhost}>
+            <button type="button" onClick={resetForm} className={btnGhost}>
               Cancel
             </button>
           )}
         </div>
-      </div>
+      </form>
 
       <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
@@ -779,7 +781,7 @@ const MailboxSection: React.FC<{
                 </td>
               </tr>
             )}
-            {rows.map((m) => (
+            {pager.pageItems.map((m) => (
               <React.Fragment key={m.id}>
                 <tr className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
                   <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{m.email}</td>
@@ -848,6 +850,7 @@ const MailboxSection: React.FC<{
           </tbody>
          </table>
       </div>
+      <TablePager pager={pager} label="Mailboxes" />
 
       <ConfirmDialog
         open={confirmDelete !== null}
@@ -882,6 +885,7 @@ const AliasSection: React.FC<{
 }> = ({ domains, onNotify }) => {
   const [domain, setDomain] = useState(domains[0]?.domain ?? '');
   const [rows, setRows] = useState<ClientAlias[]>([]);
+  const pager = usePagination(rows);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<ClientAlias | null>(null);
@@ -971,7 +975,7 @@ const AliasSection: React.FC<{
         <DomainSelect domains={domains} value={domain} onChange={setDomain} />
       </div>
 
-      <div className={card}>
+      <form className={card} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <h4
           className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.source_email}` : 'Create alias'}
@@ -979,27 +983,27 @@ const AliasSection: React.FC<{
           {editing ? `Edit ${editing.source_email}` : 'Create alias'}
         </h4>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="form-control">
+          <label className="form-control" htmlFor="alias-prefix">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Alias prefix</span>
-            <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="sales" />
+            <input className={inputCls} value={prefix} id="alias-prefix" name="alias-prefix" onChange={(e) => setPrefix(e.target.value)} placeholder="sales" />
           </label>
-          <label className="form-control">
+          <label className="form-control" htmlFor="alias-targets">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Targets (comma-separated)</span>
-            <input className={inputCls} value={targets} onChange={(e) => setTargets(e.target.value)} placeholder="alice@domain, bob@domain" />
+            <input className={inputCls} value={targets} id="alias-targets" name="alias-targets" onChange={(e) => setTargets(e.target.value)} placeholder="alice@domain, bob@domain" />
           </label>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
+          <button type="submit" disabled={busy || !domain} className={btnPrimary}>
             {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save targets' : 'Create alias'}
           </button>
           {editing && (
-            <button onClick={resetForm} className={btnGhost}>
+            <button type="button" onClick={resetForm} className={btnGhost}>
               Cancel
             </button>
           )}
         </div>
-      </div>
+      </form>
 
       <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
@@ -1026,7 +1030,7 @@ const AliasSection: React.FC<{
                 </td>
               </tr>
             )}
-            {rows.map((a) => (
+            {pager.pageItems.map((a) => (
               <tr key={a.id} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
                 <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{a.source_email}</td>
                 <td className="hidden sm:table-cell text-[13px] break-all">
@@ -1048,6 +1052,7 @@ const AliasSection: React.FC<{
            </tbody>
          </table>
        </div>
+      <TablePager pager={pager} label="Aliases" />
 
       <ConfirmDialog
         open={confirmDelete !== null}
@@ -1082,6 +1087,7 @@ const ListSection: React.FC<{
 }> = ({ domains, onNotify }) => {
   const [domain, setDomain] = useState(domains[0]?.domain ?? '');
   const [rows, setRows] = useState<DistributionList[]>([]);
+  const pager = usePagination(rows);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<DistributionList | null>(null);
@@ -1182,7 +1188,7 @@ const ListSection: React.FC<{
         <DomainSelect domains={domains} value={domain} onChange={setDomain} />
       </div>
 
-      <div className={card}>
+      <form className={card} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <h4
           className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] truncate"
           title={editing ? `Edit ${editing.address}` : 'Create list'}
@@ -1191,29 +1197,29 @@ const ListSection: React.FC<{
         </h4>
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
           {!editing && (
-            <label className="form-control">
+            <label className="form-control" htmlFor="list-prefix">
               <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Address prefix</span>
-              <input className={inputCls} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="team" />
+              <input className={inputCls} value={prefix} id="list-prefix" name="list-prefix" onChange={(e) => setPrefix(e.target.value)} placeholder="team" />
               <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-1">
                 Will be {prefix || 'team'}@{domain || 'your-domain'}
               </span>
             </label>
           )}
-          <label className="form-control">
+          <label className="form-control" htmlFor="list-name">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Name</span>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Engineering team" />
+            <input className={inputCls} value={name} id="list-name" name="list-name" onChange={(e) => setName(e.target.value)} placeholder="Engineering team" />
           </label>
-          <label className="form-control">
+          <label className="form-control" htmlFor="list-post-policy">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Who can post</span>
-            <select className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full" value={postPolicy} onChange={(e) => setPostPolicy(e.target.value)}>
+            <select id="list-post-policy" name="list-post-policy" className="h-10 rounded-lg border border-[var(--border-strong)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] px-3 text-sm text-[var(--text)] dark:text-[var(--text)] focus:border-[var(--accent)] focus:outline-none disabled:opacity-40 w-full" value={postPolicy} onChange={(e) => setPostPolicy(e.target.value)}>
               <option value="members">Members only</option>
               <option value="anyone">Anyone</option>
               <option value="moderated">Moderated</option>
             </select>
           </label>
-          <label className="form-control lg:col-span-3">
+          <label className="form-control lg:col-span-3" htmlFor="list-members">
             <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Members (one email per line)</span>
-            <textarea
+            <textarea id="list-members" name="list-members"
               className="textarea textarea-bordered w-full text-sm font-mono"
               rows={4}
               value={members}
@@ -1223,17 +1229,17 @@ const ListSection: React.FC<{
           </label>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <button onClick={() => void submit()} disabled={busy || !domain} className={btnPrimary}>
+          <button type="submit" disabled={busy || !domain} className={btnPrimary}>
             {editing ? <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" /> : <Plus aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />}
             {editing ? 'Save changes' : 'Create list'}
           </button>
           {editing && (
-            <button onClick={resetForm} className={btnGhost}>
+            <button type="button" onClick={resetForm} className={btnGhost}>
               Cancel
             </button>
           )}
         </div>
-      </div>
+      </form>
 
       <div className="rounded-xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-x-auto">
         <table className="w-full text-sm [&_thead_th]:bg-[var(--surface-muted)] [&_thead_th]:dark:bg-[var(--surface)]/5 [&_thead_th]:px-5 [&_thead_th]:py-3 [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide [&_thead_th]:text-[var(--text-muted)] [&_thead_th:not(.text-right)]:text-left [&_tbody_td]:px-5 [&_tbody_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-[var(--border)] [&_tbody_tr]:dark:border-white/5 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-[var(--surface-muted)] [&_tbody_tr:hover]:dark:bg-[var(--surface)]/5">
@@ -1261,7 +1267,7 @@ const ListSection: React.FC<{
                 </td>
               </tr>
             )}
-            {rows.map((l) => (
+            {pager.pageItems.map((l) => (
               <tr key={l.id} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
                 <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{l.address}</td>
                 <td className="hidden sm:table-cell break-all">{l.name || '—'}</td>
@@ -1284,6 +1290,7 @@ const ListSection: React.FC<{
            </tbody>
          </table>
        </div>
+      <TablePager pager={pager} label="Distribution lists" />
 
       <ConfirmDialog
         open={confirmDelete !== null}
@@ -1389,7 +1396,7 @@ const SettingsSection: React.FC<{
         <DomainSelect domains={domains} value={domain} onChange={setDomain} />
       </div>
 
-      <div className={card}>
+      <form className={card} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Password policy</h4>
         <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
           Applied when mailboxes on <span className="font-medium">{domain || 'your domain'}</span> are created and when
@@ -1435,13 +1442,13 @@ const SettingsSection: React.FC<{
                 Require a special character
               </label>
             </div>
-            <button onClick={() => void save()} disabled={busy || !domain} className={`${btnPrimary} mt-4`}>
+            <button type="submit" disabled={busy || !domain} className={`${btnPrimary} mt-4`}>
               <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
               Save policy
             </button>
           </>
         )}
-      </div>
+      </form>
 
       <div className={card}>
         <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">DNS setup &amp; verification</h4>
@@ -1473,6 +1480,7 @@ const ReportsSection: React.FC<{
   const [stats, setStats] = useState<DomainStats | null>(null);
   const [report, setReport] = useState<{ mailboxes?: SentReportEntry[]; totals?: { sent?: number; bounced?: number; successRatePct?: number | null } } | null>(null);
   const [loading, setLoading] = useState(false);
+  const pager = usePagination(report?.mailboxes ?? [], domain);
 
   useEffect(() => {
     if (domains.length > 0 && !domains.some((d) => d.domain === domain)) {
@@ -1580,7 +1588,7 @@ const ReportsSection: React.FC<{
                 </td>
               </tr>
             )}
-            {rows.map((r, i) => (
+            {pager.pageItems.map((r, i) => (
               <tr key={`${r.email ?? i}`} className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
                 <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{r.email ?? '—'}</td>
                 <td className="tabular-nums">{r.sent_today ?? 0}</td>
@@ -1608,6 +1616,7 @@ const ReportsSection: React.FC<{
           </tbody>
         </table>
       </div>
+      <TablePager pager={pager} label="Sent report" />
     </div>
   );
 };
@@ -1825,6 +1834,7 @@ const ListEditor: React.FC<{
   onNotify: ClientPanelProps['onNotify'];
 }> = ({ title, mailboxId, kind, onNotify }) => {
   const [rows, setRows] = useState<ListEntry[]>([]);
+  const pager = usePagination(rows);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -1899,7 +1909,7 @@ const ListEditor: React.FC<{
         <Empty text={`Nothing ${kind}ed yet.`} />
       ) : (
         <div className="mt-2 divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)]">
-          {rows.map((r) => (
+          {pager.pageItems.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 py-1.5">
               <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text)] dark:text-[var(--text)]" title={r.value}>{r.value}</span>
               <button onClick={() => void remove(r)} disabled={busy} className="btn btn-ghost btn-xs h-10 w-10 text-[var(--danger)] dark:text-[var(--danger)]" title="Remove" aria-label="Remove">

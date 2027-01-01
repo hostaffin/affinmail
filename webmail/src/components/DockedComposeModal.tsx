@@ -16,14 +16,13 @@ import {
   Link2,
   ChevronDown,
   Smile,
-  HardDrive,
   Image,
-  Lock,
 } from 'lucide-react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useFocusTrap } from '../lib/useFocusTrap';
 import { validateAttachment, formatFileSize } from '../utils/attachmentValidator';
 import { Contact, searchContacts } from '../lib/collab';
 import { DraftSaveQueue } from '../lib/draftSaveQueue';
@@ -247,6 +246,10 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const [customSchedule, setCustomSchedule] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [showEmojiMenu, setShowEmojiMenu] = useState(false);
+  const [showLinkMenu, setShowLinkMenu] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -491,26 +494,20 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
   const closeRef = useRef<() => void>(() => {});
   closeRef.current = () => handleClose();
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const opener = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (opener && document.contains(opener)) opener.focus();
-    };
-  }, [isOpen]);
+  useFocusTrap(dialogRef, isOpen && !isMinimized, () => closeRef.current());
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const first = dialogRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    first?.focus();
-  }, [isOpen]);
+  const insertLink = () => {
+    const url = linkUrl.trim();
+    if (!/^https?:\/\//i.test(url)) { onErrorToast('Enter a valid http(s) link.'); return; }
+    const label = editor?.state.selection.empty ? url : undefined;
+    if (editor) {
+      const chain = editor.chain().focus();
+      if (label) chain.insertContent(`<a href="${url}">${url}</a> `).run();
+      else chain.extendMarkRange('link').setLink({ href: url }).run();
+    }
+    setLinkUrl(''); setShowLinkMenu(false);
+  };
+  const insertEmoji = (emoji: string) => { editor?.chain().focus().insertContent(emoji).run(); setShowEmojiMenu(false); };
 
   const handleScheduleSend = async (sendAt: Date) => {
     if (!onScheduleSend) {
@@ -770,9 +767,25 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
           </div>
 
           {/* Hidden File Input */}
-          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
+          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} aria-label="Attach files" />
+          <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} aria-label="Attach photo" />
 
-          {/* 5. Authentic Gmail Bottom Action Bar */}
+
+          {showLinkMenu && (
+            <form className="flex flex-wrap gap-2 border-t border-[var(--border)] px-4 py-3" onSubmit={(e) => { e.preventDefault(); insertLink(); }}>
+              <label className="sr-only" htmlFor="compose-link">Link URL</label>
+              <input id="compose-link" type="url" required autoFocus placeholder="https://example.com" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-transparent px-3 text-sm text-[var(--text)]" />
+              <button type="submit" className="h-9 rounded-lg bg-[var(--primary)] px-3 text-[13px] font-medium text-[var(--primary-text)]">Insert link</button>
+            </form>
+          )}
+          {showEmojiMenu && (
+            <div className="flex flex-wrap gap-1 border-t border-[var(--border)] px-4 py-2" role="menu" aria-label="Insert emoji">
+              {['🙂','😀','👍','🙏','🎉','❤️','😅','🤔'].map((e) => (
+                <button key={e} type="button" role="menuitem" onClick={() => insertEmoji(e)} className="h-10 w-10 rounded-lg text-lg transition-colors hover:bg-[var(--surface-muted)]" aria-label={`Insert ${e}`}>{e}</button>
+              ))}
+            </div>
+          )}
+          {/* 5. Bottom Action Bar */}
           <div className="px-2 sm:px-4 py-2 sm:py-3 border-t border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)] flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-3">
             {/* Left: Split Send Button & Toolbar Icons */}
             <div className="flex items-center gap-0.5 sm:gap-1.5 min-w-0">
@@ -837,67 +850,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
                 )}
               </div>
 
-              {/* Formatting Toggle */}
-              <button
-                onClick={() => setShowFormatting(!showFormatting)}
-                className={`p-2 rounded-full transition-colors ${
-                  showFormatting
-                    ? 'bg-[var(--accent-soft)] dark:bg-[var(--accent)] text-gmail-blue dark:text-gmail-dark-blue-text'
-                    : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]'
-                }`}
-                title="Formatting options" aria-label="Formatting options"
-              >
-                <UnderlineIcon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
 
-              {/* Attach File */}
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
-                title={`Attach files (Max ${planLimitMb}MB)`}
-              >
-                <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
-
-              {/* Insert Link */}
-              <button
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden sm:flex"
-                title="Insert link" aria-label="Insert link"
-              >
-                <Link2 className="w-4 h-4 stroke-[1.5]" />
-              </button>
-
-              {/* Insert Emoji */}
-              <button
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden sm:flex"
-                title="Insert emoji" aria-label="Insert emoji"
-              >
-                <Smile aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
-
-              {/* Insert Files using Drive */}
-              <button
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden sm:flex"
-                title="Insert files from Storage Box" aria-label="Insert files from Storage Box"
-              >
-                <HardDrive aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
-
-              {/* Insert Photo */}
-              <button
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden md:flex"
-                title="Insert photo" aria-label="Insert photo"
-              >
-                <Image aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
-
-              {/* Confidential Mode */}
-              <button
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden md:flex"
-                title="Toggle confidential mode" aria-label="Toggle confidential mode"
-              >
-                <Lock aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
             </div>
 
             {/* Right: Discard Draft */}

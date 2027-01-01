@@ -2,7 +2,7 @@
 // Mirrors server/src/spam_prefs.rs (PG mail_spam_prefs) and the GET/PUT
 // /api/v1/client/mailboxes/{id}/spam-prefs handlers.
 
-import { apiFetch } from './adminApi';
+import { getAuth } from './jmap';
 
 export interface SpamPrefs {
   email?: string;
@@ -15,11 +15,6 @@ export interface SpamPrefs {
 }
 
 export type SpamPrefsPayload = Omit<SpamPrefs, 'email'>;
-
-interface ClientMailboxRow {
-  id: string;
-  email: string;
-}
 
 /** Split a textarea into entries; commas and newlines both separate. */
 export function parseAddressList(text: string): string[] {
@@ -59,27 +54,31 @@ export function validateSpamPrefs(prefs: SpamPrefsPayload): string | null {
   return null;
 }
 
-/** Resolve the signed-in address to its mb_<id> client mailbox id. */
+/** The signed-in mailbox email is the id; the handler verifies the
+ *  caller's own Basic/SSO credentials are scoped to that mailbox. */
 export async function resolveMailboxId(email: string): Promise<string> {
-  const domain = email.includes('@') ? email.split('@')[1] : '';
-  if (!domain) throw new Error('Not signed in');
-  const res = await apiFetch<{ mailboxes?: ClientMailboxRow[] }>(
-    `/client/domains/${encodeURIComponent(domain)}/mailboxes`
-  );
-  const match = (res.mailboxes ?? []).find(
-    (m) => m.email?.toLowerCase() === email.toLowerCase()
-  );
-  if (!match) throw new Error('Mailbox not found');
-  return match.id;
+  if (!email.includes('@')) throw new Error('Not signed in');
+  return email;
+}
+
+async function spamFetch<T>(mailboxId: string, init?: RequestInit): Promise<T> {
+  const auth = getAuth();
+  const res = await fetch(`/api/v1/client/mailboxes/${encodeURIComponent(mailboxId)}/spam-prefs`, {
+    ...init,
+    headers: {
+      ...(auth ? { Authorization: `Basic ${auth.basic}` } : {}),
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.message || data?.error?.message || 'Spam settings request failed');
+  return data as T;
 }
 
 export function getSpamPrefs(mailboxId: string): Promise<SpamPrefs> {
-  return apiFetch<SpamPrefs>(`/client/mailboxes/${encodeURIComponent(mailboxId)}/spam-prefs`);
+  return spamFetch<SpamPrefs>(mailboxId);
 }
 
 export function saveSpamPrefs(mailboxId: string, prefs: SpamPrefsPayload): Promise<SpamPrefs> {
-  return apiFetch<SpamPrefs>(`/client/mailboxes/${encodeURIComponent(mailboxId)}/spam-prefs`, {
-    method: 'PUT',
-    body: prefs,
-  });
+  return spamFetch<SpamPrefs>(mailboxId, { method: 'PUT', body: JSON.stringify(prefs) });
 }

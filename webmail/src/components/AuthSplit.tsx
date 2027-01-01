@@ -53,9 +53,6 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
 
       <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] leading-[1.45] text-[var(--text-muted)]">
         <span>© 2026 AffinMail</span>
-        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Privacy</a>
-        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Terms</a>
-        <a href="#" className="auth-link rounded-[8px] px-1 py-2 transition-[color,box-shadow] duration-150 hover:text-[var(--text)]">Help</a>
       </footer>
     </section>
 

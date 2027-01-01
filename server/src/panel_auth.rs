@@ -140,6 +140,9 @@ fn is_public(path: &str) -> bool {
         // via IMAP, same model as /jmap, so they sit outside the Bearer-token guard.
         || (path.starts_with("/api/v1/client/mailboxes/")
             && path.contains("/quarantine"))
+        // Spam prefs authenticate in-handler: admin session, or the mailbox
+        // owner's own Basic/SSO credentials scoped to that mailbox.
+        || (path.starts_with("/api/v1/client/mailboxes/") && path.ends_with("/spam-prefs"))
 }
 
 /// Authorization guard for the panel API. Passes with the static

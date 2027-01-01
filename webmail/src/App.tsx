@@ -1142,9 +1142,10 @@ export const App: React.FC = () => {
     }
   }, [addToast, currentFolder, loadMailboxes, refreshThreads]);
 
-  const handleQuickReply = (text: string) => {
+  const handleQuickReply = (text: string, recipients?: string[]) => {
     if (!activeThread) return;
-    createAndSubmit({ to: [activeThread.senderEmail], subject: `Re: ${activeThread.subject}`, body: text })
+    const to = recipients?.length ? recipients : [activeThread.senderEmail];
+    createAndSubmit({ to, subject: `Re: ${activeThread.subject}`, body: text })
       .then(() => addToast('Reply sent', 'success'))
       .catch((err) => addToast(err instanceof Error ? err.message : 'Reply failed', 'error'));
   };

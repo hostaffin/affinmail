@@ -10,7 +10,6 @@ import {
   Mail,
   MailCheck,
   Clock,
-  ChevronRight,
 } from 'lucide-react';
 import { EmailThread } from '../types';
 import { GmailCheckbox } from './GmailCheckbox';
@@ -190,13 +189,6 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                 />
               </button>
 
-              <button
-                onClick={(e) => e.stopPropagation()}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-1 md:mr-2 text-[var(--text-muted)] hover:text-[var(--warning-text)] dark:hover:text-[var(--warning)] rounded-md transition-colors shrink-0 hidden sm:flex"
-                title="Mark as important" aria-label="Mark as important"
-              >
-                <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
 
               <SenderAvatar
                 name={thread.senderName}
@@ -276,7 +268,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   {thread.latestReceivedAt}
                 </span>
 
-                <div className="gmail-hover-actions hidden group-hover:flex items-center gap-1 bg-[var(--surface)]/95 dark:bg-[var(--surface)]/95 px-1 rounded-full">
+                <div className="gmail-hover-actions flex sm:hidden sm:group-hover:flex sm:group-focus-within:flex items-center gap-1 bg-[var(--surface)]/95 dark:bg-[var(--surface)]/95 px-1 rounded-full">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

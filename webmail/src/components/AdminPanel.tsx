@@ -63,6 +63,8 @@ import {
   authNoteClass,
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
+import { TablePager, usePagination } from '../lib/pagination';
+import { useFocusTrap } from '../lib/useFocusTrap';
 import { storePasswordCredential } from '../lib/credentialStore';
 import { adminPathForTab, adminTabFromPath, cpsessFromPath } from '../lib/adminRoute';
 import {
@@ -389,7 +391,9 @@ const LineChart: React.FC<{
   const x = (i: number) => PADL + (n <= 1 ? (W - PADL - PADR) / 2 : (i / (n - 1)) * (W - PADL - PADR));
   const y = (v: number) => PADT + (1 - (v - min) / (max - min || 1)) * (H - PADT - PADB);
   const gridVals = [min, min + (max - min) / 2, max];
+  const fmt = (v: number | null) => (v === null ? '—' : formatY ? formatY(v) : String(Math.round(v * 100) / 100));
   return (
+    <figure className="m-0">
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={series.map((s) => s.label).join(", ") + " chart"}>
       {gridVals.map((gv, i) => (
         <g key={i}>
@@ -437,6 +441,32 @@ const LineChart: React.FC<{
             ),
         )}
     </svg>
+    <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Chart legend">
+      {series.map((s) => (
+        <span key={s.label} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+          {s.label}
+        </span>
+      ))}
+    </figcaption>
+    <details className="mt-1">
+      <summary className="cursor-pointer text-[12px] font-medium text-[var(--accent)]">Data table</summary>
+      <div className="am-table-scroll mt-2 max-h-56 overflow-y-auto">
+        <table className="w-full text-left text-[12px] tabular-nums">
+          <caption className="sr-only">{series.map((s) => s.label).join(', ')} values</caption>
+          <thead><tr><th scope="col" className="px-2 py-1 font-medium text-[var(--text-muted)]">Point</th>{series.map((s) => <th key={s.label} scope="col" className="px-2 py-1 font-medium text-[var(--text-muted)]">{s.label}</th>)}</tr></thead>
+          <tbody>
+            {Array.from({ length: n }).map((_, i) => (
+              <tr key={i} className="border-t border-[var(--border)]">
+                <th scope="row" className="px-2 py-1 font-normal text-[var(--text-secondary)]">{xLabels?.[i] ?? i + 1}</th>
+                {series.map((s) => <td key={s.label} className="px-2 py-1 text-[var(--text)]">{fmt(s.points[i] ?? null)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    </figure>
   );
 };
 
@@ -538,45 +568,7 @@ const AdminModal: React.FC<{
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const focusables = () =>
-      Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        ) ?? []
-      );
-    const first =
-      focusables().find((el) => el.getAttribute('aria-label') !== 'Close dialog') ??
-      focusables()[0];
-    first?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (e.key === 'Tab') {
-        const items = focusables();
-        if (items.length === 0) return;
-        const firstEl = items[0];
-        const lastEl = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === firstEl) {
-          e.preventDefault();
-          lastEl.focus();
-        } else if (!e.shiftKey && document.activeElement === lastEl) {
-          e.preventDefault();
-          firstEl.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (opener && document.contains(opener)) opener.focus();
-    };
-  }, []);
+  useFocusTrap(dialogRef, true, () => closeRef.current());
 
   return (
     <div
@@ -2046,6 +2038,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
   };
 
+
+  const filteredForPager = mailboxFilter.trim()
+    ? mailboxes.filter((mb) => mb.email.toLowerCase().includes(mailboxFilter.trim().toLowerCase()) || mb.domain.toLowerCase().includes(mailboxFilter.trim().toLowerCase()))
+    : mailboxes;
+  const domainsPager = usePagination(domains);
+  const mailboxesPager = usePagination(filteredForPager, mailboxFilter);
+  const aliasesPager = usePagination(aliases);
+  const apiKeysPager = usePagination(apiKeys);
+  const queuePager = usePagination(queueItems);
+  const ipPoolsPager = usePagination(ipPools);
+  const warmupsPager = usePagination(warmups);
+  const ipDetailsPager = usePagination(ipDetails);
+  const blPager = usePagination(blIps);
+  const bouncePager = usePagination(bounces?.domains ?? []);
+  const suspensionsPager = usePagination(suspensions);
+  const dkimPager = usePagination(secDkim?.keys ?? []);
+  const sessionsPager = usePagination(sessionRows);
+  const loginsPager = usePagination(loginRows);
+  const delivPager = usePagination(deliv?.checks ?? []);
+
   /* ---------------------------------------------------------------- auth gate */
 
   if (!authed) {
@@ -3084,7 +3096,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {domains.map((dom) => (
+                        {domainsPager.pageItems.map((dom) => (
                           <tr key={dom.id} className={T.row}>
                             <td className={`${TD} font-medium ${T.primary} break-all`}>
                               {dom.name}
@@ -3163,6 +3175,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={domainsPager} label="Domains" />
                   </div>
                 </div>
               </>
@@ -3216,7 +3229,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredMailboxes.map((mb) => (
+                        {mailboxesPager.pageItems.map((mb) => (
                           <tr key={mb.id} className={T.row}>
                             <td className={`${TD} font-medium ${T.primary} break-all`}>{mb.email}</td>
                             <td className={`${TD} hidden md:table-cell ${MUTED} break-all`}>{mb.domain}</td>
@@ -3323,6 +3336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={mailboxesPager} label="Mailboxes" />
                   </div>
                 </div>
               </>
@@ -3393,7 +3407,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {aliases.map((a) => (
+                        {aliasesPager.pageItems.map((a) => (
                           <tr key={a.id} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium ${T.primary} break-all`}>
                               {a.source_address}
@@ -3429,6 +3443,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={aliasesPager} label="Aliases" />
                   </div>
                 </div>
               </>
@@ -3502,7 +3517,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {apiKeys.map((k) => (
+                        {apiKeysPager.pageItems.map((k) => (
                           <tr key={k.id} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium ${T.primary} break-all`}>
                               {k.id}
@@ -3547,6 +3562,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={apiKeysPager} label="API keys" />
                   </div>
                 </div>
               </>
@@ -3593,7 +3609,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {queueItems.map((item) => (
+                        {queuePager.pageItems.map((item) => (
                           <tr key={item.id} className={T.row}>
                             <td className={`${TD} ${CODE} ${MUTED} ${T.primary}`}>
                               <span className="block max-w-[220px] truncate" title={item.id}>
@@ -3648,6 +3664,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {queueLoading && queueItems.length === 0 && <SkeletonRows cols={6} />}
                       </tbody>
                     </table></div>
+                    <TablePager pager={queuePager} label="Queue" />
                   </div>
                 </div>
               </>
@@ -3770,7 +3787,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {ipPools.map((pool) => (
+                        {ipPoolsPager.pageItems.map((pool) => (
                           <tr key={pool.id} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium break-all`}>{pool.ip}</td>
                             <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>{pool.rdns}</td>
@@ -3807,6 +3824,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={ipPoolsPager} label="IP pools" />
                   </div>
                 </div>
 
@@ -3910,7 +3928,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className={INPUT}
                       >
                         <option value="">Select IP…</option>
-                        {ipDetails.map((i) => (
+                        {ipDetailsPager.pageItems.map((i) => (
                           <option key={i.ip} value={i.ip}>
                             {i.ip} ({i.type})
                           </option>
@@ -3947,7 +3965,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {warmups.map((w) => (
+                        {warmupsPager.pageItems.map((w) => (
                           <tr key={w.id} className={T.row}>
                             <td className={`${TD} font-medium break-all`}>{w.domain}</td>
                             <td className={`${TD} hidden sm:table-cell ${CODE} ${MUTED} break-all`}>{w.ip}</td>
@@ -3990,6 +4008,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={warmupsPager} label="Warmups" />
                   </div>
                 </div>
 
@@ -4010,7 +4029,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {ipDetails.map((i) => (
+                        {ipDetailsPager.pageItems.map((i) => (
                           <tr key={i.ip} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium break-all`}>{i.ip}</td>
                             <td className={`${TD} hidden md:table-cell ${CODE} ${MUTED} break-all`}>{i.rdns}</td>
@@ -4041,6 +4060,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={ipDetailsPager} label="IP details" />
                   </div>
                   <p className={`border-t border-[var(--border)] px-5 py-3 text-xs dark:border-[var(--border)] ${MUTED}`}>
                     PTR records are stored here and forward-confirmed (PTR → A → IP). Provider APIs
@@ -4069,7 +4089,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {blIps.map((b) => (
+                        {blPager.pageItems.map((b) => (
                           <tr key={b.ip} className={T.row}>
                             <td className={`${TD} ${CODE} font-medium break-all`}>{b.ip}</td>
                             <td className={TD}>
@@ -4094,6 +4114,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={blPager} label="Blacklist" />
                   </div>
 
                   <div className={`${PANEL} overflow-hidden`}>
@@ -4185,7 +4206,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </td>
                               </tr>
                             ) : (
-                              bounces.domains.map((d: BounceDomain) => (
+                              bouncePager.pageItems.map((d: BounceDomain) => (
                                 <tr key={d.domain} className={T.row}>
                                   <td className={`${TD} font-medium break-all`}>{d.domain}</td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>{d.sent}</td>
@@ -4218,6 +4239,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             )}
                           </tbody>
                         </table></div>
+                        <TablePager pager={bouncePager} label="Bounces" />
                       </div>
                     </div>
 
@@ -4290,7 +4312,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </tr>
                         </thead>
                         <tbody>
-                          {suspensions.map((s) => {
+                          {suspensionsPager.pageItems.map((s) => {
                             const isManualReview = s.auto_unsuspend_at === null;
                             return (
                               <tr key={s.domain} className={T.row}>
@@ -4323,6 +4345,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           })}
                         </tbody>
                       </table></div>
+                      <TablePager pager={suspensionsPager} label="Suspensions" />
                     </div>
                   </div>
                 )}
@@ -4830,7 +4853,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {(secDkim?.keys ?? []).map((k) => (
+                        {dkimPager.pageItems.map((k) => (
                           <tr key={k.id ?? `${k.domain}-${k.selector}`} className={T.row}>
                             <td className={`${TD} font-medium ${T.primary} break-all`}>{k.domain}</td>
                             <td className={`${TD} hidden sm:table-cell ${CODE} break-all`}>{k.selector}</td>
@@ -4876,6 +4899,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         )}
                       </tbody>
                     </table></div>
+                    <TablePager pager={dkimPager} label="DKIM keys" />
                   </div>
                   <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] px-5 py-4">
                     <button
@@ -5191,7 +5215,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {sessionRows.map((s) => (
+                      {sessionsPager.pageItems.map((s) => (
                         <tr key={s.id} className={T.row}>
                           <td className={`${TD} max-w-[220px] truncate font-medium`} title={s.username}>
                             {s.username}
@@ -5214,6 +5238,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       )}
                     </tbody>
                   </table></div>
+                  <TablePager pager={sessionsPager} label="Sessions" />
                 </div>
 
                 <div className={`${PANEL} overflow-hidden`}>
@@ -5229,7 +5254,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {loginRows.map((l, i) => (
+                      {loginsPager.pageItems.map((l, i) => (
                         <tr key={i} className={T.row}>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(l.ts)}</td>
                           <td className={`${TD} max-w-[220px] truncate font-medium`} title={l.username}>
@@ -5255,6 +5280,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       )}
                     </tbody>
                   </table></div>
+                  <TablePager pager={loginsPager} label="Login activity" />
                   {loginGeoNote && (
                     <p className={`border-t border-[var(--border)] px-5 py-3 text-xs dark:border-[var(--border)] ${MUTED}`}>
                       {loginGeoNote}
@@ -5784,7 +5810,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 autoFocus
               >
                 <option value="">Select IP…</option>
-                {ipDetails.map((i) => (
+                {ipDetailsPager.pageItems.map((i) => (
                   <option key={i.ip} value={i.ip}>
                     {i.ip} — {i.type}, {i.domains} domain(s){i.listedNow > 0 ? ' · LISTED' : ''}
                   </option>
@@ -5891,7 +5917,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {deliv.checks.map((chk, i) => (
+                      {delivPager.pageItems.map((chk, i) => (
                         <tr key={`${chk.type}-${chk.name}-${i}`} className={T.row}>
                           <td className={T.cell}>
                             <span className={`${BADGE_NEUTRAL} font-mono`}>{chk.type}</span>
@@ -5933,6 +5959,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       )}
                     </tbody>
                   </table></div>
+                  <TablePager pager={delivPager} label="Deliverability checks" />
                 </div>
 
                 <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)]">

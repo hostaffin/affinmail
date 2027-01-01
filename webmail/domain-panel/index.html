@@ -144,7 +144,12 @@ button,input{font:inherit;color:inherit}
 
 /* ---------- fields ---------- */
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-label{font-size:13px;font-weight:500;color:var(--ink-soft)}
+label,.field-label{font-size:13px;font-weight:500;color:var(--ink-soft)}
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pager label{display:flex;align-items:center;gap:8px;margin-left:auto}
+.pager select{width:auto;height:36px;padding:0 8px}
+.pager .btn{height:36px}
+@media(max-width:560px){.pager label{margin-left:0}}
 input,select{width:100%;height:40px;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);
   font-size:14px;color:var(--ink);transition:border-color var(--motion-fast) var(--ease-out),box-shadow var(--motion-fast) var(--ease-out)}
 input::placeholder{color:var(--muted-2)}
@@ -401,9 +406,6 @@ body{overflow-x:hidden}
     </div>
     <footer class="login-foot">
       <span>© 2026 AffinMail</span>
-      <a href="#">Privacy</a>
-      <a href="#">Terms</a>
-      <a href="#">Help</a>
     </footer>
   </section>
   <aside class="login-brand-pane" aria-hidden="true">
@@ -537,8 +539,8 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Add a mailbox</h3><p class="card-desc">Create a new address on this domain and set its password.</p></div>
           </div>
           <form id="mbForm" class="inline-form">
-            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" placeholder="name@your-domain.com" required></div>
-            <div class="field"><label for="mbPassword">Password</label><input id="mbPassword" type="password" placeholder="At least 8 characters" minlength="8" required></div>
+            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" autocomplete="off" placeholder="name@your-domain.com" required></div>
+            <div class="field"><label for="mbPassword">Password</label><input id="mbPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required></div>
             <button class="btn btn-primary" id="mbCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create mailbox
             </button>
@@ -550,6 +552,7 @@ body{overflow-x:hidden}
           <div class="table-wrap" id="mbWrap">
             <table><thead><tr><th>Email</th><th>Quota</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="mbBody"></tbody></table>
           </div>
+          <nav class="pager hidden" id="mbPager" aria-label="Mailboxes pagination"></nav>
           <div class="empty hidden" id="mbEmpty">
             <svg class="icon lg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 7 9 6 9-6"/></svg>
             <strong>No mailboxes yet</strong>
@@ -565,8 +568,8 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Add an alias</h3><p class="card-desc">Forward an address on this domain to another inbox.</p></div>
           </div>
           <form id="alForm" class="inline-form">
-            <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" placeholder="alias@example.com" required></div>
-            <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" placeholder="real@anywhere" required></div>
+            <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" autocomplete="off" placeholder="alias@example.com" required></div>
+            <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" autocomplete="off" placeholder="real@anywhere" required></div>
             <button class="btn btn-primary" id="alCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create alias
             </button>
@@ -578,6 +581,7 @@ body{overflow-x:hidden}
           <div class="table-wrap" id="alWrap">
             <table><thead><tr><th>Source</th><th>Destination</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="alBody"></tbody></table>
           </div>
+          <nav class="pager hidden" id="alPager" aria-label="Aliases pagination"></nav>
           <div class="empty hidden" id="alEmpty">
             <svg class="icon lg" viewBox="0 0 24 24"><path d="M3 7h13"/><path d="m13 4 3 3-3 3"/><path d="M21 17H8"/><path d="m11 20-3-3 3-3"/></svg>
             <strong>No aliases yet</strong>
@@ -593,7 +597,7 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Create an API key</h3><p class="card-desc">Let your own tools manage this domain. The raw key is shown once.</p></div>
           </div>
           <form id="keyForm" class="inline-form four">
-            <div class="field"><label for="keyName">Key name</label><input id="keyName" type="text" placeholder="e.g. billing sync" required></div>
+            <div class="field"><label for="keyName">Key name</label><input id="keyName" type="text" autocomplete="off" placeholder="e.g. billing sync" required></div>
             <button class="btn btn-primary" id="keyCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create key
             </button>
@@ -606,6 +610,7 @@ body{overflow-x:hidden}
           <div class="table-wrap" id="keyWrap">
             <table><thead><tr><th>Name</th><th>Created</th><th>Last used</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="keyBody"></tbody></table>
           </div>
+          <nav class="pager hidden" id="keyPager" aria-label="API keys pagination"></nav>
           <div class="empty hidden" id="keyEmpty">
             <svg class="icon lg" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg>
             <strong>No API keys yet</strong>
@@ -625,12 +630,12 @@ body{overflow-x:hidden}
             <span class="tag tag-warn" id="dkimTag">Loading</span>
           </div>
           <div class="field">
-            <label>Selector</label>
-            <code class="key" id="dkimSelector">—</code>
+            <span class="field-label" id="dkimSelectorLabel">Selector</span>
+            <code class="key" id="dkimSelector" aria-labelledby="dkimSelectorLabel">—</code>
           </div>
           <div class="field">
-            <label>Live DNS status</label>
-            <p class="muted" id="dkimVerify" style="margin:0">Checking…</p>
+            <span class="field-label" id="dkimVerifyLabel">Live DNS status</span>
+            <p class="muted" id="dkimVerify" aria-labelledby="dkimVerifyLabel" style="margin:0">Checking…</p>
           </div>
           <div id="dkimRecordWrap" class="hidden">
             <div class="reveal">
@@ -676,7 +681,7 @@ body{overflow-x:hidden}
             </div>
             <div class="brand-grid">
               <div class="field">
-                <label>Logo</label>
+                <label for="logoFile">Logo</label>
                 <div class="brand-upload">
                   <div class="brand-preview" id="logoPreview"><span class="none">Default</span></div>
                   <div>
@@ -687,7 +692,7 @@ body{overflow-x:hidden}
                 </div>
               </div>
               <div class="field">
-                <label>Favicon</label>
+                <label for="faviconFile">Favicon</label>
                 <div class="brand-upload">
                   <div class="brand-preview favicon" id="faviconPreview"><span class="none">Default</span></div>
                   <div>
@@ -872,11 +877,52 @@ body{overflow-x:hidden}
   });
 
   /* ---------- data loading ---------- */
+
+  var pagerState = { mb:{page:1,size:25,list:[]}, al:{page:1,size:25,list:[]}, key:{page:1,size:25,list:[]} };
+  var pagerLabels = { mb:'Mailboxes', al:'Aliases', key:'API keys' };
+  function pageSlice(key, list) {
+    var st = pagerState[key]; st.list = list;
+    var pages = Math.max(1, Math.ceil(list.length / st.size));
+    if (st.page > pages) st.page = pages;
+    var el = $(key + 'Pager');
+    if (list.length <= 10) { el.className = 'pager hidden'; el.innerHTML = ''; }
+    else {
+      var start = (st.page - 1) * st.size + 1, end = Math.min(list.length, st.page * st.size);
+      el.className = 'pager';
+      el.innerHTML = '<span aria-live="polite">' + start + '\u2013' + end + ' of ' + list.length + '</span>'
+        + '<label>Rows <select data-pager-size="' + key + '" aria-label="' + pagerLabels[key] + ' rows per page">'
+        + [10,25,50,100].map(function(n){ return '<option value="' + n + '"' + (n===st.size?' selected':'') + '>' + n + '</option>'; }).join('')
+        + '</select></label>'
+        + '<button type="button" class="btn btn-ghost" data-pager-btn="' + key + ':-1" ' + (st.page<=1?'disabled':'') + ' aria-label="Previous ' + pagerLabels[key] + ' page">Previous</button>'
+        + '<span aria-current="page">Page ' + st.page + ' of ' + pages + '</span>'
+        + '<button type="button" class="btn btn-ghost" data-pager-btn="' + key + ':1" ' + (st.page>=pages?'disabled':'') + ' aria-label="Next ' + pagerLabels[key] + ' page">Next</button>';
+    }
+    return list.slice((st.page - 1) * st.size, st.page * st.size);
+  }
+  function rerenderPager(key) {
+    if (key === 'mb') renderMailboxes(pagerState.mb.list);
+    else if (key === 'al') renderAliases(pagerState.al.list);
+    else renderKeys(pagerState.key.list);
+  }
+  document.addEventListener('click', function(e) {
+    var b = e.target.closest && e.target.closest('[data-pager-btn]');
+    if (!b || b.disabled) return;
+    var parts = b.getAttribute('data-pager-btn').split(':');
+    pagerState[parts[0]].page += Number(parts[1]);
+    rerenderPager(parts[0]);
+  });
+  document.addEventListener('change', function(e) {
+    var sel = e.target.closest && e.target.closest('[data-pager-size]');
+    if (!sel) return;
+    var key = sel.getAttribute('data-pager-size');
+    pagerState[key].size = Number(sel.value); pagerState[key].page = 1;
+    rerenderPager(key);
+  });
   var ownerEmail = '';
   function renderMailboxes(list) {
     setEmpty('mbWrap', 'mbEmpty', list.length > 0);
     $('mbCount').textContent = list.length;
-    $('mbBody').innerHTML = list.map(function (m) {
+    $('mbBody').innerHTML = pageSlice('mb', list).map(function (m) {
       var status = m.active ? '<span class="tag tag-ok">Active</span>' : '<span class="tag tag-warn">Suspended</span>';
       return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
         + '<td class="cell-mono">' + (m.quota_mb >= 1024 ? (m.quota_mb/1024).toFixed(m.quota_mb%1024===0?0:1) + ' GB' : esc(m.quota_mb) + ' MB') + '</td>'
@@ -894,7 +940,7 @@ body{overflow-x:hidden}
   function renderAliases(list) {
     setEmpty('alWrap', 'alEmpty', list.length > 0);
     $('alCount').textContent = list.length;
-    $('alBody').innerHTML = list.map(function (a) {
+    $('alBody').innerHTML = pageSlice('al', list).map(function (a) {
       return '<tr><td class="cell-email">' + esc(a.source) + '</td>'
         + '<td class="cell-mono">' + esc(a.destination) + '</td>'
         + '<td class="cell-actions"><button class="btn btn-sm btn-danger" data-action="del-alias" data-id="' + esc(a.id) + '">'
@@ -904,7 +950,7 @@ body{overflow-x:hidden}
   function renderKeys(list) {
     setEmpty('keyWrap', 'keyEmpty', list.length > 0);
     $('keyCount').textContent = list.length;
-    $('keyBody').innerHTML = list.map(function (k) {
+    $('keyBody').innerHTML = pageSlice('key', list).map(function (k) {
       return '<tr><td>' + esc(k.name || '—') + '</td>'
         + '<td class="cell-mono">' + esc(dd(k.created_at) || '—') + '</td>'
         + '<td class="cell-mono">' + (k.last_used_at ? esc(dd(k.last_used_at)) : '<span class="muted">Never</span>') + '</td>'

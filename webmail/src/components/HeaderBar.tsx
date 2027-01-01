@@ -86,10 +86,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const [mobileSearch, setMobileSearch] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showSearchFilter, setShowSearchFilter] = useState(false);
+  const [showHelpMenu, setShowHelpMenu] = useState(false);
 
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const appsMenuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const helpMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -102,12 +104,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
         setShowSearchFilter(false);
       }
+      if (helpMenuRef.current && !helpMenuRef.current.contains(e.target as Node)) {
+        setShowHelpMenu(false);
+      }
     };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowAccountMenu(false);
         setShowAppsMenu(false);
         setShowSearchFilter(false);
+        setShowHelpMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -304,12 +310,30 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <Search aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
         </button>
 
-        <button
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 hidden sm:inline-flex"
-          title="Support and help" aria-label="Support and help"
-        >
-          <HelpCircle aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-        </button>
+        <div ref={helpMenuRef} className="relative hidden sm:block">
+          <button
+            type="button"
+            onClick={() => { setShowHelpMenu((v) => !v); setShowAppsMenu(false); setShowAccountMenu(false); }}
+            aria-haspopup="menu"
+            aria-expanded={showHelpMenu}
+            className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+            title="Support and help" aria-label="Support and help"
+          >
+            <HelpCircle aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
+          </button>
+          {showHelpMenu && (
+            <div role="menu" aria-label="Help" className="am-pop absolute right-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-gmail-border bg-[var(--surface)] p-4 shadow-gmail-modal dark:border-gmail-dark-border">
+              <h2 className="text-sm font-medium text-[var(--text)]">Help</h2>
+              <dl className="mt-3 space-y-2 text-[13px] text-[var(--text-secondary)]">
+                <div className="flex justify-between gap-3"><dt>Search mail</dt><dd><kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[11px]">/</kbd></dd></div>
+                <div className="flex justify-between gap-3"><dt>Move in list</dt><dd><kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[11px]">j</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[11px]">k</kbd></dd></div>
+                <div className="flex justify-between gap-3"><dt>Close dialog</dt><dd><kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[11px]">Esc</kbd></dd></div>
+              </dl>
+              <p className="mt-3 text-[13px] leading-5 text-[var(--text-secondary)]">For account or domain problems, contact your workspace administrator.</p>
+              <button type="button" role="menuitem" onClick={() => { setShowHelpMenu(false); onOpenSettings?.(); }} className="mt-3 h-9 w-full rounded-lg border border-[var(--border)] text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]">Open settings</button>
+            </div>
+          )}
+        </div>
 
         <button
           onClick={onOpenSettings}

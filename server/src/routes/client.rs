@@ -2645,31 +2645,69 @@ fn default_true() -> bool {
 
 /// Resolve an `mb_<id>` client mailbox id to its real email via PG.
 async fn mailbox_email_for_id(id: &str) -> Result<String, (StatusCode, Json<ErrorResponse>)> {
-    let db_id = id
-        .strip_prefix("mb_")
-        .and_then(|s| s.parse::<i32>().ok())
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Mailbox not found")),
-        ))?;
     let client = crate::provision_db::connect_db().await.map_err(spam_db_err)?;
-    let row = client
-        .query_opt("SELECT email FROM mail_users WHERE id = $1", &[&db_id])
-        .await
-        .map_err(spam_db_err)?;
+    // Accept mb_<id> (admin/client panel) or the mailbox email itself
+    // (webmail self-service, where the owner has no admin token).
+    let row = if id.contains('@') {
+        client
+            .query_opt(
+                "SELECT email FROM mail_users WHERE lower(email) = lower($1)",
+                &[&id.trim()],
+            )
+            .await
+            .map_err(spam_db_err)?
+    } else {
+        let db_id = id
+            .strip_prefix("mb_")
+            .and_then(|s| s.parse::<i32>().ok())
+            .ok_or((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Mailbox not found")),
+            ))?;
+        client
+            .query_opt("SELECT email FROM mail_users WHERE id = $1", &[&db_id])
+            .await
+            .map_err(spam_db_err)?
+    };
     row.map(|r| r.get::<_, String>(0)).ok_or((
         StatusCode::NOT_FOUND,
         Json(ErrorResponse::new(404, "Mailbox not found")),
     ))
 }
 
+
+/// Spam-prefs caller check: admin session/token, or the mailbox owner's own
+/// verified Basic/SSO credentials for exactly this mailbox.
+async fn authorize_spam_prefs(
+    state: &AppState,
+    headers: &HeaderMap,
+    email: &str,
+) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    if admin_bearer_ok(state, headers) {
+        return Ok(());
+    }
+    if let Some((verified, _)) =
+        crate::jmap::authenticate_credentials_with_state(state, headers).await
+    {
+        if verified.eq_ignore_ascii_case(email) {
+            return Ok(());
+        }
+    }
+    Err((
+        StatusCode::UNAUTHORIZED,
+        Json(ErrorResponse::new(401, "Authentication required")),
+    ))
+}
+
 /// GET /api/v1/client/mailboxes/{id}/spam-prefs — per-mailbox spam settings
 /// (post-migration batch 2; stored in mail_spam_prefs, enforced by Rspamd).
 pub async fn get_spam_prefs(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
+    headers: HeaderMap,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let email = mailbox_email_for_id(&id).await?;
+    authorize_spam_prefs(&state, &headers, &email).await?;
     let client = crate::provision_db::connect_db().await.map_err(spam_db_err)?;
     let prefs = crate::spam_prefs::get_prefs(&client, &email).await.map_err(spam_db_err)?;
     Ok(Json(serde_json::to_value(prefs).unwrap()))
@@ -2678,11 +2716,13 @@ pub async fn get_spam_prefs(
 /// PUT /api/v1/client/mailboxes/{id}/spam-prefs — save + regenerate the
 /// Rspamd user settings file + reload Rspamd.
 pub async fn set_spam_prefs(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Json(payload): Json<SpamPrefsPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let email = mailbox_email_for_id(&id).await?;
+    authorize_spam_prefs(&state, &headers, &email).await?;
     let prefs = crate::spam_prefs::SpamPrefs {
         email: email.clone(),
         enabled: payload.enabled,

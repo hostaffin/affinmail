@@ -12,6 +12,7 @@ import {
 } from '../lib/collab';
 import { getAuth } from '../lib/jmap';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useFocusTrap } from '../lib/useFocusTrap';
 
 interface CalendarViewProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
@@ -102,25 +103,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<CalEvent | null>(null);
 
-  // Calendar event dialog a11y: Escape closes, initial focus moves inside,
-  // focus returns to opener on close.
   const dialogRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!form) return;
-    const opener = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setForm(null);
-    };
-    document.addEventListener('keydown', onKey);
-    const first = dialogRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    first?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (opener && document.contains(opener)) opener.focus();
-    };
-  }, [form]);
+  useFocusTrap(dialogRef, Boolean(form), () => setForm(null));
 
   const load = useCallback(async () => {
     try {

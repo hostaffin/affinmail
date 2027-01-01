@@ -27,7 +27,7 @@ interface ConversationViewProps {
   thread: EmailThread;
   currentUserEmail: string;
   onToggleStar: (threadId: string) => void;
-  onSendQuickReply: (text: string) => void;
+  onSendQuickReply: (text: string, recipients?: string[]) => void;
   onForward?: (thread: EmailThread) => void;
   maxAttachmentMb: number;
   onComposeTo?: (email: string) => void;
@@ -165,6 +165,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 }) => {
   const [replyText, setReplyText] = useState('');
   const [showReplyBox, setShowReplyBox] = useState(false);
+  const [replyMode, setReplyMode] = useState<'reply' | 'all'>('reply');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [showLinkInput, setShowLinkInput] = useState(false);
   const [showDetailsDropdown, setShowDetailsDropdown] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
@@ -184,9 +187,16 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const latestMessage = (thread.messages ?? [])[(thread.messages ?? []).length - 1];
+  const replyAllRecipients = Array.from(new Set([
+    latestMessage?.senderEmail ?? thread.senderEmail,
+    ...(latestMessage?.recipientTo ?? []),
+    ...(latestMessage?.recipientCc ?? []),
+  ].map((e) => e.trim().toLowerCase()).filter((e) => e && e !== currentUserEmail.trim().toLowerCase())));
+  const replyRecipients = replyMode === 'all' && replyAllRecipients.length ? replyAllRecipients : [thread.senderEmail];
   const handleSend = () => {
     if (!replyText.trim()) return;
-    onSendQuickReply(replyText);
+    onSendQuickReply(replyText, replyRecipients);
     setReplyText('');
     setShowReplyBox(false);
   };
@@ -515,15 +525,17 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         {/* Reply / forward */}
         {!compact && !showReplyBox && (
           <div className="p-4 bg-[var(--surface)] dark:bg-[var(--surface)] border-t border-[var(--border)] dark:border-[var(--border)] flex flex-wrap items-center gap-2 sm:gap-3">
-            <button onClick={() => setShowReplyBox(true)} className={OUTLINED_BUTTON}>
+            <button onClick={() => { setReplyMode('reply'); setShowReplyBox(true); }} className={OUTLINED_BUTTON}>
               <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Reply</span>
             </button>
 
-            <button onClick={() => setShowReplyBox(true)} className={OUTLINED_BUTTON}>
+            {replyAllRecipients.length > 1 && (
+            <button onClick={() => { setReplyMode('all'); setShowReplyBox(true); }} className={OUTLINED_BUTTON}>
               <ReplyAll aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
               <span>Reply all</span>
             </button>
+            )}
 
             <button onClick={() => onForward?.(thread)} className={OUTLINED_BUTTON}>
               <Forward aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -540,8 +552,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Reply aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
               <span className="truncate">
-                Reply to <strong className="font-medium text-[var(--text)] dark:text-[var(--text)]">{thread.senderName}</strong> &lt;
-                {thread.senderEmail}&gt;
+                {replyMode === 'all' ? 'Reply all to ' : 'Reply to '}
+                <strong className="font-medium text-[var(--text)] dark:text-[var(--text)]">{replyRecipients.join(', ')}</strong>
               </span>
             </div>
             <button
@@ -563,6 +575,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             autoFocus
           ></textarea>
 
+          {showLinkInput && (
+            <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const url = linkUrl.trim(); if (!/^https?:\/\//i.test(url)) return; setReplyText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}${url} `); setLinkUrl(''); setShowLinkInput(false); }}>
+              <label className="sr-only" htmlFor="quick-reply-link">Link URL</label>
+              <input id="quick-reply-link" type="url" required placeholder="https://example.com" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-transparent px-3 text-sm text-[var(--text)]" />
+              <button type="submit" className="h-9 rounded-lg bg-[var(--primary)] px-3 text-[13px] font-medium text-[var(--primary-text)]">Insert</button>
+            </form>
+          )}
           <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] dark:border-[var(--border)]">
             <div className="flex items-center gap-2">
               <button
@@ -573,12 +592,9 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               </button>
 
               <button
-                className={ICON_BTN}
-                title="Attach files" aria-label="Attach files"
-              >
-                <Paperclip aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
-              </button>
-              <button
+                type="button"
+                onClick={() => setShowLinkInput((v) => !v)}
+                aria-expanded={showLinkInput}
                 className={ICON_BTN}
                 title="Insert link" aria-label="Insert link"
               >
