@@ -132,7 +132,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
         </div>
         <div className="flex-1 overflow-y-auto">
           {contacts.length === 0 && !loading && (
-            <p className="p-4 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">No contacts found.</p>
+            <div className="p-4"><p className="text-[13px] font-medium text-[var(--text)]">No contacts yet</p><p className="mt-1 text-xs text-[var(--text-secondary)]">Add a contact to reach people faster when composing.</p></div>
           )}
           {contacts.map((contact) => (
             <button
@@ -293,7 +293,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
           </div>
         ) : (
           <div className="flex-1 flex items-center justify-center p-6">
-            <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Select a contact to see details.</p>
+            <p className="text-sm text-[var(--text-secondary)]">{contacts.length === 0 ? 'Contacts you add will appear here.' : 'Select a contact to see details.'}</p>
           </div>
         )}
       </div>

@@ -537,7 +537,7 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Add a mailbox</h3><p class="card-desc">Create a new address on this domain and set its password.</p></div>
           </div>
           <form id="mbForm" class="inline-form">
-            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" placeholder="name@yourdomain" required></div>
+            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" placeholder="name@your-domain.com" required></div>
             <div class="field"><label for="mbPassword">Password</label><input id="mbPassword" type="password" placeholder="At least 8 characters" minlength="8" required></div>
             <button class="btn btn-primary" id="mbCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create mailbox
@@ -881,7 +881,7 @@ body{overflow-x:hidden}
       return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
         + '<td class="cell-mono">' + esc(m.quota_mb) + ' MB</td>'
         + '<td>' + status + '</td>'
-        + '<td class="cell-actions"><button class="btn btn-sm btn-primary" data-action="open-webmail" data-id="' + esc(m.id) + '">'
+        + '<td class="cell-actions"><button class="btn btn-sm btn-ghost" data-action="open-webmail" data-id="' + esc(m.id) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'
         + '<button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button>'

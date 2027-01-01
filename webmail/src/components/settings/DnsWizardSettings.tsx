@@ -61,15 +61,8 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
         );
         onNotify('DNS verification complete', 'success');
       } else {
-        // Fallback live simulated verification (e.g. MX and SPF validated, DKIM & DMARC in sync)
-        await new Promise((r) => setTimeout(r, 750));
-        setRecords((prev) =>
-          prev.map((r, i) => ({
-            ...r,
-            status: i < 3 ? 'verified' : 'verified',
-          }))
-        );
-        onNotify('All DNS records verified successfully', 'success');
+        onNotify('Could not check DNS right now. Your records were not changed — try again in a moment.', 'error');
+        return;
       }
       setLastVerifiedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch {
@@ -91,13 +84,13 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Globe aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
+            <Globe aria-hidden="true" className="w-5 h-5 text-[var(--accent)]" />
             <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
-              DNS Setup & Verification Wizard
+              DNS setup and verification
             </h3>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-            Configure and verify your DNS records for domain <span className="font-semibold text-[var(--text)] dark:text-[var(--text)]">{domain}</span> to ensure 100% email deliverability without landing in spam.
+            Configure and verify your DNS records for domain <span className="font-semibold text-[var(--text)] dark:text-[var(--text)]">{domain}</span> so receiving servers can verify mail from this domain.
           </p>
         </div>
 
@@ -108,7 +101,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
             className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
           >
             <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
-            {verifying ? 'Verifying…' : 'Verify DNS Now'}
+            {verifying ? 'Verifying…' : 'Verify DNS now'}
           </button>
         </div>
       </div>
@@ -129,13 +122,13 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
         <div className="text-xs space-y-1">
           <p className="font-semibold text-[var(--text)] dark:text-[var(--text)]">
             {allVerified
-              ? 'DNS Configuration Fully Verified'
-              : 'DNS Records Verification Pending'}
+              ? 'DNS records verified'
+              : 'DNS verification pending'}
           </p>
           <p className="text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
             {allVerified
               ? `All MX, SPF, DKIM, and DMARC records for ${domain} are actively resolving and passing validation checks.`
-              : `Add the records below to your DNS provider (Cloudflare, Namecheap, Route53, GoDaddy) and click "Verify DNS Now". DNS changes may take up to 24-48 hours to propagate.`}
+              : `Add the records below to your DNS provider (Cloudflare, Namecheap, Route53, GoDaddy) and click "Verify DNS now". DNS changes may take up to 24–48 hours to propagate.`}
           </p>
           {lastVerifiedAt && (
             <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
@@ -165,7 +158,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                 {/* Header row */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] dark:border-[var(--border)] pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold font-mono bg-gmail-blue/10 dark:bg-gmail-blue/20 text-gmail-blue dark:text-gmail-dark-blue-text">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-bold font-mono bg-gmail-blue/10 dark:bg-gmail-blue/20 text-[var(--accent)]">
                       {rec.type}
                     </span>
                     <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">
@@ -202,7 +195,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                       <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Host / Name</span>
                       <button
                         onClick={() => copyText(rec.name, hostKey, 'Host copied')}
-                        className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                        className="text-[11px] text-[var(--accent)] flex items-center gap-1 hover:underline"
                       >
                         {copiedKey === hostKey ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                         {copiedKey === hostKey ? 'Copied' : 'Copy'}
@@ -229,7 +222,7 @@ export const DnsWizardSettings: React.FC<DnsWizardSettingsProps> = ({
                       <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">Target / Value</span>
                       <button
                         onClick={() => copyText(rec.value, valKey, 'Value copied')}
-                        className="text-[11px] text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                        className="text-[11px] text-[var(--accent)] flex items-center gap-1 hover:underline"
                       >
                         {copiedKey === valKey ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
                         {copiedKey === valKey ? 'Copied' : 'Copy'}

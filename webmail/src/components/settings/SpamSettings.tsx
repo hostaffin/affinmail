@@ -130,8 +130,8 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
     <div className="max-w-md w-full space-y-5">
       <div>
         <div className="flex items-center gap-2">
-          <Shield aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Spam Filtering</h3>
+          <Shield aria-hidden="true" className="w-5 h-5 text-[var(--accent)]" />
+          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Spam filtering</h3>
         </div>
         <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
           Tune how incoming mail to <span className="font-medium">{userEmail}</span> is scored, tagged
@@ -151,7 +151,8 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={saving}>
+        <fieldset disabled={loadFailed || saving} className="space-y-4 disabled:opacity-60">
         <div className={cardClass}>
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -221,7 +222,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className={labelClass}>
-              Whitelist — always deliver
+              Allowlist — always deliver
               <textarea
                 rows={4}
                 disabled={!form.enabled}
@@ -232,7 +233,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
               />
             </label>
             <label className={labelClass}>
-              Blacklist — always block
+              Blocklist — always block
               <textarea
                 rows={4}
                 disabled={!form.enabled}
@@ -256,6 +257,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
           {saving ? 'Saving…' : 'Save Spam Settings'}
         </button>
+        </fieldset>
       </form>
     </div>
   );

@@ -394,7 +394,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     className="flex flex-col items-center gap-1.5 p-2 rounded-lg text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 transition-colors"
                   >
                     <Globe aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                    <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">Domain panel</span>
+                    <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">Workspace Admin</span>
                   </button>
                 )}
 

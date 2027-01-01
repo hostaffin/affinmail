@@ -281,7 +281,10 @@ function fmtUptime(sec: number): string {
 }
 
 function fmtWhen(s: string): string {
-  return s ? s.replace('T', ' ').slice(0, 16) : '—';
+  if (!s) return '—';
+  const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'));
+  if (Number.isNaN(d.getTime())) return s.replace('T', ' ').slice(0, 16);
+  return d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function qStr(v: unknown): string {
@@ -3098,7 +3101,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   title={`Open the ${dom.name} Workspace Admin (SSO)`}
                                 >
                                   <LogIn className="w-3 h-3" />
-                                  <span className="hidden sm:inline">Domain panel</span>
+                                  <span className="hidden sm:inline">Workspace Admin</span>
                                 </button>
                                 <button
                                   onClick={() => setSelectedDnsDomain(dom.name)}
@@ -3864,12 +3867,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <>
                 <PageHeader
                   title="IP deliverability"
-                  description="Warmup schedules, per-IP assignment, blacklist monitoring, and rDNS."
+                  description="Warmup schedules, per-IP assignment, blocklist monitoring, and rDNS."
                 />
 
                 {/* F-013 Warmup */}
                 <div className={`${PANEL} overflow-hidden`}>
-                  <SectionTitle actions={<span className={BADGE_NEUTRAL}>warmup schedules</span>}>
+                  <SectionTitle actions={<span className={BADGE_NEUTRAL}>Warmup schedules</span>}>
                     IP warmup
                   </SectionTitle>
                   <form
@@ -3971,7 +3974,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <td colSpan={5}>
                               <EmptyState
                                 icon={<Timer className="w-5 h-5" />}
-                                title="No warmup schedules"
+                                title="No Warmup schedules"
                                 description="Start one above: new dedicated IPs ramp volume over 14-60 days."
                               />
                             </td>
@@ -4048,7 +4051,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </button>
                       }
                     >
-                      Blacklist status — checked every 5 min
+                      Blocklist status — checked every 5 min
                     </SectionTitle>
                     <div className="am-table-scroll"><table className={TABLE_FIT}>
                       <thead>
@@ -4131,7 +4134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="flex items-center gap-2">
                           <AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0" />
                           <span className="text-sm font-medium text-[var(--danger-text)] dark:text-[var(--danger)]">
-                            Alert: {bounces.domains.filter((d: BounceDomain) => d.bounce_rate_pct > 3).length} domain(s) exceed 3% hard bounce rate
+                            {(() => { const c = bounces.domains.filter((d: BounceDomain) => d.bounce_rate_pct > 3 && d.sent >= 20).length; return c === 1 ? '1 domain exceeds the 3% hard bounce rate' : `${c} domains exceed the 3% hard bounce rate`; })()}
                           </span>
                         </div>
                       </div>
@@ -4142,7 +4145,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <SectionTitle
                         actions={
                           <span className={`${BADGE_NEUTRAL} tabular-nums`}>
-                            {bounces.total_domains} domains · {bounces.days}d window
+                            {bounces.total_domains} domains · last {bounces.days} days
                           </span>
                         }
                       >
@@ -4182,21 +4185,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     {d.hard_bounces}
                                   </td>
                                   <td className={`${TD} ${CODE} text-right tabular-nums`}>
-                                    <span className={d.bounce_rate_pct > 3 ? BADGE_BAD : BADGE_NEUTRAL}>
-                                      {d.bounce_rate_pct.toFixed(1)}%
-                                    </span>
+                                    {d.sent >= 20 ? (
+                                      <span className={d.bounce_rate_pct > 3 ? BADGE_BAD : BADGE_NEUTRAL}>
+                                        {d.bounce_rate_pct.toFixed(1)}%
+                                      </span>
+                                    ) : (
+                                      <span className={MUTED} title="Rate needs at least 20 sent messages">—</span>
+                                    )}
                                   </td>
                                   <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.soft_bounces}
                                   </td>
                                   <td className={`${TD} hidden md:table-cell ${CODE} text-right tabular-nums`}>
-                                    {d.soft_rate_pct.toFixed(1)}%
+                                    {d.sent >= 20 ? `${d.soft_rate_pct.toFixed(1)}%` : '—'}
                                   </td>
                                   <td className={`${TD} hidden sm:table-cell ${CODE} text-right tabular-nums`}>
                                     {d.policy_bounces}
                                   </td>
                                   <td className={`${TD} hidden md:table-cell ${CODE} text-right tabular-nums`}>
-                                    {d.policy_rate_pct.toFixed(1)}%
+                                    {d.sent >= 20 ? `${d.policy_rate_pct.toFixed(1)}%` : '—'}
                                   </td>
                                 </tr>
                               ))
@@ -4674,7 +4681,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className={n.severity === 'critical' ? BADGE_BAD : BADGE_WARN}>
-                                  {n.severity}
+                                  {n.severity === 'critical' ? 'Critical' : 'Warning'}
                                 </span>
                                 <p className="text-[13px] font-medium break-words text-[var(--text)] dark:text-white">{n.title}</p>
                               </div>
@@ -4689,7 +4696,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   }}
                                   className={btn('ghost', 'xs')}
                                 >
-                                  Read
+                                  Mark read
                                 </button>
                               )}
                               <button
@@ -5294,7 +5301,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <tbody>
                       <tr className={T.row}>
                         <td className={`${TD} font-medium`}>Backend</td>
-                        <td className={`${TD} ${CODE} ${MUTED}`}>{storage?.storage_type ?? '—'}</td>
+                        <td className={`${TD} ${CODE} ${MUTED}`}>{storage?.storage_type ? storage.storage_type.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—'}</td>
                       </tr>
                       <tr className={T.row}>
                         <td className={`${TD} font-medium`}>Mail store</td>

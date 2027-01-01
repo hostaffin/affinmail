@@ -282,17 +282,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
 
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 sm:p-5">
   {mode === 'month' ? (
-    events.length === 0 ? (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <div className="w-16 h-16 rounded-full bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] flex items-center justify-center mb-4 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-          <CalendarDays aria-hidden="true" className="w-8 h-8 stroke-[1.5]" />
-        </div>
-        <h3 className="font-medium text-base text-[var(--text)] dark:text-[var(--text)]">No events scheduled</h3>
-        <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-2 max-w-sm">
-          Create an event to add it to your calendar.
-        </p>
-      </div>
-    ) : (
       <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] overflow-hidden">
             <div className="grid grid-cols-7 bg-[var(--canvas)] dark:bg-[var(--canvas)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
@@ -317,7 +306,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                     <div className="flex items-center justify-between mb-1">
                       <span
                         className={`w-6 h-6 flex items-center justify-center rounded-full text-xs ${
-                          isToday ? 'bg-gmail-blue dark:bg-[var(--accent)] text-white dark:text-[var(--primary-text)] font-medium' : inMonth ? 'text-[var(--text)] dark:text-[var(--text)]' : 'text-[var(--text-muted)]'
+                          isToday ? 'bg-[var(--accent)] text-white dark:text-[var(--primary-text)] font-medium' : inMonth ? 'text-[var(--text)] dark:text-[var(--text)]' : 'text-[var(--text-muted)]'
                         }`}
                       >
                         {day.getDate()}
@@ -328,7 +317,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
                         <button
                           key={event.id}
                           onClick={() => openEdit(event)}
-                          className="w-full text-left pl-1 sm:pl-1.5 pr-0.5 sm:pr-1 py-0.5 rounded border-l-2 border-l-gmail-blue dark:border-l-gmail-dark-blue-text bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-[var(--text)] dark:text-[var(--text)] text-xs truncate hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] transition-colors"
+                          className="w-full text-left pl-1 sm:pl-1.5 pr-0.5 sm:pr-1 py-0.5 rounded border-l-2 border-l-[var(--accent)] bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-[var(--text)] dark:text-[var(--text)] text-xs truncate hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] transition-colors"
                           title={event.title}
                         >
                           <span className="hidden sm:inline">
@@ -348,7 +337,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
               })}
             </div>
           </div>
-        )) : (
+        ) : (
           <div className="space-y-2">
             {upcoming.length === 0 && (
               <p className="text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)] py-8 text-center">No upcoming events.</p>

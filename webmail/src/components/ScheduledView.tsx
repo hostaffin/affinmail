@@ -18,9 +18,9 @@ interface ScheduledViewProps {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-[var(--accent-soft)] text-[var(--accent)] dark:bg-[var(--accent)] dark:text-[var(--accent)]',
-  sent: 'bg-[var(--success-soft)] text-[var(--success-text)] dark:bg-[var(--success-text)] dark:text-[var(--success-soft)]',
-  failed: 'bg-[var(--danger-soft)] text-[var(--danger)] dark:bg-[#5C1A17] dark:text-[var(--danger)]',
+  pending: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+  sent: 'bg-[var(--success-soft)] text-[var(--success-text)]',
+  failed: 'bg-[var(--danger-soft)] text-[var(--danger-text)]',
   cancelled: 'bg-[var(--surface-muted)] text-[var(--text-muted)] dark:bg-[var(--surface-muted)] dark:text-[var(--text-muted)]',
 };
 
@@ -77,13 +77,13 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="h-8 px-3 rounded-md border border-[var(--text-secondary)] dark:border-[var(--text-muted)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
+            className="h-10 px-3 rounded-md border border-[var(--text-secondary)] dark:border-[var(--text-muted)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
           >
             Refresh
           </button>
           <button
             onClick={onCompose}
-            className="h-8 px-3 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium"
+            className="h-10 px-3 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium"
           >
             New message
           </button>
@@ -94,7 +94,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
         <div className="px-4 py-8 text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Loading scheduled messages…</div>
       ) : messages.length === 0 ? (
         <div className="px-4 py-10 text-center text-sm text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-          Nothing scheduled. Use the arrow next to Send to schedule a message.
+          No messages scheduled. When composing, use the arrow next to Send to schedule one.
         </div>
       ) : (
         <ul className="divide-y divide-[var(--border)] dark:divide-[var(--border)]">
@@ -121,7 +121,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                   <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                     <Clock aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                     <span>{formatScheduleLabel(when)}</span>
-                    <span className="font-mono">({when.toLocaleString()})</span>
+                    <span>({when.toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })})</span>
                   </div>
 
                   {canEdit && (
@@ -156,7 +156,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                         <>
                           <button
                             onClick={() => beginEdit(m)}
-                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
+                            className="h-10 px-2.5 flex items-center gap-1 rounded-md text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
                             title="Edit send time" aria-label="Edit send time"
                           >
                             <Pencil aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -165,7 +165,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           <button
                             onClick={() => cancel(m)}
                             disabled={busyId === m.id}
-                            className="h-7 px-2 flex items-center gap-1 rounded-md text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-40"
+                            className="h-10 px-2.5 flex items-center gap-1 rounded-md text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-40"
                             title="Cancel scheduled send" aria-label="Cancel scheduled send"
                           >
                             <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />

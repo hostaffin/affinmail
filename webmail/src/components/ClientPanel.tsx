@@ -2307,7 +2307,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[var(--primary-text)]" />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold leading-5">Domain panel</div>
+            <div className="truncate text-[15px] font-semibold leading-5">Workspace Admin</div>
             <div className="text-[11px] leading-4 text-[var(--primary-text)]/50">AffinMail self-service</div>
           </div>
         </div>
@@ -2357,7 +2357,7 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
         <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)]">
           <div className="flex items-center gap-2 min-w-0">
             <Globe aria-hidden="true" className="w-4 h-4 stroke-[1.5] text-[var(--accent)] shrink-0" />
-            <span className="text-sm font-semibold truncate">Domain panel</span>
+            <span className="text-sm font-semibold truncate">Workspace Admin</span>
           </div>
           <button onClick={onBack} className={btnGhost}>
             <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />

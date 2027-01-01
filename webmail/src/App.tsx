@@ -1681,6 +1681,17 @@ export const App: React.FC = () => {
         </main>
       </div>
 
+      {/* Mobile compose — sidebar (with Compose) is hidden on small screens */}
+      {!isComposeOpen && view === 'mail' && (
+        <button
+          onClick={() => { isComposeOpenRef.current = true; setIsComposeOpen(true); }}
+          className="sm:hidden fixed z-40 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] h-12 px-5 rounded-full bg-[var(--primary)] text-[var(--primary-text)] text-sm font-medium shadow-lg flex items-center gap-2"
+          aria-label="Compose new message"
+        >
+          Compose
+        </button>
+      )}
+
       {/* 3. Docked Compose Window (chunk loads on first open) */}
       {isComposeOpen && (
       <Suspense fallback={null}>
