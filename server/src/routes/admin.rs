@@ -31,25 +31,55 @@ pub struct CreateDomainPayload {
 
 #[derive(Deserialize)]
 pub struct CatchAllPayload {
+    /// The admin panel sends { "email": "..." }; accept both spellings so the
+    /// save contract matches the frontend payload.
+    #[serde(alias = "email")]
     pub mailbox_id: Option<String>,
 }
 
 #[derive(Deserialize)]
 pub struct AdminCreateMailboxPayload {
-    pub domain_name: String,
+    /// Optional; derived from the email when absent.
+    pub domain_name: Option<String>,
     pub email: String,
+    #[serde(alias = "displayName")]
     pub display_name: Option<String>,
+    #[serde(alias = "quotaLimitMb", alias = "quota_mb")]
     pub quota_limit_mb: Option<i64>,
 }
 
 #[derive(Deserialize)]
 pub struct QuotaPatchPayload {
+    #[serde(alias = "quotaLimitMb")]
     pub quota_limit_mb: i64,
 }
 
 #[derive(Deserialize)]
+pub struct PutMailboxPasswordPayload {
+    pub password: String,
+}
+
+/// The webmail panel sends { "status": "active" | "suspended" };
+/// the mailbox table uses `is_active: bool`. Accept either spelling.
+#[derive(Deserialize)]
 pub struct StatusPutPayload {
-    pub is_active: bool,
+    pub is_active: Option<bool>,
+    pub status: Option<String>,
+}
+
+impl StatusPutPayload {
+    /// Resolve the desired active state from either payload spelling.
+    fn resolved(&self) -> Result<bool, &'static str> {
+        if let Some(b) = self.is_active {
+            return Ok(b);
+        }
+        match self.status.as_deref() {
+            Some("active") => Ok(true),
+            Some("suspended") => Ok(false),
+            Some(_) => Err("status must be 'active' or 'suspended'"),
+            None => Err("provide is_active or status"),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -66,8 +96,11 @@ pub struct AssignIpPayload {
 
 #[derive(Deserialize)]
 pub struct SendLimitsPayload {
+    #[serde(alias = "hourlyRateLimit")]
     pub hourly_rate_limit: Option<i32>,
+    #[serde(alias = "dailyLimit")]
     pub daily_limit: Option<i32>,
+    #[serde(alias = "onLimit")]
     pub on_limit: Option<String>, // defer | reject
 }
 
@@ -463,15 +496,15 @@ pub async fn get_domain_dns(
 
     let mut records = vec![
         json!({ "type": "MX", "host": "@", "value": format!("mail.{}", d.domain_name), "priority": 10 }),
-        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx -all") }),
+        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::SERVER_IP) }),
         json!({ "type": "TXT", "host": "_dmarc", "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", d.domain_name) }),
         json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", d.domain_name) }),
         json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", d.domain_name) }),
     ];
 
     // Live DKIM from Stalwart wins; local demo key shown honestly otherwise.
-    match live_dkim(&d.domain_name).await {
-        Some(dk) => records.insert(
+    if let Some(dk) = live_dkim(&d.domain_name).await {
+        records.insert(
             2,
             json!({
                 "type": "TXT",
@@ -480,17 +513,18 @@ pub async fn get_domain_dns(
                 "selector": dk["selector"],
                 "source": "stalwart",
             }),
-        ),
-        None => records.insert(
+        );
+    } else if !d.dkim_public_key.is_empty() {
+        records.insert(
             2,
             json!({
                 "type": "TXT",
-                "host": format!("{}._domainkey", d.dkim_selector),
+                "host": format!("{}._domainkey.{}", d.dkim_selector, d.domain_name),
                 "value": format!("v=DKIM1; k=rsa; p={}", d.dkim_public_key),
                 "source": "local-generated",
             }),
-        ),
-    };
+        );
+    }
 
     Ok(Json(json!({
         "domain": d.domain_name,
@@ -834,7 +868,15 @@ pub async fn create_mailbox(
     Json(payload): Json<AdminCreateMailboxPayload>,
 ) -> Result<axum::response::Response, axum::response::Response> {
     let email = payload.email.trim().to_lowercase();
-    let domain_name = payload.domain_name.trim().trim_end_matches('.').to_lowercase();
+    // The admin panel sends only { email, password, quotaLimitMb }; the domain
+    // is the part after the @ when not explicitly provided.
+    let domain_name = match payload.domain_name.as_deref() {
+        Some(d) if !d.trim().is_empty() => d.trim().trim_end_matches('.').to_lowercase(),
+        _ => email
+            .split_once('@')
+            .map(|(_, d)| d.to_string())
+            .unwrap_or_default(),
+    };
     if !crate::routes::valid_domain_name(&domain_name)
         || !crate::routes::valid_email_address(&email)
         || !email.ends_with(&format!("@{domain_name}"))
@@ -1097,7 +1139,8 @@ pub async fn put_mailbox_status(
         };
         let db_id = id.strip_prefix("mb_").and_then(|s| s.parse::<i32>().ok());
         if let Some(did) = db_id {
-            match crate::provision_db::set_mailbox_active(&client, did, payload.is_active).await {
+            let active = payload.resolved().map_err(|e| (StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, e))))?;
+            match crate::provision_db::set_mailbox_active(&client, did, active).await {
                 Ok(_) => {
                     let mbox = match crate::provision_db::get_mailbox(&client, did).await {
                         Ok(Some(m)) => m.to_api("affinmail.local"),
@@ -1127,9 +1170,67 @@ pub async fn put_mailbox_status(
         }
     };
 
-    mbox.is_active = payload.is_active;
+    mbox.is_active = payload.resolved().map_err(|e| (StatusCode::BAD_REQUEST, Json(ErrorResponse::new(400, e))))?;
     let res = mbox.clone();
     Ok(Json(json!({ "mailbox": res })))
+}
+
+// PUT /api/v1/mailboxes/:id/password — admin reset of a mailbox's password.
+// Accepts the `mb_<n>` id or the mailbox email; the panel sends the id.
+pub async fn put_mailbox_password(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(payload): Json<PutMailboxPasswordPayload>,
+) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    if payload.password.len() < 8 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse::new(400, "Password must be at least 8 characters")),
+        ));
+    }
+    if crate::provision_db::database_configured() {
+        let client = match crate::provision_db::connect_db().await {
+            Ok(c) => c,
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+                ));
+            }
+        };
+        let db_id = match id.strip_prefix("mb_").and_then(|s| s.parse::<i32>().ok()) {
+            Some(did) => Some(did),
+            None => match crate::provision_db::get_mailbox_by_email(&client, &id).await {
+                Ok(Some(m)) => Some(m.id),
+                _ => None,
+            },
+        };
+        let Some(did) = db_id else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Mailbox not found"))));
+        };
+        if let Err(e) = crate::provision_db::set_mailbox_password(&client, did, &payload.password).await {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+            ));
+        }
+        let mbox = match crate::provision_db::get_mailbox(&client, did).await {
+            Ok(Some(m)) => m.to_api("affinmail.local"),
+            _ => return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Mailbox not found")))),
+        };
+        return Ok(Json(json!({ "mailbox": mbox })));
+    }
+    let mailboxes = state.mailboxes.read().unwrap();
+    let found = mailboxes.get(&id).cloned().or_else(|| {
+        mailboxes.values().find(|m| m.email == id).cloned()
+    });
+    match found {
+        Some(m) => Ok(Json(json!({
+            "mailbox": m,
+            "note": "In-memory demo mode: no password store is wired; use the DB-backed provisioning layer."
+        }))),
+        None => Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Mailbox not found")))),
+    }
 }
 
 // GET /api/v1/queue

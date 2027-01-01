@@ -1104,7 +1104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     const next = mb.status === 'active' ? 'suspended' : 'active';
     try {
-      await setMailboxStatus(mb.email, next);
+      await setMailboxStatus(mb.id, next);
       onNotify(`Mailbox ${mb.email} ${next}`, 'info');
       await loadData();
     } catch (e) {
@@ -1122,7 +1122,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       actionText: 'Delete',
       run: async () => {
         try {
-          await deleteMailbox(mb.email);
+          await deleteMailbox(mb.id);
           onNotify(`Mailbox ${mb.email} deleted`, 'info');
           await loadData();
         } catch (e) {
@@ -1897,7 +1897,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
     try {
-      await setMailboxPassword(passwordTarget.email, newPassword);
+      await setMailboxPassword(passwordTarget.id, newPassword);
       onNotify(`Password updated for ${passwordTarget.email}`, 'success');
       setPasswordTarget(null);
       setNewPassword('');
@@ -1914,7 +1914,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
     try {
-      await setMailboxQuota(quotaTarget.email, mb);
+      await setMailboxQuota(quotaTarget.id, mb);
       onNotify(`Quota for ${quotaTarget.email} set to ${mb} MB`, 'success');
       setQuotaTarget(null);
       await loadData();

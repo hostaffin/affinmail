@@ -1327,12 +1327,16 @@ pub async fn admin_stats(state: &AppState) -> Value {
     }
 
     // --- storage by domain / top mailboxes ------------------------------
+    // Use mail_domains + mail_users (same source as domain panel plan_usage)
+    // so both panels show consistent allocated-quota numbers.
     let mut by_domain: Vec<Value> = Vec::new();
     if let Ok(rows) = pg
         .query(
-            "SELECT d.domain_name, count(m.id)::bigint, coalesce(sum(m.quota_used_bytes), 0)::bigint, d.disk_quota_mb::bigint
-             FROM domains d LEFT JOIN mailboxes m ON m.domain_id = d.id
-             GROUP BY d.domain_name, d.disk_quota_mb ORDER BY 3 DESC",
+            "SELECT md.domain, count(mu.id)::bigint,
+                    coalesce(sum(mu.quota_mb), 0)::bigint * 1048576 as used_bytes,
+                    md.disk_quota_mb::bigint
+             FROM mail_domains md LEFT JOIN mail_users mu ON mu.domain_id = md.id
+             GROUP BY md.domain, md.disk_quota_mb ORDER BY 3 DESC",
             &[],
         )
         .await

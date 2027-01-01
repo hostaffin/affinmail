@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 use std::io;
 use std::path::Path;
 
+use crate::stats::SERVER_IP;
+
 pub struct DkimKeypair {
     pub selector: String,
     pub public_key: String,
@@ -153,11 +155,11 @@ pub fn generate_dkim_keypair(domain: &str, label: &str) -> DkimKeypair {
 
     let dns_records = vec![
         json!({ "type": "MX", "host": "@", "value": format!("mail.{}", domain), "priority": 10 }),
-        json!({ "type": "TXT", "host": "@", "value": "v=spf1 a mx -all" }),
-        json!({ "type": "TXT", "host": format!("{}._domainkey", selector),
+        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", SERVER_IP) }),
+        json!({ "type": "TXT", "host": format!("{}._domainkey.{}", selector, domain),
                 "value": format!("v=DKIM1; k=rsa; p={}", public_key) }),
         json!({ "type": "TXT", "host": "_dmarc",
-                "value": format!("v=DMARC1; p=none; rua=mailto:postmaster@{}", domain) }),
+                "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", domain) }),
         json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", domain) }),
         json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", domain) }),
     ];
@@ -178,5 +180,35 @@ mod tests {
     fn dkim_dns_record_format() {
         let record = dkim_dns_record("MIIBIjANBggqK");
         assert_eq!(record, "v=DKIM1; k=rsa; p=MIIBIjANBggqK");
+    }
+
+    #[test]
+    fn generate_dkim_keypair_dns_records_format() {
+        let keypair = generate_dkim_keypair("example.com", "affinmail");
+        assert!(!keypair.selector.is_empty());
+        assert!(!keypair.public_key.is_empty());
+        assert!(!keypair.private_key_pem.is_empty());
+        assert!(keypair.dns_records.len() >= 6);
+
+        let mx = keypair.dns_records.iter().find(|r| r["type"] == "MX").unwrap();
+        assert_eq!(mx["host"], "@");
+        assert_eq!(mx["value"], "mail.example.com");
+
+        let spf = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"] == "@").unwrap();
+        let spf_val = spf["value"].as_str().unwrap();
+        assert!(spf_val.starts_with("v=spf1 a mx ip4:"), "SPF missing ip4: {spf_val}");
+        assert!(spf_val.contains("144.79.132.94"), "SPF missing SERVER_IP: {spf_val}");
+        assert!(spf_val.ends_with("-all"), "SPF should end with -all: {spf_val}");
+
+        let dkim = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"].as_str().unwrap().contains("_domainkey")).unwrap();
+        let dkim_host = dkim["host"].as_str().unwrap();
+        assert!(dkim_host.ends_with(".example.com"), "DKIM host missing domain: {dkim_host}");
+        let dkim_val = dkim["value"].as_str().unwrap();
+        assert!(dkim_val.starts_with("v=DKIM1; k=rsa; p="));
+
+        let dmarc = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"] == "_dmarc").unwrap();
+        let dmarc_val = dmarc["value"].as_str().unwrap();
+        assert!(dmarc_val.starts_with("v=DMARC1; p=quarantine;"), "DMARC not quarantine: {dmarc_val}");
+        assert!(dmarc_val.contains("rua=mailto:postmaster@example.com"), "DMARC missing rua: {dmarc_val}");
     }
 }
