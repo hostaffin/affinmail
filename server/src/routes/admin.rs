@@ -554,7 +554,7 @@ pub async fn get_domain_dns(
         }
         let mut records = vec![
             json!({ "type": "MX", "host": "@", "value": format!("mail.{}", row.domain), "priority": 10 }),
-            json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::SERVER_IP) }),
+            json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::server_ip()) }),
             json!({ "type": "TXT", "host": "_dmarc", "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", row.domain) }),
             json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", row.domain) }),
             json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", row.domain) }),
@@ -594,7 +594,7 @@ pub async fn get_domain_dns(
 
     let mut records = vec![
         json!({ "type": "MX", "host": "@", "value": format!("mail.{}", d.domain_name), "priority": 10 }),
-        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::SERVER_IP) }),
+        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::server_ip()) }),
         json!({ "type": "TXT", "host": "_dmarc", "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", d.domain_name) }),
         json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", d.domain_name) }),
         json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", d.domain_name) }),
@@ -692,7 +692,7 @@ pub async fn get_domain_deliverability(
     });
     let spf_has_ip = spf_record
         .as_deref()
-        .map(|r| r.contains(crate::stats::SERVER_IP));
+        .map(|r| r.contains(crate::stats::server_ip().as_str()));
     let spf_check = json!({
         "status": match (&spf_record, spf_has_ip) {
             (None, _) => "unknown",
@@ -701,7 +701,7 @@ pub async fn get_domain_deliverability(
             (Some(_), None) => "fail",
         },
         "record": spf_record,
-        "expectedIp": crate::stats::SERVER_IP,
+        "expectedIp": crate::stats::server_ip(),
     });
 
     // --- DKIM: live Rspamd `affin` key first (what mail is signed with);
@@ -760,11 +760,12 @@ pub async fn get_domain_deliverability(
     });
 
     // --- PTR: real reverse check of the egress IP (stats.rs helper) ---
-    let fcrdns = crate::stats::forward_confirm(crate::stats::SERVER_IP, crate::stats::SERVER_RDNS).await;
+    let server_ip = crate::stats::server_ip();
+    let fcrdns = crate::stats::forward_confirm(&server_ip, crate::stats::SERVER_RDNS).await;
     let ptr_check = json!({
         "status": if fcrdns.matches { "pass" } else { "warn" },
         "ptr": crate::stats::SERVER_RDNS,
-        "ip": crate::stats::SERVER_IP,
+        "ip": server_ip,
         "forwardConfirmed": fcrdns.matches,
     });
 

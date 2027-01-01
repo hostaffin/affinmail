@@ -35,8 +35,20 @@ const STATE_FILE: &str = "/var/www/affinmail/data/collector-state.json";
 const STALWART_CONFIG: &str = "/etc/stalwart/config.json";
 const SECRETS_FILE: &str = "/etc/stalwart/local-secrets.txt";
 const BACKUP_DIR: &str = "/var/www/affinmail/backups";
-pub const SERVER_IP: &str = "103.161.47.14";
+pub const DEFAULT_SERVER_IP: &str = "103.161.47.14";
 pub const SERVER_RDNS: &str = "mail.hostaffin.com";
+
+pub fn server_ip() -> String {
+    resolve_server_ip(std::env::var("SERVER_IP").ok().as_deref())
+}
+
+pub fn resolve_server_ip(env_val: Option<&str>) -> String {
+    env_val
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_SERVER_IP)
+        .to_string()
+}
 const RBL_LISTS: [&str; 10] = [
     "zen.spamhaus.org",
     "bl.spamcop.net",
@@ -1015,10 +1027,11 @@ async fn collect_sample(pg: &Client) {
     let svc_dovecot = systemctl_active("dovecot.service").await;
     let svc_rspamd = systemctl_active("rspamd.service").await || rspamd_alive().await;
     let svc_redis = probe_redis().await;
+    let ip = server_ip();
     let rep: Option<f64> = pg
         .query_one(
             "SELECT reputation_score::float8 FROM ip_pools WHERE host(ip_address) = $1",
-            &[&SERVER_IP],
+            &[&ip],
         )
         .await
         .ok()
@@ -1051,10 +1064,11 @@ async fn collect_sample(pg: &Client) {
 
 async fn collect_rbl(pg: &Client) {
     // Make sure the server's own sending IP has a pool row.
+    let ip = server_ip();
     let own: i64 = pg
         .query_one(
             "SELECT count(*) FROM ip_pools WHERE host(ip_address) = $1",
-            &[&SERVER_IP],
+            &[&ip],
         )
         .await
         .map(|r| r.get(0))
@@ -1064,7 +1078,7 @@ async fn collect_rbl(pg: &Client) {
             .execute(
                 "INSERT INTO ip_pools (id, ip_address, ip_version, pool_type, rdns_hostname, is_active, reputation_score)
                  VALUES (gen_random_uuid(), inet($1), 4, 'dedicated', $2, true, 99.9)",
-                &[&SERVER_IP, &SERVER_RDNS],
+                &[&ip, &SERVER_RDNS],
             )
             .await;
     }
@@ -1722,14 +1736,16 @@ pub async fn domain_stats(domain: &str) -> Value {
     // has no dedicated pool assigned.
     let reputation = match reputation {
         Some(rep) => rep,
-        None => pg
-            .query_one(
+        None => {
+            let ip = server_ip();
+            pg.query_one(
                 "SELECT reputation_score::float8, is_blacklisted FROM ip_pools WHERE host(ip_address) = $1",
-                &[&SERVER_IP],
+                &[&ip],
             )
             .await
             .map(|r| json!({ "score": round1(r.get::<_, f64>(0)), "blacklisted": r.get::<_, bool>(1) }))
-            .unwrap_or(Value::Null),
+            .unwrap_or(Value::Null)
+        }
     };
 
     json!({
@@ -1932,6 +1948,19 @@ mod tests {
         assert_eq!(iso.format("%Y-%m-%dT%H:%M:%SZ").to_string(), "2027-01-01T14:55:04Z");
         assert!(log_timestamp("Jan  1 20:55:01 s postfix/smtp[1]: X").is_some());
         assert!(log_timestamp("not a log line").is_none());
+    }
+
+    #[test]
+    fn test_server_ip_env_overrides_default() {
+        assert_eq!(resolve_server_ip(Some("203.0.113.10")), "203.0.113.10");
+        assert_eq!(resolve_server_ip(Some(" 203.0.113.10 ")), "203.0.113.10");
+    }
+
+    #[test]
+    fn test_server_ip_falls_back_to_default() {
+        assert_eq!(resolve_server_ip(None), DEFAULT_SERVER_IP);
+        assert_eq!(resolve_server_ip(Some("")), DEFAULT_SERVER_IP);
+        assert_eq!(resolve_server_ip(Some("   ")), DEFAULT_SERVER_IP);
     }
 
 }
