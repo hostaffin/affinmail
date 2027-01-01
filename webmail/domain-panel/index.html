@@ -44,10 +44,8 @@ button,input{font:inherit;color:inherit}
 .icon.sm{width:15px;height:15px}
 .icon.lg{width:22px;height:22px}
 
-/* ---------- brand mark: square, bordered ---------- */
-.mark{width:36px;height:36px;display:grid;place-items:center;flex:none;border:1px solid var(--line);border-radius:8px;background:#fff}
-.mark svg{width:20px;height:20px}
-.mark.on-dark{border-color:rgba(255,255,255,.22);background:var(--navy-2)}
+/* Brand mark: transparent, no container box/border/background. The same
+   #0B57D0 / #0842A0 mark as favicon and login, in sidebar and login alike. */
 
 /* ---------- login: split-screen (docs/DESIGN.md sections 4-6, same shell as webmail/admin) ---------- */
 .login{position:fixed;inset:0;display:grid;grid-template-columns:1fr;background:var(--surface);color:var(--text);
@@ -395,7 +393,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
 
   <aside class="sidebar">
     <div class="side-brand">
-      <svg class="brand-logo" viewBox="147 124 960 960" role="img" aria-label="AffinMail logo"><path d="M743 352 Q723 318 688 318 H600 V422 L694 578 H880 Z" fill="#A8C7FA"/><path d="M513 352 Q533 318 568 318 H690 Q719 318 706 339 L562 578 H376 Z" fill="#A8C7FA"/><path d="M376 578 L188 890 H330 C378 890 400 862 412 826 L562 578 Z" fill="#A8C7FA"/><path d="M880 578 L1068 890 H926 C878 890 856 862 844 826 L694 578 Z" fill="#A8C7FA"/><rect x="400" y="578" width="456" height="238" fill="#0B57D0"/><rect x="408" y="600" width="440" height="212" rx="18" fill="#FFFFFF"/><path d="M424 622 L628 742 L832 622" stroke="#0842A0" stroke-width="30" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="brand-logo" viewBox="147 124 960 960" role="img" aria-label="AffinMail logo"><path d="M743 352 Q723 318 688 318 H600 V422 L694 578 H880 Z" fill="#0B57D0"/><path d="M513 352 Q533 318 568 318 H690 Q719 318 706 339 L562 578 H376 Z" fill="#0B57D0"/><path d="M376 578 L188 890 H330 C378 890 400 862 412 826 L562 578 Z" fill="#0B57D0"/><path d="M880 578 L1068 890 H926 C878 890 856 862 844 826 L694 578 Z" fill="#0B57D0"/><rect x="400" y="578" width="456" height="238" fill="#0842A0"/><rect x="408" y="600" width="440" height="212" rx="18" fill="#FFFFFF"/><path d="M424 622 L628 742 L832 622" stroke="#0842A0" stroke-width="30" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div><div class="brand-name">AffinMail</div><div class="brand-sub">Workspace Admin</div></div>
     </div>
     <nav class="nav" aria-label="Sections">

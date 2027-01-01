@@ -45,9 +45,12 @@ export const AffinMailIcon: React.FC<{
   withTile?: boolean;
   animated?: boolean;
 }> = ({ size = 32, className = '', withTile = false, animated = false }) => {
-  // One accent, one deep step. No gradients, no filters, no glow.
-  const accent = 'fill-[var(--accent)] dark:fill-[var(--accent)]';
-  const accentDeep = 'fill-[var(--accent)] dark:fill-[var(--accent)]';
+  // Brand colours are fixed, identical to favicon.svg / logo-mark.svg in
+  // every panel and theme. Do not tie the mark to --accent: the token
+  // changes with theme/design alignment and made the same logo render in
+  // three different blues (favicon, login, sidebar).
+  const accent = 'fill-[#0B57D0]';
+  const accentDeep = 'fill-[#0842A0]';
   const paper = 'fill-white';
 
   if (withTile) {
@@ -64,16 +67,16 @@ export const AffinMailIcon: React.FC<{
           aria-label="AffinMail logo"
           className="w-full h-full select-none"
         >
-          <rect x="60" y="60" width="1134" height="1134" rx="255" className="fill-[var(--accent)]" />
+          <rect x="60" y="60" width="1134" height="1134" rx="255" className="fill-[#0B57D0]" />
           <g transform="translate(222 222) scale(0.84375)">
             {A_PATHS.map((d) => (
               <path key={d} d={d} className="fill-white" />
             ))}
             <rect x="400" y="578" width="456" height="238" className="fill-white" />
-            <rect x="408" y="600" width="440" height="212" rx="18" className="fill-[var(--accent)]" />
+            <rect x="408" y="600" width="440" height="212" rx="18" className="fill-[#0B57D0]" />
             <path
               d={FLAP_PATH}
-              stroke="var(--surface)"
+              stroke="#FFFFFF"
               strokeWidth={30}
               fill="none"
               strokeLinecap="round"
@@ -106,12 +109,11 @@ export const AffinMailIcon: React.FC<{
           <rect x="408" y="600" width="440" height="212" rx="18" className={paper} />
           <path
             d={FLAP_PATH}
-            stroke="var(--accent)"
+            stroke="#0842A0"
             strokeWidth={30}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="dark:[stroke:var(--accent)]"
           />
         </g>
       </svg>
