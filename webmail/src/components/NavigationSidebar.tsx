@@ -197,7 +197,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         )}
 
         {/* Compose */}
-        <div className={`mb-4 ${isMini ? 'px-2 flex justify-center' : 'px-4'}`}>
+        <div className={`mb-2 ${isMini ? 'px-2 flex justify-center' : 'px-4'}`}>
           {isMini ? (
             <button
               onClick={onOpenCompose}
@@ -250,7 +250,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         </nav>
 
         {/* Workspace apps */}
-        <div className={`mt-4 pt-2 border-t border-gmail-border dark:border-gmail-dark-border ${isMini ? 'pr-0' : 'pr-3'}`}>
+        <div className={`mt-2 pt-2 border-t border-gmail-border dark:border-gmail-dark-border ${isMini ? 'pr-0' : 'pr-3'}`}>
           {[
             { name: 'Calendar', view: 'calendar', icon: CalendarDays, action: onOpenCalendar },
             { name: 'Contacts', view: 'contacts', icon: Users, action: onOpenContacts },
@@ -291,7 +291,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
         {/* Folders (server-backed custom IMAP mailboxes) */}
         {!isMini && (
-          <div className="mt-4 pt-4 pb-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
+          <div className="mt-2 pt-3 pb-4 pr-3 border-t border-gmail-border dark:border-gmail-dark-border">
             <div className="pl-6 pr-4 pb-2 flex items-center justify-between text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <span>Folders</span>
               <button
@@ -335,7 +335,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
             <div className="flex flex-col gap-1">
               {customFolders.length === 0 && !showNewFolder && (
-                <span className="pl-6 pr-4 text-xs text-[var(--text-muted)]">No folders yet</span>
+                <span className="block pl-6 pr-4 text-xs leading-5 text-[var(--text-muted)]">No folders yet</span>
               )}
               {customFolders.map((folder) => {
                 const isActive = activeView === 'mail' && currentCustomFolder === folder.name;
