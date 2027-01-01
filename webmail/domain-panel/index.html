@@ -387,7 +387,7 @@ body{overflow-x:hidden}
         <form id="loginForm" method="post">
           <div class="field">
             <label for="loginEmail">Provisioning email</label>
-            <div class="field-wrap"><input id="loginEmail" name="username" type="email" autocomplete="username" inputmode="email" spellcheck="false" placeholder="owner@yourdomain" aria-describedby="loginMsg" required></div>
+            <div class="field-wrap"><input id="loginEmail" name="username" type="email" autocomplete="username" inputmode="email" spellcheck="false" placeholder="owner@example.com" aria-describedby="loginMsg" required></div>
           </div>
           <div class="field">
             <label for="loginPassword">Password</label>
@@ -453,7 +453,7 @@ body{overflow-x:hidden}
       </button>
       <button class="nav-item" data-view="keys">
         <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg></span>
-        <span>API Keys</span>
+        <span>API keys</span>
       </button>
       <button class="nav-item" data-view="dkim">
         <span class="nav-ico"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
@@ -565,7 +565,7 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Add an alias</h3><p class="card-desc">Forward an address on this domain to another inbox.</p></div>
           </div>
           <form id="alForm" class="inline-form">
-            <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" placeholder="alias@yourdomain" required></div>
+            <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" placeholder="alias@example.com" required></div>
             <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" placeholder="real@anywhere" required></div>
             <button class="btn btn-primary" id="alCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create alias
@@ -664,7 +664,7 @@ body{overflow-x:hidden}
           <div class="card-head">
             <div>
               <h3 class="card-title">Organization branding</h3>
-              <p class="card-desc">Your logo, name and footer in webmail for everyone on this domain — like Google Workspace. Leave a field empty to keep the AffinMail default.</p>
+              <p class="card-desc">Your logo, name and footer in webmail for everyone on this domain. Leave a field empty to keep the AffinMail default.</p>
             </div>
             <span class="tag tag-warn" id="brandTag">Loading</span>
           </div>
@@ -804,7 +804,7 @@ body{overflow-x:hidden}
     overview: ['Overview', 'A snapshot of your mail domain.'],
     mailboxes: ['Mailboxes', 'Create and manage mailboxes for this domain.'],
     aliases: ['Aliases', 'Forward an address to one or more destinations.'],
-    keys: ['API Keys', 'Issue credentials for programmatic access.'],
+    keys: ['API keys', 'Issue credentials for programmatic access.'],
     dkim: ['DKIM', 'Sign outgoing mail and publish the DNS record.'],
     branding: ['Branding', 'Your organization logo, name and footer in webmail.']
   };

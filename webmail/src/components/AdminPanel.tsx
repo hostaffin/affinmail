@@ -360,7 +360,7 @@ const Bar: React.FC<{ value: number }> = ({ value }) => (
   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)]">
     <div
       className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[var(--accent)]"
-      style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
+      style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
     />
   </div>
 );
@@ -390,7 +390,7 @@ const LineChart: React.FC<{
   const y = (v: number) => PADT + (1 - (v - min) / (max - min || 1)) * (H - PADT - PADB);
   const gridVals = [min, min + (max - min) / 2, max];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Mail quota chart">
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={series.map((s) => s.label).join(", ") + " chart"}>
       {gridVals.map((gv, i) => (
         <g key={i}>
           <line x1={PADL} x2={W - PADR} y1={y(gv)} y2={y(gv)} strokeWidth="1" className="stroke-[var(--border)] dark:stroke-[var(--border)]" />
@@ -414,7 +414,9 @@ const LineChart: React.FC<{
               <polyline points={line} fill="none" stroke={s.color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
             )}
             {pts.map((p, i) => (
-              <circle key={i} cx={p[0]} cy={p[1]} r="1.8" fill={s.color} />
+              <circle key={i} cx={p[0]} cy={p[1]} r="2.4" fill={s.color}>
+                <title>{`${s.label}${xLabels?.[i] ? ` · ${xLabels[i]}` : ''}: ${formatY ? formatY(s.points[i] ?? 0) : s.points[i]}`}</title>
+              </circle>
             ))}
           </g>
         );
@@ -1731,14 +1733,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (authed && activeTab === 'activity') void loadLoginLog();
   }, [authed, activeTab, loadLoginLog]);
 
-  const handleRevokeSession = async (s: AdminSessionRow) => {
-    try {
-      await revokeSession(s.id);
-      onNotify(`Session for ${s.username} revoked`, 'info');
-      await loadLoginLog();
-    } catch (e) {
-      fail(e);
-    }
+  const handleRevokeSession = (s: AdminSessionRow) => {
+    setConfirmRequest({
+      message: `Force logout ${s.username}?`,
+      description: 'Their current admin session will end immediately and they will need to sign in again.',
+      actionText: 'Force logout',
+      run: async () => {
+        await revokeSession(s.id);
+        onNotify(`Session for ${s.username} revoked`, 'success');
+        await loadLoginLog();
+      },
+    });
   };
 
   // F-009 notifications
@@ -3456,30 +3461,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className={`${INPUT}`}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-3 w-full">
+                    <div className="w-full">
                       <div>
-                        <label className={LABEL} htmlFor="api-key-scopes">
+                        <span className={LABEL}>
                           Scopes
-                        </label>
-                        <select
-                          id="api-key-scopes"
-                          multiple
-                          className={`${INPUT}`}
-                          onChange={(e) => {
-                            const selected = Array.from(
-                              (e.target as HTMLSelectElement).selectedOptions,
-                            ).map((o) => o.value);
-                            setApiKeyScopes(selected);
-                          }}
-                        >
-                          <option value="mailbox:read">Mailbox read</option>
-                          <option value="mailbox:write">Mailbox write</option>
-                          <option value="domain:read">Domain read</option>
-                          <option value="domain:write">Domain write</option>
-                          <option value="statistics:read">Statistics read</option>
-                          <option value="batch:write">Batch write</option>
-                          <option value="system:read">System read</option>
-                        </select>
+                        </span>
+                        <div id="api-key-scopes" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <label key="mailbox:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("mailbox:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "mailbox:read"] : apiKeyScopes.filter((s) => s !== "mailbox:read"))} />Mailbox read</label>
+                          <label key="mailbox:write" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("mailbox:write")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "mailbox:write"] : apiKeyScopes.filter((s) => s !== "mailbox:write"))} />Mailbox write</label>
+                          <label key="domain:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("domain:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "domain:read"] : apiKeyScopes.filter((s) => s !== "domain:read"))} />Domain read</label>
+                          <label key="domain:write" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("domain:write")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "domain:write"] : apiKeyScopes.filter((s) => s !== "domain:write"))} />Domain write</label>
+                          <label key="statistics:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("statistics:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "statistics:read"] : apiKeyScopes.filter((s) => s !== "statistics:read"))} />Statistics read</label>
+                          <label key="batch:write" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("batch:write")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "batch:write"] : apiKeyScopes.filter((s) => s !== "batch:write"))} />Batch write</label>
+                          <label key="system:read" className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-[13px]"><input type="checkbox" className="h-4 w-4" checked={apiKeyScopes.includes("system:read")} onChange={(e) => setApiKeyScopes(e.target.checked ? [...apiKeyScopes, "system:read"] : apiKeyScopes.filter((s) => s !== "system:read"))} />System read</label>
+                        </div>
                       </div>
                     </div>
                     <button type="submit" className={btn('primary')} disabled={apiKeyBusy}>
@@ -4335,7 +4330,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <SectionTitle inset>Evaluate triggers</SectionTitle>
                   <p className={`mt-1 text-[12px] ${MUTED}`}>
                     Runs trigger evaluation over all domains (&gt;5% hard bounce rate,
-                    &gt;0.3% complaint rate, IP blacklisted). Admin initiates manually.
+                    &gt;0.3% complaint rate, IP on a blocklist). Admin initiates manually.
                   </p>
                   <button
                     onClick={handleEvaluateAutoSuspend}
@@ -4343,7 +4338,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     disabled={suspensionsLoading}
                   >
                     <RotateCw className={`w-3.5 h-3.5 ${suspensionsLoading ? 'animate-spin' : ''}`} />
-                    {suspensionsLoading ? ' Evaluating…' : 'Evaluate Triggers'}
+                    {suspensionsLoading ? ' Evaluating…' : 'Evaluate triggers'}
                   </button>
                   {suspendEvalResult && (
                     <div className={`${PANEL} mt-3 p-3 bg-[#F0F4FF] dark:bg-[var(--surface)]/20`}>
@@ -4495,7 +4490,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-[13px] font-medium text-[var(--text)] dark:text-white">Server total</p>
                         <span className={`${CODE} text-[13px] tabular-nums ${MUTED}`}>
-                          {rateLimits.server.sentToday} sent today · limit {rateLimits.server.limitPerHour}/h
+                          {rateLimits.server.sentToday.toLocaleString()} sent today · limit {rateLimits.server.limitPerHour.toLocaleString()}/hour
                         </span>
                       </div>
                       <div className="mt-2">
@@ -4517,10 +4512,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {rateLimits.isps.map((isp) => (
                             <tr key={isp.isp} className={T.row}>
                               <td className={`${TD} font-medium break-all`}>{isp.isp}</td>
-                              <td className={`${TD} ${CODE} tabular-nums`}>{isp.limitPerHour}</td>
-                              <td className={`${TD} ${CODE} tabular-nums`}>{isp.sentToday}</td>
+                              <td className={`${TD} ${CODE} tabular-nums`}>{isp.limitPerHour.toLocaleString()}</td>
+                              <td className={`${TD} ${CODE} tabular-nums`}>{isp.sentToday.toLocaleString()}</td>
                               <td className={TD}>
-                                <Bar value={isp.utilizationPct} />
+                                <div className="flex items-center gap-2">
+                                  <div className="flex-1"><Bar value={isp.utilizationPct} /></div>
+                                  <span className={`${CODE} text-[12px] tabular-nums ${MUTED}`}>{isp.utilizationPct.toFixed(0)}%</span>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -5199,7 +5197,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <td className={`${TD} ${CODE} ${MUTED} break-all`}>{s.ip}</td>
                           <td className={`${TD} ${MUTED} tabular-nums`}>{fmtWhen(s.created_at)}</td>
                           <td className={T.actions}>
-                            <button onClick={() => void handleRevokeSession(s)} className={btn('danger', 'xs')}>
+                            <button onClick={() => handleRevokeSession(s)} className={btn('danger', 'xs')}>
                               Force logout
                             </button>
                           </td>
