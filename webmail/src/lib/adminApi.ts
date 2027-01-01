@@ -1191,6 +1191,7 @@ export interface SecurityDmarc {
   policy: string | null;
   rua: string | null;
   found: boolean;
+  internalDomain?: boolean;
   dnsReachable: boolean;
   wizard: Record<string, string>;
   note: string;
@@ -1202,7 +1203,7 @@ export const getSecurityDmarcReports = () =>
 
 export interface SecurityMtaSts {
   domain: string;
-  stalwartPolicy: unknown;
+  policyHosted?: boolean;
   dnsTxtHost: string;
   dnsTxt: string[] | null;
   dnsWellKnown: string;
@@ -1225,7 +1226,8 @@ export const getSecurityTlsRpt = (domain: string) =>
 
 export interface SecurityLive {
   live: boolean;
-  settings?: unknown;
+  configured?: boolean;
+  settings?: { signingConfigured?: boolean; mailJailConfigured?: boolean; enabledJails?: string[] } & Record<string, unknown>;
   note: string;
 }
 export const getSecurityArc = () => apiFetch<SecurityLive>('/security/arc');
@@ -1239,13 +1241,16 @@ export interface SecurityCert {
 }
 export interface SecurityCerts {
   certificates: SecurityCert[];
-  stalwartCertificateCount: unknown;
+  certificateCount?: number;
   provisioner: string;
   note: string;
 }
 export const getSecurityCertificates = () => apiFetch<SecurityCerts>('/security/certificates');
 
 export interface SecuritySpam extends SecurityLive {
+  scanned?: unknown;
+  spamCount?: unknown;
+  rejected?: unknown;
   dnsblCount: unknown;
   ruleCount: unknown;
   quarantine: string;

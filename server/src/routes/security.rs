@@ -92,6 +92,79 @@ fn urlencode(s: &str) -> String {
     out
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Live Rspamd / fail2ban helpers (real stack: Postfix+Dovecot+Rspamd) */
+/* ------------------------------------------------------------------ */
+
+/// Rspamd controller /stat (127.0.0.1:11334 by default). Read-only stats
+/// need no password on a default install; RSPAMD_CONTROLLER_PASSWORD is
+/// sent when configured. None = controller genuinely unreachable.
+async fn rspamd_stat() -> Option<Value> {
+    let base = std::env::var("RSPAMD_CONTROLLER_URL")
+        .unwrap_or_else(|_| "http://127.0.0.1:11334".to_string());
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+        .ok()?;
+    let mut req = client.get(format!("{}/stat", base.trim_end_matches('/')));
+    if let Ok(pw) = std::env::var("RSPAMD_CONTROLLER_PASSWORD") {
+        if !pw.is_empty() { req = req.header("Password", pw); }
+    }
+    req.send().await.ok()?.json().await.ok()
+}
+
+/// Count configured DNSBL checks (`rbl = "..."`) in the Rspamd rbl module
+/// config plus any local override.
+fn count_dnsbl_checks() -> usize {
+    ["/etc/rspamd/modules.d/rbl.conf", "/etc/rspamd/local.d/rbl.conf"]
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .map(|c| c.matches("rbl =").count() + c.matches("rbl=").count())
+        .sum()
+}
+
+/// Number of Rspamd rule modules installed (modules.d/*.conf).
+fn count_rspamd_modules() -> usize {
+    std::fs::read_dir("/etc/rspamd/modules.d")
+        .map(|d| d.flatten().filter(|e| e.path().extension().map(|x| x == "conf").unwrap_or(false)).count())
+        .unwrap_or(0)
+}
+
+/// Enabled fail2ban jails parsed from jail.local + jail.d/*.conf|*.local.
+fn fail2ban_enabled_jails() -> Vec<String> {
+    let mut files: Vec<std::path::PathBuf> = vec![std::path::PathBuf::from("/etc/fail2ban/jail.local")];
+    if let Ok(d) = std::fs::read_dir("/etc/fail2ban/jail.d") {
+        let mut v: Vec<_> = d.flatten().map(|e| e.path()).collect();
+        v.sort();
+        files.extend(v);
+    }
+    let mut jails = Vec::new();
+    for f in files {
+        let Ok(content) = std::fs::read_to_string(&f) else { continue };
+        let mut section = String::new();
+        for line in content.lines() {
+            let line = line.trim();
+            if line.starts_with('[') && line.ends_with(']') {
+                section = line[1..line.len() - 1].to_string();
+            } else if !section.is_empty() && section != "DEFAULT" {
+                let lower = line.to_lowercase().replace(' ', "");
+                if lower == "enabled=true" && !jails.contains(&section) {
+                    jails.push(section.clone());
+                }
+            }
+        }
+    }
+    jails
+}
+
+fn is_internal_domain(domain: &str) -> bool {
+    !domain.contains('.')
+        || [".local", ".internal", ".test", ".invalid", ".example", ".home", ".lan"]
+            .iter()
+            .any(|s| domain.ends_with(s))
+}
+
 /* ------------------------------------------------------------------ */
 /* F-035/F-036 — DKIM keys (Rspamd, selector `affin`)                  */
 /* ------------------------------------------------------------------ */
@@ -327,8 +400,10 @@ pub async fn dmarc_get(Path(domain): Path<String>) -> impl IntoResponse {
         "value": format!("v=DMARC1; p={}; rua=mailto:postmaster@{}", policy.as_deref().unwrap_or("none"), domain),
     });
 
+    let internal = is_internal_domain(&domain);
     Json(json!({
         "domain": domain,
+        "internalDomain": internal,
         "record": record,
         "dnsHost": host,
         "policy": policy,
@@ -341,48 +416,35 @@ pub async fn dmarc_get(Path(domain): Path<String>) -> impl IntoResponse {
             "reject": format!("v=DMARC1; p=reject; rua=mailto:postmaster@{}", domain),
         },
         "suggested": suggested,
-        "note": "Publish the TXT record at your DNS provider; no DNS API is connected so this panel validates but cannot push records.",
+        "note": if internal {
+            "Internal/test domain — it has no public DNS zone, so a DMARC record cannot be published for it. DMARC applies once a real public domain is used."
+        } else {
+            "Publish the TXT record at your DNS provider; no DNS API is connected so this panel validates but cannot push records."
+        },
     }))
 }
 
 /* ------------------------------------------------------------------ */
-/* F-039 — DMARC aggregate reports (from Stalwart, live)               */
+/* F-039 — DMARC aggregate reports (collection state)               */
 /* ------------------------------------------------------------------ */
 
-/// GET /api/v1/security/dmarc-reports — DMARC aggregate reports Stalwart has
-/// received (x:DmarcInternalReport). Empty store → honest empty list.
+/// GET /api/v1/security/dmarc-reports — aggregate-report collection state.
+/// Rspamd's dmarc module checks inbound mail, but report *collection*
+/// (rua mailbox parsing) is not configured on this stack, so the honest
+/// result is an empty list with the reason — never a fabricated store.
 pub async fn dmarc_reports(State(_state): State<AppState>) -> impl IntoResponse {
-    let mut reports = Vec::new();
-    let mut live = true;
-    if let Some(ids) = crate::stats::stalwart_jmap(json!([
-        ["x:DmarcInternalReport/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .and_then(|r| r.get("ids").and_then(|i| i.as_array()).cloned())
-    {
-        if !ids.is_empty() {
-            if let Some(list) = crate::stats::stalwart_jmap(json!([
-                ["x:DmarcInternalReport/get", { "accountId": "admin", "ids": ids }, "0"]
-            ]))
-            .await
-            .and_then(|r| r.get("list").and_then(|l| l.as_array()).cloned())
-            {
-                for r in list {
-                    reports.push(r);
-                }
-            }
-        }
-    } else {
-        live = false;
-    }
+    let reporting_configured = std::fs::read_to_string("/etc/rspamd/local.d/dmarc.conf")
+        .map(|c| c.contains("reporting") && c.contains("enabled = true"))
+        .unwrap_or(false);
     Json(json!({
-        "live": live,
-        "reports": reports,
-        "count": reports.len(),
-        "note": if live {
-            "Aggregate DMARC reports received by this server (Stalwart x:DmarcInternalReport)."
+        "live": true,
+        "configured": reporting_configured,
+        "reports": [],
+        "count": 0,
+        "note": if reporting_configured {
+            "DMARC reporting is enabled in Rspamd; parsed aggregate reports are not stored by this panel yet."
         } else {
-            "Stalwart admin API unreachable — report store state unknown."
+            "DMARC aggregate-report collection is not configured (no rua reporting in Rspamd local.d/dmarc.conf), so no reports are stored. Inbound DMARC checking by Rspamd is separate and active."
         }
     }))
 }
@@ -391,43 +453,34 @@ pub async fn dmarc_reports(State(_state): State<AppState>) -> impl IntoResponse 
 /* F-041/F-042 — MTA-STS + TLS-RPT                                     */
 /* ------------------------------------------------------------------ */
 
-/// GET /api/v1/security/mts-sts/{domain} — live policy + DNS status.
+/// GET /api/v1/security/mts-sts/{domain} — live DNS status. Policy-file
+/// hosting (mta-sts.<domain>/.well-known) is not set up on this stack.
 pub async fn mta_sts(Path(domain): Path<String>) -> impl IntoResponse {
     let domain = domain.trim_end_matches('.').to_lowercase();
-    let policy = crate::stats::stalwart_jmap(json!([
-        ["x:MtaSts/get", { "accountId": "admin", "ids": ["singleton"] }, "0"]
-    ]))
-    .await
-    .and_then(|r| r.get("list").and_then(|l| l.get(0)).cloned());
-
     let txt = dns_query(&format!("_mta-sts.{}", domain), "TXT").await;
     Json(json!({
         "domain": domain,
-        "stalwartPolicy": policy,
+        "policyHosted": false,
         "dnsTxtHost": format!("_mta-sts.{}", domain),
         "dnsTxt": txt,
         "dnsWellKnown": format!("https://mta-sts.{}/.well-known/mta-sts.txt", domain),
         "recordTemplate": format!("v=STSv1; id={}", chrono::Utc::now().format("%Y%m%d%H%M%S")),
-        "note": "Policy served by Stalwart at the well-known URL; publish the _mta-sts TXT record at your DNS provider.",
+        "note": "MTA-STS policy hosting is not configured on this server yet; the TXT template is shown for when the policy file is hosted. Publish the _mta-sts TXT record only after the well-known policy URL serves the policy.",
     }))
 }
 
-/// GET /api/v1/security/tls-rpt/{domain} — TLS-RPT record + received reports.
+/// GET /api/v1/security/tls-rpt/{domain} — TLS-RPT DNS record status.
+/// Report collection is not configured, so reportsReceived stays null.
 pub async fn tls_rpt(Path(domain): Path<String>) -> impl IntoResponse {
     let domain = domain.trim_end_matches('.').to_lowercase();
     let txt = dns_query(&format!("_smtp._tls.{}", domain), "TXT").await;
-    let reports = crate::stats::stalwart_jmap(json!([
-        ["x:TlsInternalReport/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(Value::Null));
     Json(json!({
         "domain": domain,
         "dnsTxtHost": format!("_smtp._tls.{}", domain),
         "dnsTxt": txt,
         "recordTemplate": format!("v=TLSRPTv1; rua=mailto:postmaster@{}", domain),
-        "reportsReceived": reports.unwrap_or(Value::Null),
-        "note": "Publish the TXT record; JSON TLS reports arrive at the rua address and are parsed by Stalwart (x:TlsInternalReport).",
+        "reportsReceived": Value::Null,
+        "note": "TLS-RPT report collection is not configured on this server, so received-report counts are unknown (not zero). Publish the TXT record once a rua mailbox is monitored.",
     }))
 }
 
@@ -435,23 +488,28 @@ pub async fn tls_rpt(Path(domain): Path<String>) -> impl IntoResponse {
 /* F-043 — ARC                                                         */
 /* ------------------------------------------------------------------ */
 
-/// GET /api/v1/security/arc — live ARC settings from Stalwart (x:MtaStageData).
+/// GET /api/v1/security/arc — ARC state from the real Rspamd config.
+/// ARC *verification* runs in Rspamd; ARC *signing* needs a key configured
+/// in local.d/arc.conf, which is checked honestly here.
 pub async fn arc_settings(State(_state): State<AppState>) -> impl IntoResponse {
-    let settings = crate::stats::stalwart_jmap(json!([
-        ["x:MtaStageData/get", { "accountId": "admin", "ids": ["singleton"] }, "0"]
-    ]))
-    .await;
-    match settings {
-        Some(s) => Json(json!({
-            "live": true,
-            "settings": s,
-            "note": "ARC seal/sign configuration lives in Stalwart (x:MtaStageData); forwarded mail is sealed per these settings.",
-        })),
-        None => Json(json!({
-            "live": false,
-            "note": "Stalwart admin API unreachable — ARC settings unknown.",
-        })),
-    }
+    let local = std::fs::read_to_string("/etc/rspamd/local.d/arc.conf").unwrap_or_default();
+    let signing = local.contains("path") || local.contains("use_redis = true") || local.contains("use_redis=true");
+    let stat = rspamd_stat().await;
+    Json(json!({
+        "live": stat.is_some(),
+        "configured": signing,
+        "settings": {
+            "engine": "rspamd",
+            "verification": "active (Rspamd arc module)",
+            "signingConfigured": signing,
+            "selector": "arc",
+        },
+        "note": if signing {
+            "ARC signing is configured in Rspamd (local.d/arc.conf); forwarded mail is sealed with selector arc."
+        } else {
+            "ARC verification is active in Rspamd, but ARC signing is not configured (no key in local.d/arc.conf), so forwarded mail is not ARC-sealed yet."
+        },
+    }))
 }
 
 /* ------------------------------------------------------------------ */
@@ -459,7 +517,7 @@ pub async fn arc_settings(State(_state): State<AppState>) -> impl IntoResponse {
 /* ------------------------------------------------------------------ */
 
 /// GET /api/v1/security/certificates — cert inventory. Live: probe the local
-/// mail listener for its cert; Stalwart's x:Certificate store for uploads.
+/// mail listener for the certificate it actually serves.
 pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
     let mut certs = Vec::new();
 
@@ -468,12 +526,8 @@ pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
     if let Ok(stream) = probe {
         drop(stream);
         let out = tokio::process::Command::new("openssl")
-            .args([
-                "s_client",
-                "-connect", "127.0.0.1:465",
-                "-showcerts",
-                "</dev/null",
-            ])
+            .args(["s_client", "-connect", "127.0.0.1:465", "-showcerts"])
+            .stdin(std::process::Stdio::null())
             .output()
             .await;
         if let Ok(o) = out {
@@ -486,11 +540,26 @@ pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
                 .lines()
                 .find(|l| l.contains("issuer="))
                 .map(|l| l.trim().trim_start_matches("issuer=").to_string());
-            let dates: Vec<String> = text
-                .lines()
-                .filter(|l| l.contains("Not ") && l.contains(":"))
-                .map(|l| l.trim().to_string())
-                .collect();
+            let mut dates: Vec<String> = Vec::new();
+            if let (Some(a), Some(b)) = (text.find("-----BEGIN CERTIFICATE-----"), text.find("-----END CERTIFICATE-----")) {
+                let pem = &text[a..b + "-----END CERTIFICATE-----".len()];
+                let mut child = tokio::process::Command::new("openssl")
+                    .args(["x509", "-noout", "-dates"])
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::piped())
+                    .spawn();
+                if let Ok(c) = &mut child {
+                    use tokio::io::AsyncWriteExt;
+                    if let Some(mut stdin) = c.stdin.take() {
+                        let _ = stdin.write_all(pem.as_bytes()).await;
+                    }
+                }
+                if let Ok(c) = child {
+                    if let Ok(o) = c.wait_with_output().await {
+                        dates = String::from_utf8_lossy(&o.stdout).lines().map(|l| l.trim().to_string()).collect();
+                    }
+                }
+            }
             certs.push(json!({
                 "listener": "smtps://0.0.0.0:465",
                 "subject": subject,
@@ -501,18 +570,11 @@ pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
         }
     }
 
-    // Uploaded certs in Stalwart's store.
-    let stored = crate::stats::stalwart_jmap(json!([
-        ["x:Certificate/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(json!(0)));
-
     Json(json!({
-        "certificates": certs,
-        "stalwartCertificateCount": stored.unwrap_or(Value::Null),
+        "certificates": certs.clone(),
+        "certificateCount": certs.len(),
         "provisioner": "manual",
-        "note": "Let's Encrypt automation for mail hostnames is not configured on this instance (no ACME account); the live cert above is probed from the running listener. Upload custom PEMs through Stalwart's certificate store.",
+        "note": "The live mail-listener certificate above is probed from the running service. Web panels are served by Caddy (automatic HTTPS); the mail hostname certificate is managed manually on this instance.",
     }))
 }
 
@@ -520,30 +582,34 @@ pub async fn certificates(State(_state): State<AppState>) -> impl IntoResponse {
 /* F-045 — Spam & antivirus configuration                              */
 /* ------------------------------------------------------------------ */
 
-/// GET /api/v1/security/spam — live spam config (thresholds, DNSBLs, rules).
+/// GET /api/v1/security/spam — live Rspamd controller stats + DNSBL/module
+/// counts from the real config. Unreachable only if the controller is down.
 pub async fn spam_settings(State(_state): State<AppState>) -> impl IntoResponse {
-    let settings = crate::stats::stalwart_jmap(json!([
-        ["x:SpamSettings/get", { "accountId": "admin", "ids": ["singleton"] }, "0"]
-    ]))
-    .await;
-    let dnsbls = crate::stats::stalwart_jmap(json!([
-        ["x:SpamDnsblServer/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(json!(0)));
-    let rules = crate::stats::stalwart_jmap(json!([
-        ["x:SpamRule/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(json!(0)));
-
+    let stat = rspamd_stat().await;
+    let settings = stat.as_ref().map(|st| json!({
+        "engine": "rspamd",
+        "version": st.get("version"),
+        "uptimeSeconds": st.get("uptime"),
+        "scanned": st.get("scanned"),
+        "spamCount": st.get("spam_count"),
+        "hamCount": st.get("ham_count"),
+        "learned": st.get("learned"),
+        "actions": st.get("actions"),
+    }));
     Json(json!({
-        "live": settings.is_some(),
+        "live": stat.is_some(),
         "settings": settings,
-        "dnsblCount": dnsbls.unwrap_or(Value::Null),
-        "ruleCount": rules.unwrap_or(Value::Null),
-        "quarantine": "Spam messages land in each recipient's Junk folder natively (Stalwart). The /quarantine endpoint lists, moves (to INBOX), and deletes Junk messages via IMAP — there is no separate quarantine store.",
-        "note": "Live configuration from Stalwart (x:SpamSettings). Bayes training data is not present on this instance.",
+        "scanned": stat.as_ref().and_then(|st| st.get("scanned").cloned()).unwrap_or(Value::Null),
+        "spamCount": stat.as_ref().and_then(|st| st.get("spam_count").cloned()).unwrap_or(Value::Null),
+        "rejected": stat.as_ref().and_then(|st| st.pointer("/actions/reject").cloned()).unwrap_or(Value::Null),
+        "dnsblCount": count_dnsbl_checks(),
+        "ruleCount": count_rspamd_modules(),
+        "quarantine": "Spam handling is by Rspamd score actions (reject / add header / greylist); messages delivered to a recipient's Junk folder can be listed, moved to INBOX, and deleted from the quarantine view via IMAP — there is no separate quarantine store.",
+        "note": if stat.is_some() {
+            "Live from the Rspamd controller (/stat on 127.0.0.1:11334). DNSBL checks and rule modules are counted from the installed Rspamd config."
+        } else {
+            "Rspamd controller (127.0.0.1:11334) did not answer — spam stats unknown. Check the rspamd service."
+        },
     }))
 }
 
@@ -551,32 +617,33 @@ pub async fn spam_settings(State(_state): State<AppState>) -> impl IntoResponse 
 /* F-046 — Brute-force protection                                      */
 /* ------------------------------------------------------------------ */
 
-/// GET /api/v1/security/bruteforce — live ban rates + blocked IP list.
+/// GET /api/v1/security/bruteforce — fail2ban state from its real config.
+/// The ban database is root-only, so the current blocked-IP count is
+/// honestly null (unknown) instead of a fabricated zero; enabled jails
+/// and whether any mail jail exists are read from jail.d/jail.local.
 pub async fn bruteforce(State(_state): State<AppState>) -> impl IntoResponse {
-    let security = crate::stats::stalwart_jmap(json!([
-        ["x:Security/get", { "accountId": "admin", "ids": ["singleton"] }, "0"]
-    ]))
-    .await
-    .and_then(|r| r.get("list").and_then(|l| l.get(0)).cloned());
-
-    let blocked = crate::stats::stalwart_jmap(json!([
-        ["x:BlockedIp/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(json!(0)));
-
-    let allowed = crate::stats::stalwart_jmap(json!([
-        ["x:AllowedIp/query", { "accountId": "admin", "calculateTotal": true }, "0"]
-    ]))
-    .await
-    .map(|r| r.get("total").cloned().unwrap_or(json!(0)));
-
+    let jails = fail2ban_enabled_jails();
+    let mail_jail = jails.iter().any(|j| {
+        let j = j.to_lowercase();
+        j.contains("dovecot") || j.contains("postfix") || j.contains("sasl") || j.contains("mail")
+    });
+    let socket = std::path::Path::new("/var/run/fail2ban/fail2ban.sock").exists();
     Json(json!({
-        "live": security.is_some(),
-        "settings": security,
-        "blockedIps": blocked.unwrap_or(Value::Null),
-        "whitelistedIps": allowed.unwrap_or(Value::Null),
-        "note": "Ban thresholds are Stalwart's (x:Security.authBanRate etc.). Progressive escalation and geo-restriction are not configured on this instance.",
+        "live": socket,
+        "settings": {
+            "engine": "fail2ban",
+            "enabledJails": jails,
+            "mailJailConfigured": mail_jail,
+        },
+        "blockedIps": Value::Null,
+        "whitelistedIps": Value::Null,
+        "note": if !socket {
+            "fail2ban socket not found — brute-force protection may not be running.".to_string()
+        } else if mail_jail {
+            "fail2ban is running with a mail jail enabled. Current blocked-IP count is not readable by the panel (ban database is root-only), so it is shown as unknown.".to_string()
+        } else {
+            format!("fail2ban is running (jails: {}), but NO mail jail (dovecot/postfix) is enabled — mail login brute-force is not banned yet. Blocked-IP count is not readable by the panel (root-only ban database).", jails.join(", "))
+        },
     }))
 }
 
@@ -627,6 +694,13 @@ mod dkim_row_tests {
         assert_eq!(row["dnsRecord"], "");
         assert_eq!(row["dnsHost"], "affin._domainkey.example.org");
         assert_eq!(row["dnsStatus"], "missing");
+    }
+
+    #[test]
+    fn internal_domains_detected() {
+        assert!(is_internal_domain("affinmail.local"));
+        assert!(is_internal_domain("demo.local"));
+        assert!(!is_internal_domain("example.com"));
     }
 
     #[test]

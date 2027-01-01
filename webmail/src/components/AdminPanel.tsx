@@ -4907,6 +4907,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         secDmarc ? (
                           secDmarc.found ? (
                             <span className={BADGE_OK}>Record found</span>
+                          ) : secDmarc.internalDomain ? (
+                            <span className={BADGE_NEUTRAL}>Internal domain</span>
                           ) : (
                             <span className={BADGE_WARN}>Not published</span>
                           )
@@ -4937,7 +4939,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       ) : (
                         <p className="text-[12.5px] text-[var(--text-muted)]">
-                          No DMARC record published for this domain yet. Suggested starting points:
+                          {secDmarc?.internalDomain
+                            ? 'Internal/test domain — no public DNS zone, so DMARC cannot be published for it. Templates for a real domain:'
+                            : 'No DMARC record published for this domain yet. Suggested starting points:'}
                         </p>
                       )}
                       {secDmarc && (
@@ -5014,7 +5018,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <SectionTitle
                       actions={
                         <span className={BADGE_NEUTRAL}>
-                          {String(secCerts?.stalwartCertificateCount ?? 0)} in store
+                          {String(secCerts?.certificateCount ?? secCerts?.certificates?.length ?? 0)} probed
                         </span>
                       }
                     >
@@ -5069,10 +5073,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="space-y-3 p-6">
                       <div className="flex flex-wrap gap-2">
                         <span className={BADGE_NEUTRAL}>
-                          DNSBL servers: {String(secSpam?.dnsblCount ?? '—')}
+                          Scanned: {String(secSpam?.scanned ?? '—')}
                         </span>
                         <span className={BADGE_NEUTRAL}>
-                          Spam rules: {String(secSpam?.ruleCount ?? '—')}
+                          Spam: {String(secSpam?.spamCount ?? '—')} · Rejected: {String(secSpam?.rejected ?? '—')}
+                        </span>
+                        <span className={BADGE_NEUTRAL}>
+                          DNSBL checks: {String(secSpam?.dnsblCount ?? '—')}
+                        </span>
+                        <span className={BADGE_NEUTRAL}>
+                          Rspamd modules: {String(secSpam?.ruleCount ?? '—')}
                         </span>
                         <span className={BADGE_NEUTRAL}>
                           Blocked IPs: {String(secBrute?.blockedIps ?? '—')}
@@ -5081,10 +5091,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           Whitelisted IPs: {String(secBrute?.whitelistedIps ?? '—')}
                         </span>
                         {secArc &&
-                          (secArc.live ? (
-                            <span className={BADGE_OK}>ARC live</span>
+                          (secArc.settings?.signingConfigured ? (
+                            <span className={BADGE_OK}>ARC signing on</span>
                           ) : (
-                            <span className={BADGE_WARN}>ARC unknown</span>
+                            <span className={BADGE_WARN}>ARC signing not configured</span>
+                          ))}
+                        {secBrute &&
+                          (secBrute.settings?.mailJailConfigured ? (
+                            <span className={BADGE_OK}>Mail jail on</span>
+                          ) : (
+                            <span className={BADGE_WARN}>No mail jail</span>
                           ))}
                       </div>
                       {secSpam?.quarantine && (
@@ -5098,9 +5114,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {secBrute?.note && (
                         <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secBrute.note}</p>
                       )}
+                      {secArc?.note && (
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secArc.note}</p>
+                      )}
                       <details>
                         <summary className="cursor-pointer text-[12px] font-medium text-[#175CD3]">
-                          Raw Stalwart settings (spam / security / ARC)
+                          Raw Rspamd / fail2ban / ARC settings
                         </summary>
                         <pre className="mt-2 max-h-[300px] overflow-y-auto rounded-[8px] bg-[var(--surface-muted)] p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
                           {JSON.stringify(
