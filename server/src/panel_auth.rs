@@ -155,6 +155,13 @@ pub async fn auth_guard(
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
         .unwrap_or("");
+    let sec_header = req
+        .headers()
+        .get("x-affinmail-security-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    // WHM cpsess-style: a live session must also present its bound
+    // security token. Static ADMIN_TOKEN / API keys are machine access.
     let mut ok = !token.is_empty()
         && (token == state.admin_token
             || state
@@ -162,7 +169,10 @@ pub async fn auth_guard(
                 .read()
                 .unwrap()
                 .get(token)
-                .map(|s| s.expires_at > chrono::Utc::now().timestamp())
+                .map(|s| {
+                    s.expires_at > chrono::Utc::now().timestamp()
+                        && (s.security_token.is_empty() || s.security_token == sec_header)
+                })
                 .unwrap_or(false));
     // Batch 4: domain sessions and domain API keys pass ONLY on the
     // domain panel surface; handlers re-check the domain scope.
@@ -173,7 +183,10 @@ pub async fn auth_guard(
             .read()
             .unwrap()
             .get(token)
-            .map(|s| s.expires_at > chrono::Utc::now().timestamp())
+            .map(|s| {
+                s.expires_at > chrono::Utc::now().timestamp()
+                    && (s.security_token.is_empty() || s.security_token == sec_header)
+            })
             .unwrap_or(false)
         {
             ok = true;

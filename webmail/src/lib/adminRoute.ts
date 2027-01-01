@@ -27,11 +27,20 @@ const PATH_TO_TAB: Record<string, string> = Object.fromEntries(
 );
 
 /** Tab for a pathname; root and unknown paths land on the overview. */
+const CPSESS_RE = /^\/cpsess([0-9a-f]{16,64})(?=\/|$)/;
+
+/** Security token from a /cpsess<token>/... URL, or null. */
+export function cpsessFromPath(pathname: string): string | null {
+  return pathname.match(CPSESS_RE)?.[1] ?? null;
+}
+
 export function adminTabFromPath(pathname: string): string {
-  const clean = '/' + pathname.split('/').filter(Boolean).join('/');
+  const stripped = pathname.replace(CPSESS_RE, '');
+  const clean = '/' + stripped.split('/').filter(Boolean).join('/');
   return PATH_TO_TAB[clean] ?? 'dashboard';
 }
 
-export function adminPathForTab(tab: string): string {
-  return ADMIN_TAB_PATHS[tab] ?? '/overview';
+export function adminPathForTab(tab: string, securityToken?: string | null): string {
+  const base = ADMIN_TAB_PATHS[tab] ?? '/overview';
+  return securityToken ? `/cpsess${securityToken}${base}` : base;
 }

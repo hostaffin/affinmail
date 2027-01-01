@@ -116,6 +116,7 @@ pub async fn login(
             })?;
     state.login_throttle.record_success(&throttle_key);
     let token = format!("aff_dom_{}", uuid::Uuid::new_v4().simple());
+    let security_token = uuid::Uuid::new_v4().simple().to_string();
     state.domain_sessions.write().unwrap().insert(
         token.clone(),
         crate::types::DomainSession {
@@ -125,11 +126,13 @@ pub async fn login(
             email: payload.email.trim().to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
             expires_at: chrono::Utc::now().timestamp() + crate::types::DOMAIN_SESSION_TTL_SECS,
+            security_token: security_token.clone(),
         },
     );
     Ok(Json(json!({
         "status": "success",
         "token": token,
+        "security_token": security_token,
         "domain": domain,
         "email": payload.email.trim(),
     })))

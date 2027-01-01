@@ -64,7 +64,7 @@ import {
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
 import { storePasswordCredential } from '../lib/credentialStore';
-import { adminPathForTab, adminTabFromPath } from '../lib/adminRoute';
+import { adminPathForTab, adminTabFromPath, cpsessFromPath } from '../lib/adminRoute';
 import {
   type ServerInfo,
   formatBytes,
@@ -80,6 +80,7 @@ import {
   type StorageStatus,
   type Health,
   getToken,
+  getSecurityToken,
   clearToken,
   adminLogin,
   adminLogout,
@@ -726,7 +727,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Section switches are real URLs (deep-link, refresh, back/forward).
   const setActiveTab = useCallback((tab: AdminTab) => {
     setActiveTabState(tab);
-    const path = adminPathForTab(tab);
+    const path = adminPathForTab(tab, getSecurityToken());
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
@@ -773,6 +774,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       serverInfo?.hostnameLabel ?? hostnameLabel(window.location.hostname),
     );
   }, [serverInfo]);
+  // cpsess URL must match this session's security token; a wrong/old
+  // token sends the user back to sign-in. No prefix: add it in place.
+  useEffect(() => {
+    if (!authed) return;
+    const sec = getSecurityToken();
+    if (!sec) return;
+    const urlTok = cpsessFromPath(window.location.pathname);
+    if (urlTok && urlTok !== sec) {
+      clearToken();
+      setAuthed(false);
+      window.history.replaceState({}, '', '/overview');
+      return;
+    }
+    if (!urlTok) {
+      window.history.replaceState(
+        {},
+        '',
+        adminPathForTab(adminTabFromPath(window.location.pathname), sec),
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed]);
   useEffect(() => {
     if (!authed) return;
     let cancelled = false;
@@ -848,6 +871,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const logout = useCallback((msg?: string) => {
     void adminLogout();
     clearToken();
+    window.history.replaceState({}, '', '/overview');
     setAuthed(false);
     setDomains([]);
     setMailboxes([]);
@@ -1042,6 +1066,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await adminLogin(username, passwordInput);
       await storePasswordCredential(username, passwordInput);
       setPasswordInput('');
+      window.history.replaceState(
+        {},
+        '',
+        adminPathForTab(activeTab, getSecurityToken()),
+      );
       setAuthed(true);
     } catch (e) {
       setAuthError(e instanceof Error ? e.message : 'Sign-in failed');

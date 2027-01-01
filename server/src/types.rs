@@ -260,6 +260,11 @@ pub struct AdminSession {
     pub created_at: String,
     /// F3: Unix timestamp after which the session is rejected.
     pub expires_at: i64,
+    /// WHM cpsess-style token bound to this session: shown in the panel
+    /// URL prefix and required as X-AffinMail-Security-Token on API calls.
+    /// Not a credential by itself; rotated every login, dies with session.
+    #[serde(default)]
+    pub security_token: String,
 }
 
 /// I-2: session lifetime for :2083 domain-panel sessions, matching the admin
@@ -278,6 +283,9 @@ pub struct DomainSession {
     /// I-2: Unix timestamp after which the session is rejected (same TTL as
     /// the admin session).
     pub expires_at: i64,
+    /// WHM cpsess-style token bound to this session (see AdminSession).
+    #[serde(default)]
+    pub security_token: String,
 }
 
 /// F-034: impersonation audit trail (one entry per SSO-as-client session).

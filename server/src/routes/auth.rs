@@ -98,6 +98,7 @@ pub async fn admin_login(
     if let Some(role) = verified_role {
         state.login_throttle.record_success(&throttle_key);
         let token = format!("aff_adm_{}", uuid::Uuid::new_v4().simple());
+        let security_token = uuid::Uuid::new_v4().simple().to_string();
         let ts = chrono::Utc::now().to_rfc3339();
 
         // F-008: record the login + keep the session for the force-logout list.
@@ -118,12 +119,14 @@ pub async fn admin_login(
                 ip,
                 created_at: ts,
                 expires_at: chrono::Utc::now().timestamp() + 86400,
+                security_token: security_token.clone(),
             },
         );
 
         Ok(Json(json!({
             "status": "success",
             "token": token,
+            "security_token": security_token,
             "role": role,
             "expires_in": 86400,
             "user": {
@@ -366,6 +369,7 @@ pub async fn sso_domain_exchange(
     if let Some((domain_id, domain, email, expires)) = looked_up {
         if chrono::Utc::now().timestamp() <= expires {
             let session_token = format!("aff_dom_{}", uuid::Uuid::new_v4().simple());
+            let security_token = uuid::Uuid::new_v4().simple().to_string();
             state.domain_sessions.write().unwrap().insert(
                 session_token.clone(),
                 crate::types::DomainSession {
@@ -376,6 +380,7 @@ pub async fn sso_domain_exchange(
                     created_at: chrono::Utc::now().to_rfc3339(),
                     expires_at: chrono::Utc::now().timestamp()
                         + crate::types::DOMAIN_SESSION_TTL_SECS,
+                    security_token: security_token.clone(),
                 },
             );
             if let Some(entry) = state
@@ -391,6 +396,7 @@ pub async fn sso_domain_exchange(
             return Ok(Json(json!({
                 "status": "success",
                 "token": session_token,
+                "security_token": security_token,
                 "domain": domain,
                 "email": email,
                 "impersonated": true,

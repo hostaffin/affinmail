@@ -3,6 +3,17 @@
 
 const BASE = '/api/v1';
 const TOKEN_KEY = 'affinmail_admin_token';
+const SECURITY_TOKEN_KEY = 'affinmail_security_token';
+
+export function getSecurityToken(): string | null {
+  try { return sessionStorage.getItem(SECURITY_TOKEN_KEY); } catch { return null; }
+}
+export function setSecurityToken(token: string | null): void {
+  try {
+    if (token) sessionStorage.setItem(SECURITY_TOKEN_KEY, token);
+    else sessionStorage.removeItem(SECURITY_TOKEN_KEY);
+  } catch { /* sessionStorage unavailable */ }
+}
 
 export function getToken(): string | null {
   try {
@@ -18,6 +29,7 @@ export function setToken(token: string): void {
 
 export function clearToken(): void {
   sessionStorage.removeItem(TOKEN_KEY);
+  setSecurityToken(null);
 }
 
 interface FetchOpts {
@@ -53,6 +65,9 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOpts = {}):
     method: opts.method ?? 'GET',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(getSecurityToken()
+        ? { 'X-AffinMail-Security-Token': getSecurityToken() as string }
+        : {}),
       ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -319,8 +334,13 @@ export async function adminLogin(
   if (!res.ok || payload?.status === 'error') {
     throw new Error(apiErrorMessage(payload, res.status));
   }
-  const data = (payload.data ?? payload) as { token: string; username: string };
+  const data = (payload.data ?? payload) as {
+    token: string;
+    security_token?: string;
+    username: string;
+  };
   setToken(data.token);
+  setSecurityToken(data.security_token ?? null);
   return data;
 }
 

@@ -693,6 +693,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var token = function () { return sessionStorage.getItem('aff_dom_token') || ''; };
+  var secToken = function () { return sessionStorage.getItem('aff_dom_security_token') || ''; };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -704,6 +705,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     opts = opts || {};
     var headers = { 'Content-Type': 'application/json' };
     if (token()) headers.Authorization = 'Bearer ' + token();
+    if (secToken()) headers['X-AffinMail-Security-Token'] = secToken();
     if (opts.headers) for (var k in opts.headers) headers[k] = opts.headers[k];
     var r = await fetch('/api/v1' + path, Object.assign({}, opts, { headers: headers }));
     var body = await r.json().catch(function () { return {}; });
@@ -745,15 +747,22 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys', 'dkim', 'branding'];
 
   var VIEW_PATHS = { overview: '/overview', mailboxes: '/mailboxes', aliases: '/aliases', keys: '/api-keys', dkim: '/dkim', branding: '/branding' };
+  function cpsessFromPath() {
+    var m = location.pathname.match(/^\/cpsess([0-9a-f]{16,64})(?=\/|$)/);
+    return m ? m[1] : null;
+  }
+  function viewPath(name) {
+    return (secToken() ? '/cpsess' + secToken() : '') + VIEW_PATHS[name];
+  }
   function viewFromPath() {
-    var path = location.pathname.replace(/\/+$/, '') || '/overview';
+    var path = location.pathname.replace(/^\/cpsess[0-9a-f]{16,64}/, '').replace(/\/+$/, '') || '/overview';
     for (var k in VIEW_PATHS) if (VIEW_PATHS[k] === path) return k;
     return 'overview';
   }
   function showView(name, push) {
     if (VIEWS.indexOf(name) < 0) name = 'overview';
-    if (push !== false && location.pathname !== VIEW_PATHS[name]) {
-      history.pushState(null, '', VIEW_PATHS[name]);
+    if (push !== false && location.pathname !== viewPath(name)) {
+      history.pushState(null, '', viewPath(name));
     }
     document.title = name === 'overview'
       ? 'Workspace Admin \u00b7 AffinMail'
@@ -1083,10 +1092,12 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       var loginPassword = $('loginPassword').value;
       var r = await api('/domain/login', { method: 'POST', body: JSON.stringify({ email: loginEmail, password: loginPassword }) });
       sessionStorage.setItem('aff_dom_token', r.token);
+      if (r.security_token) sessionStorage.setItem('aff_dom_security_token', r.security_token);
       await storePasswordCredential(loginEmail, loginPassword);
       $('loginView').classList.add('hidden');
       document.getElementById('panelView').classList.remove('hidden');
       showView(viewFromPath(), false);
+      history.replaceState(null, '', viewPath(viewFromPath()));
       await loadAll();
     } catch (err) {
       $('loginForm').classList.add('has-error');
@@ -1101,13 +1112,15 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   $('logoutBtn').addEventListener('click', async function () {
     try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
     sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_security_token');
     sessionStorage.removeItem('aff_dom_sso_admin');
-    location.reload();
+    location.replace('/overview');
   });
 
   $('ssoExit').addEventListener('click', async function () {
     try { await api('/domain/logout', { method: 'POST' }); } catch (e) {}
     sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_security_token');
     sessionStorage.removeItem('aff_dom_sso_admin');
     location.replace('/');
   });
@@ -1182,6 +1195,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     var body = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error((body && body.error && body.error.message) || ('HTTP ' + r.status));
     sessionStorage.setItem('aff_dom_token', body.token);
+    if (body.security_token) sessionStorage.setItem('aff_dom_security_token', body.security_token);
     sessionStorage.setItem('aff_dom_sso_admin', body.email || body.domain || 'admin');
     // Strip the one-time token so a refresh cannot replay it.
     history.replaceState(null, '', location.pathname);
@@ -1191,13 +1205,23 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     try { await exchangeDomainSso(); }
     catch (e) { setMsg('loginMsg', e.message || 'SSO sign-in failed', false); }
     if (!token()) return;
+    var urlTok = cpsessFromPath();
+    if (urlTok && secToken() && urlTok !== secToken()) {
+      sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_security_token');
+      sessionStorage.removeItem('aff_dom_security_token');
+      history.replaceState(null, '', '/overview');
+      return;
+    }
     $('loginView').classList.add('hidden');
     document.getElementById('panelView').classList.remove('hidden');
     showView(viewFromPath(), false);
+    history.replaceState(null, '', viewPath(viewFromPath()));
     var ssoEmail = sessionStorage.getItem('aff_dom_sso_admin');
     if (ssoEmail) setSsoBanner(ssoEmail);
     loadAll().catch(function () {
       sessionStorage.removeItem('aff_dom_token');
+    sessionStorage.removeItem('aff_dom_security_token');
       sessionStorage.removeItem('aff_dom_sso_admin');
       location.reload();
     });
