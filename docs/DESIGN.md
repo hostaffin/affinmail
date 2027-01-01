@@ -371,7 +371,7 @@ Same system, three labels. Identity comes from words, not from different colours
 
 - Every surface ships the AffinMail favicon: SVG first (`/favicon.svg`, same blue A/envelope geometry as the logo), PNG fallback, ICO where supported, apple-touch-icon. Workspace Admin (2083) serves its own copies from `webmail/domain-panel/` because Caddy roots that port there, not in `dist`.
 - Branding is per organization (per domain), Google Workspace style. Workspace Admin → Branding sets brand name (max 80 chars), logo (PNG/JPG/SVG, max 512 KB), favicon (PNG/JPG/SVG/ICO, max 512 KB) and footer text (max 300 chars). Empty fields keep AffinMail defaults; Reset removes the custom row entirely.
-- Applied in webmail only after login (the domain is unknown before): header logo + brand name replace the AffinMail lockup, document title becomes the brand name, favicon swaps dynamically, footer text sits at the sidebar bottom above storage. Login pages always show AffinMail.
+- Applied in webmail only after login (the domain is unknown before): header logo + brand name replace the AffinMail lockup, document title becomes "<brand> · Webmail", favicon swaps dynamically, footer text sits at the sidebar bottom above storage. Login pages always show AffinMail.
 - Uploads are validated server-side (type, magic bytes, size, SVG script/event-handler rejection) and stored as data URLs in `domain_branding`; a domain session can only read/write its own row, and a webmail user can only read their own domain's row.
 - Preview before save: logo/favicon previews plus a header/footer preview bar in Workspace Admin, using the same tokens, type scale and motion as every other card.
 
@@ -382,3 +382,11 @@ Same system, three labels. Identity comes from words, not from different colours
 - Every login form is a real `<form method="post">` with a `type="submit"` button. The identity field uses `name="username"` + `autocomplete="username"` (even when the identity is an email address), and the password field uses `name="password"` + `autocomplete="current-password"`.
 - SPA sign-in (`preventDefault`, no page navigation) often never triggers Chrome's "Save password?" prompt by itself. After a successful login each surface therefore calls the Credential Management API (`navigator.credentials.store(new PasswordCredential({ id, password, name }))`), feature-detected and silent on failure or unsupported browsers. The prompt must appear before the panel replaces the login view, so the store call is awaited.
 - Never log, persist or transmit the password anywhere else for this; the credential goes only to the browser's own password manager.
+
+---
+
+## 13. Tab titles, node identity and routing
+
+- Only Server Admin identifies the node, WHM-style: tab title `[<hostname-first-label>] Server Admin · AffinMail` (e.g. `[s] Server Admin · AffinMail`), sidebar shows the full hostname with 1-minute load, and Overview carries a Server card (hostname, CPU, uptime, load 1/5/15, memory, disk; refreshes every 30s). Server info comes from the admin-authenticated `GET /api/v1/admin/server-info` only — never a public endpoint.
+- Workspace Admin and webmail never show the hostname (clients do not need it). Their titles stay normal/branding-customized: `Workspace Admin · AffinMail` (section views `<Section> · Workspace Admin`), webmail `Webmail · AffinMail` or `<brand> · Webmail` when organization branding is set.
+- Every section is a real URL in all three surfaces: Server Admin `/overview`, `/domains`, `/mailboxes`, …; Workspace Admin `/overview`, `/mailboxes`, `/aliases`, `/api-keys`, `/dkim`, `/branding`; webmail folder/page paths (`/inbox`, `/settings`, …). Page switches push history, back/forward works, refresh and deep links open the same section (Caddy SPA fallback on every port).

@@ -103,3 +103,106 @@ pub async fn storage_status(State(state): State<AppState>) -> impl IntoResponse 
         "backup_storage_healthy": true
     }))
 }
+
+/// First label of a hostname (`s.dev.com` -> `s`); IPs stay whole.
+pub fn hostname_label(hostname: &str) -> String {
+    let h = hostname.trim();
+    if h.parse::<std::net::IpAddr>().is_ok() {
+        return h.to_string();
+    }
+    h.split('.').next().unwrap_or(h).to_string()
+}
+
+fn system_hostname() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .map(|s| s.trim().to_string())
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| std::env::var("HOSTNAME").ok().filter(|s| !s.is_empty()))
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+pub fn parse_loadavg(text: &str) -> [f64; 3] {
+    let mut it = text.split_whitespace();
+    let mut next = || it.next().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    [next(), next(), next()]
+}
+
+pub fn parse_meminfo(text: &str) -> (u64, u64) {
+    // Returns (used_bytes, total_bytes) from MemTotal/MemAvailable (kB).
+    let get = |key: &str| -> u64 {
+        text.lines()
+            .find(|l| l.starts_with(key))
+            .and_then(|l| l.split_whitespace().nth(1))
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+            * 1024
+    };
+    let total = get("MemTotal:");
+    let available = get("MemAvailable:");
+    (total.saturating_sub(available), total)
+}
+
+fn disk_usage() -> (u64, u64) {
+    // (used,total) bytes for / via df -kP; zeros if unavailable.
+    let out = std::process::Command::new("df").args(["-kP", "/"]).output();
+    if let Ok(out) = out {
+        let text = String::from_utf8_lossy(&out.stdout);
+        if let Some(line) = text.lines().nth(1) {
+            let cols: Vec<&str> = line.split_whitespace().collect();
+            if cols.len() >= 3 {
+                let total = cols[1].parse::<u64>().unwrap_or(0) * 1024;
+                let used = cols[2].parse::<u64>().unwrap_or(0) * 1024;
+                return (used, total);
+            }
+        }
+    }
+    (0, 0)
+}
+
+/// GET /api/v1/admin/server-info — admin-authenticated node identity and
+/// load (WHM-style). Behind auth_guard; never public, and domain/webmail
+/// sessions cannot reach it (guard only passes admin sessions here).
+pub async fn server_info() -> impl IntoResponse {
+    let hostname = system_hostname();
+    let load = parse_loadavg(&std::fs::read_to_string("/proc/loadavg").unwrap_or_default());
+    let uptime_seconds = std::fs::read_to_string("/proc/uptime")
+        .ok()
+        .and_then(|t| t.split_whitespace().next().and_then(|v| v.parse::<f64>().ok()))
+        .unwrap_or(0.0) as u64;
+    let cpu_count = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0);
+    let (mem_used, mem_total) = parse_meminfo(&std::fs::read_to_string("/proc/meminfo").unwrap_or_default());
+    let (disk_used, disk_total) = disk_usage();
+    Json(json!({
+        "hostname": hostname,
+        "hostname_label": hostname_label(&hostname),
+        "load": { "one": load[0], "five": load[1], "fifteen": load[2] },
+        "uptime_seconds": uptime_seconds,
+        "cpu_count": cpu_count,
+        "memory": { "used_bytes": mem_used, "total_bytes": mem_total },
+        "disk": { "used_bytes": disk_used, "total_bytes": disk_total },
+        "version": env!("CARGO_PKG_VERSION"),
+    }))
+}
+
+#[cfg(test)]
+mod server_info_tests {
+    use super::*;
+    #[test]
+    fn label_first_segment() {
+        assert_eq!(hostname_label("s.dev.com"), "s");
+        assert_eq!(hostname_label("node1"), "node1");
+        assert_eq!(hostname_label("103.161.47.14"), "103.161.47.14");
+    }
+    #[test]
+    fn loadavg_parses() {
+        assert_eq!(parse_loadavg("0.42 0.35 0.28 1/234 5678"), [0.42, 0.35, 0.28]);
+        assert_eq!(parse_loadavg(""), [0.0, 0.0, 0.0]);
+    }
+    #[test]
+    fn meminfo_parses() {
+        let (used, total) = parse_meminfo("MemTotal:       8192000 kB\nMemAvailable:   4096000 kB\n");
+        assert_eq!(total, 8192000 * 1024);
+        assert_eq!(used, 4096000 * 1024);
+    }
+}

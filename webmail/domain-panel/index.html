@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>AffinMail — Workspace Admin</title>
+<title>Workspace Admin · AffinMail</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/favicon.png">
@@ -744,8 +744,20 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
   };
   var VIEWS = ['overview', 'mailboxes', 'aliases', 'keys', 'dkim', 'branding'];
 
-  function showView(name) {
+  var VIEW_PATHS = { overview: '/overview', mailboxes: '/mailboxes', aliases: '/aliases', keys: '/api-keys', dkim: '/dkim', branding: '/branding' };
+  function viewFromPath() {
+    var path = location.pathname.replace(/\/+$/, '') || '/overview';
+    for (var k in VIEW_PATHS) if (VIEW_PATHS[k] === path) return k;
+    return 'overview';
+  }
+  function showView(name, push) {
     if (VIEWS.indexOf(name) < 0) name = 'overview';
+    if (push !== false && location.pathname !== VIEW_PATHS[name]) {
+      history.pushState(null, '', VIEW_PATHS[name]);
+    }
+    document.title = name === 'overview'
+      ? 'Workspace Admin \u00b7 AffinMail'
+      : TITLES[name][0] + ' \u00b7 Workspace Admin';
     VIEWS.forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== name); });
     Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) {
       b.classList.toggle('active', b.dataset.view === name);
@@ -764,6 +776,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     document.body.style.overflow = '';
     if ($('menuBtn')) $('menuBtn').setAttribute('aria-expanded', 'false');
   }
+  window.addEventListener('popstate', function () { showView(viewFromPath(), false); });
   document.addEventListener('click', function (e) {
     var nav = e.target.closest('[data-view]');
     if (nav) { showView(nav.dataset.view); return; }
@@ -1073,6 +1086,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
       await storePasswordCredential(loginEmail, loginPassword);
       $('loginView').classList.add('hidden');
       document.getElementById('panelView').classList.remove('hidden');
+      showView(viewFromPath(), false);
       await loadAll();
     } catch (err) {
       $('loginForm').classList.add('has-error');
@@ -1179,6 +1193,7 @@ code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:#fff;border:1p
     if (!token()) return;
     $('loginView').classList.add('hidden');
     document.getElementById('panelView').classList.remove('hidden');
+    showView(viewFromPath(), false);
     var ssoEmail = sessionStorage.getItem('aff_dom_sso_admin');
     if (ssoEmail) setSsoBanner(ssoEmail);
     loadAll().catch(function () {

@@ -50,7 +50,7 @@ export async function fetchBranding(): Promise<Branding> {
 
 /** Apply title + favicon for the signed-in organization; defaults restore. */
 export function applyBrandingToDocument(b: Branding): void {
-  document.title = b.effective_name;
+  document.title = b.is_custom ? `${b.effective_name} \u00b7 Webmail` : 'Webmail \u00b7 AffinMail';
   const href = b.favicon ?? '/favicon.svg';
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-branding]');
   if (!link) {

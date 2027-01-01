@@ -64,6 +64,15 @@ import {
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
 import { storePasswordCredential } from '../lib/credentialStore';
+import { adminPathForTab, adminTabFromPath } from '../lib/adminRoute';
+import {
+  type ServerInfo,
+  formatBytes,
+  formatUptime,
+  getServerInfo,
+  hostnameLabel,
+  serverAdminTitle,
+} from '../lib/serverInfo';
 import {
   type Domain,
   type Mailbox,
@@ -711,7 +720,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onSwitchToWebmail,
   onNotify,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [activeTab, setActiveTabState] = useState<AdminTab>(
+    () => adminTabFromPath(window.location.pathname) as AdminTab,
+  );
+  // Section switches are real URLs (deep-link, refresh, back/forward).
+  const setActiveTab = useCallback((tab: AdminTab) => {
+    setActiveTabState(tab);
+    const path = adminPathForTab(tab);
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+  }, []);
+  useEffect(() => {
+    const onPop = () =>
+      setActiveTabState(adminTabFromPath(window.location.pathname) as AdminTab);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const { locale, setLocale, t } = useI18n();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -740,6 +765,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Auth gate
   const [authed, setAuthed] = useState(() => !!getToken());
+  const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
+  // WHM-style tab title: [node] Server Admin · AffinMail. Before login the
+  // URL host label stands in; after login the real server hostname wins.
+  useEffect(() => {
+    document.title = serverAdminTitle(
+      serverInfo?.hostnameLabel ?? hostnameLabel(window.location.hostname),
+    );
+  }, [serverInfo]);
+  useEffect(() => {
+    if (!authed) return;
+    let cancelled = false;
+    const load = () =>
+      getServerInfo()
+        .then((info) => { if (!cancelled && info) setServerInfo(info); })
+        .catch(() => { /* card simply stays hidden */ });
+    void load();
+    const id = window.setInterval(load, 30000);
+    return () => { cancelled = true; window.clearInterval(id); };
+  }, [authed]);
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
@@ -2181,8 +2225,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <AffinMailLogo variant="icon" size="sm" />
         <div className="min-w-0">
           <p className="truncate text-[14px] font-semibold leading-tight text-[#101828] dark:text-white">AffinMail</p>
-          <p className="text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
-            {t('adminConsole')}
+          <p className="truncate text-[12px] font-medium text-[#667085] dark:text-[#8A94A6]">
+            {serverInfo
+              ? `${serverInfo.hostname} · load ${serverInfo.load.one.toFixed(2)}`
+              : t('adminConsole')}
           </p>
         </div>
         <button
@@ -2498,6 +2544,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   ))}
                 </div>
+
+                {serverInfo && (
+                  <div className={`${PANEL} p-5`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <SectionTitle>Server</SectionTitle>
+                        <p className={`mt-1 text-[12px] ${MUTED}`}>
+                          {serverInfo.hostname} · {serverInfo.cpuCount} CPU · up {formatUptime(serverInfo.uptimeSeconds)}
+                          {serverInfo.version ? ` · v${serverInfo.version}` : ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[26px] font-semibold leading-none tabular-nums text-[#101828] dark:text-white">
+                          {serverInfo.load.one.toFixed(2)}
+                        </div>
+                        <div className={`mt-1.5 text-[12px] ${MUTED}`}>
+                          load 1m · {serverInfo.load.five.toFixed(2)} 5m · {serverInfo.load.fifteen.toFixed(2)} 15m
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
+                      {[
+                        { label: 'Memory', used: serverInfo.memory.usedBytes, total: serverInfo.memory.totalBytes },
+                        { label: 'Disk', used: serverInfo.disk.usedBytes, total: serverInfo.disk.totalBytes },
+                      ].map((r) => {
+                        const pct = r.total > 0 ? Math.min(100, Math.round((r.used / r.total) * 100)) : 0;
+                        return (
+                          <div key={r.label}>
+                            <div className="flex items-center justify-between text-[12px]">
+                              <span className={MUTED}>{r.label}</span>
+                              <span className="tabular-nums text-[#101828] dark:text-white">
+                                {formatBytes(r.used)} / {formatBytes(r.total)} · {pct}%
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EAECF0] dark:bg-white/10">
+                              <div
+                                className="h-full rounded-full bg-[#0B57D0] transition-[width] duration-300"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Charts: mail flow, delivery rate, reputation, queue history, service status */}
                 {(() => {
