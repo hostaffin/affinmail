@@ -372,9 +372,14 @@ const webmailBase = () =>
   `${window.location.protocol}//${window.location.hostname}`;
 
 function absoluteWebmail(loginUrl?: string, fallbackToken?: string): string {
-  if (loginUrl) return `${webmailBase()}${loginUrl}`;
-  if (fallbackToken) return `${webmailBase()}/sso?token=${fallbackToken}`;
-  return '';
+  if (!loginUrl) {
+    if (fallbackToken) return `${webmailBase()}/sso#token=${fallbackToken}`;
+    return '';
+  }
+  // Token lives in the fragment so it is never sent to the server (no access-log or
+  // referer leakage). Append it to any existing fragment/query string.
+  const sep = loginUrl.includes('#') ? '&' : '#';
+  return `${webmailBase()}${loginUrl}${sep}token=${fallbackToken ?? ''}`;
 }
 
 /** Mint a one-time SSO link that opens the webmail as the given mailbox. */
@@ -392,7 +397,7 @@ export const createDomainSsoLink = async (domain: string) => {
     '/auth/sso-domain-token',
     { method: 'POST', body: { domain } }
   );
-  const path = r.login_url ?? (r.token ? `/?sso_token=${r.token}` : '');
+  const path = r.login_url ?? (r.token ? `/#sso_token=${r.token}` : '');
   return { ssoUrl: `${window.location.protocol}//${window.location.hostname}:2083${path}` };
 };
 
