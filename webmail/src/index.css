@@ -601,3 +601,9 @@ img, svg { max-width: 100%; }
   .adm-root button, .adm-root [role='button'] { min-height: 40px; }
   .adm-root input, .adm-root select, .adm-root textarea { min-height: 40px; }
 }
+
+/* audit11-touch: 40px targets on small screens */
+@media (max-width: 767px) {
+  button { min-height: 40px; }
+  footer a, .login-foot a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; }
+}

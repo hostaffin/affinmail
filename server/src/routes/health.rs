@@ -89,16 +89,33 @@ pub async fn stats_overview(
 }
 
 pub async fn storage_status(State(state): State<AppState>) -> impl IntoResponse {
-    let mboxes = state.mailboxes.read().unwrap();
-    let total_used: i64 = mboxes.values().map(|m| m.quota_used_mb).sum();
-    let total_limit: i64 = mboxes.values().map(|m| m.quota_limit_mb).sum();
-
+    // Actual usage in bytes from mail_users: quota_used_mb is integer MB, so
+    // summing it reported a false 0 for every mailbox under 1 MB.
+    let (used_bytes, limit_bytes) = match crate::provision_db::connect_db().await {
+        Ok(client) => {
+            let _ = crate::provision_db::sync_mailbox_usage(&client).await;
+            match client.query_one(
+                "SELECT coalesce(sum((case when quota_used_bytes > 0 then quota_used_bytes else quota_used_mb * 1048576 end)),0)::bigint, coalesce(sum(quota_mb),0)::bigint FROM mail_users",
+                &[],
+            ).await {
+                Ok(r) => (r.get::<_, i64>(0), r.get::<_, i64>(1) * 1_048_576),
+                Err(_) => (0, 0),
+            }
+        }
+        Err(_) => {
+            let mboxes = state.mailboxes.read().unwrap();
+            (mboxes.values().map(|m| m.quota_used_mb * 1_048_576).sum(),
+             mboxes.values().map(|m| m.quota_limit_mb * 1_048_576).sum())
+        }
+    };
     Json(json!({
         "status": "ok",
         "tier": "nvme_local",
-        "storage_used_mb": total_used,
-        "storage_limit_mb": total_limit,
-        "percentage_used": if total_limit > 0 { (total_used as f64 / total_limit as f64) * 100.0 } else { 0.0 },
+        "storage_used_bytes": used_bytes,
+        "storage_limit_bytes": limit_bytes,
+        "storage_used_mb": used_bytes / 1_048_576,
+        "storage_limit_mb": limit_bytes / 1_048_576,
+        "percentage_used": if limit_bytes > 0 { (used_bytes as f64 / limit_bytes as f64) * 100.0 } else { 0.0 },
         "s3_mirror_enabled": false,
         "backup_storage_healthy": true
     }))

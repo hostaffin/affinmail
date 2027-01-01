@@ -306,15 +306,15 @@ export const getStorage = async (): Promise<StorageStatus> => {
   // Backend reports mailbox quota totals in MB (storage_used_mb/limit_mb);
   // adapt to the byte shape the panel renders so it never shows a false 0 B.
   const raw = await apiFetch<Record<string, unknown>>('/storage');
-  const usedMb = Number(raw.storage_used_mb ?? 0);
-  const limitMb = Number(raw.storage_limit_mb ?? 0);
   const MB = 1024 * 1024;
+  const usedBytes = Number(raw.storage_used_bytes ?? Number(raw.storage_used_mb ?? 0) * MB);
+  const limitBytes = Number(raw.storage_limit_bytes ?? Number(raw.storage_limit_mb ?? 0) * MB);
   return {
     storage_type: typeof raw.tier === 'string' ? raw.tier : 'maildir',
     local_path: '',
-    used_bytes: usedMb * MB,
-    total_bytes: limitMb * MB,
-    free_bytes: Math.max(0, limitMb - usedMb) * MB,
+    used_bytes: usedBytes,
+    total_bytes: limitBytes,
+    free_bytes: Math.max(0, limitBytes - usedBytes),
   };
 };
 
