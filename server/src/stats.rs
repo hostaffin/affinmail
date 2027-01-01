@@ -1327,13 +1327,14 @@ pub async fn admin_stats(state: &AppState) -> Value {
     }
 
     // --- storage by domain / top mailboxes ------------------------------
-    // Use mail_domains + mail_users (same source as domain panel plan_usage)
-    // so both panels show consistent allocated-quota numbers.
+    // Actual usage only: mail_users.quota_used_bytes (quota_used_mb as the
+    // MB-granularity fallback), never the allocated quota_mb sum.
+    let _ = crate::provision_db::sync_mailbox_usage(&pg).await;
     let mut by_domain: Vec<Value> = Vec::new();
     if let Ok(rows) = pg
         .query(
             "SELECT md.domain, count(mu.id)::bigint,
-                    coalesce(sum(mu.quota_mb), 0)::bigint * 1048576 as used_bytes,
+                    coalesce(sum((case when mu.quota_used_bytes > 0 then mu.quota_used_bytes else mu.quota_used_mb * 1048576 end)), 0)::bigint as used_bytes,
                     md.disk_quota_mb::bigint
              FROM mail_domains md LEFT JOIN mail_users mu ON mu.domain_id = md.id
              GROUP BY md.domain, md.disk_quota_mb ORDER BY 3 DESC",
@@ -1353,9 +1354,11 @@ pub async fn admin_stats(state: &AppState) -> Value {
     let mut top_mailboxes: Vec<Value> = Vec::new();
     if let Ok(rows) = pg
         .query(
-            "SELECT m.email, d.domain_name, m.quota_used_bytes::bigint, m.quota_limit_mb::bigint
-             FROM mailboxes m JOIN domains d ON d.id = m.domain_id
-             ORDER BY m.quota_used_bytes DESC LIMIT 8",
+            "SELECT mu.email, md.domain,
+                    (case when mu.quota_used_bytes > 0 then mu.quota_used_bytes else mu.quota_used_mb * 1048576 end)::bigint,
+                    mu.quota_mb::bigint
+             FROM mail_users mu JOIN mail_domains md ON md.id = mu.domain_id
+             ORDER BY 3 DESC LIMIT 8",
             &[],
         )
         .await

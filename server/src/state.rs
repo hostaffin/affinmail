@@ -186,9 +186,11 @@ impl AppState {
                 max_mailboxes: 100,
                 max_attachment_size_mb: 100,
                 disk_quota_mb: 204800,
-                dkim_selector: "affinmail".to_string(),
-                dkim_public_key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0DemoPublicKey...".to_string(),
-                dkim_private_key: "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0Demo...".to_string(),
+                // No demo DKIM seed: empty until a real key is generated
+                // and stored (provision_db::ensure_domain_dkim).
+                dkim_selector: "affin".to_string(),
+                dkim_public_key: String::new(),
+                dkim_private_key: String::new(),
                 catch_all_mailbox_id: None,
                 hourly_send_limit: 2000,
                 daily_send_limit: 10000,
@@ -213,7 +215,7 @@ impl AppState {
                 email: "alex.mercer@affinmail.local".to_string(),
                 display_name: "Alex Mercer".to_string(),
                 quota_limit_mb: 10240,
-                quota_used_mb: 2048,
+                quota_used_mb: 0,
                 hourly_rate_limit: 500,
                 is_active: true,
                 is_suspended: false,

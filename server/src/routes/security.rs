@@ -188,26 +188,33 @@ pub async fn dkim_overview(State(_state): State<AppState>) -> impl IntoResponse 
         stalwart_ok = false;
     }
 
-    // PostgreSQL mirror is DEMO data — flagged as such, never live truth.
+    // PostgreSQL `domains.dkim_*` holds the stored real keypair per domain
+    // (mirrored from / generated into the Rspamd `affin` key file). Rows
+    // whose public key is still a placeholder are flagged, never presented
+    // as live. Private keys are never selected here.
     let mirror_note;
     let mut mirror: Vec<Value> = Vec::new();
     if let Some(pg) = crate::stats::pg_connect().await {
         match pg
             .query(
-                "SELECT domain_name, dkim_selector, left(dkim_public_key, 40) FROM domains WHERE is_active = true OR is_active IS NULL",
+                "SELECT domain_name, dkim_selector, dkim_public_key FROM domains WHERE is_active = true OR is_active IS NULL",
                 &[],
             )
             .await
         {
             Ok(rows) => {
                 for r in rows {
+                    let public_key: String = r.try_get(2).unwrap_or_default();
+                    let placeholder =
+                        crate::provision_db::dkim_key_is_placeholder(&public_key);
                     mirror.push(json!({
                         "domain": r.get::<_, String>(0),
-                        "selector": r.get::<_, String>(1),
-                        "publicKeyPreview": r.get::<_, String>(2),
+                        "selector": r.try_get::<_, String>(1).unwrap_or_default(),
+                        "publicKeyPreview": public_key.chars().take(40).collect::<String>(),
+                        "placeholder": placeholder,
                     }));
                 }
-                mirror_note = "PostgreSQL domains.dkim_* columns hold DEMO/placeholder keys — Stalwart (above) is the live signing source".to_string();
+                mirror_note = "Stored DKIM keys from PostgreSQL domains.dkim_* (Rspamd affin selector). Placeholder rows are flagged and must be regenerated via the domain DNS endpoint.".to_string();
             }
             Err(e) => mirror_note = format!("PostgreSQL mirror unavailable: {e}"),
         }

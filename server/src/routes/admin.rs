@@ -111,6 +111,34 @@ fn find_domain<'a>(domains: &'a std::collections::HashMap<String, Domain>, id: &
         .find(|d| d.id == id || d.domain_name.eq_ignore_ascii_case(id))
 }
 
+/// Resolve a domain row from the DB by `dom_<id>` or name.
+async fn resolve_db_domain(
+    client: &tokio_postgres::Client,
+    id: &str,
+) -> Result<Option<crate::provision_db::Domain>, (StatusCode, Json<ErrorResponse>)> {
+    let db_id = id.strip_prefix("dom_").and_then(|v| v.parse::<i32>().ok());
+    let row = if let Some(did) = db_id {
+        crate::provision_db::get_domain_by_id(client, did).await
+    } else {
+        crate::provision_db::get_domain_by_name(client, id).await
+    };
+    row.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+        )
+    })
+}
+
+async fn db_client() -> Result<tokio_postgres::Client, (StatusCode, Json<ErrorResponse>)> {
+    crate::provision_db::connect_db().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+        )
+    })
+}
+
 /// The live Stalwart DKIM signature for a domain (selector + public key +
 /// DNS TXT record). Returns None when Stalwart is unreachable.
 async fn live_dkim(domain: &str) -> Option<Value> {
@@ -229,6 +257,15 @@ pub async fn create_domain(
         }
         // The affin selector MUST appear in the advertised DNS records so the
         // panel can hand the customer the record Rspamd will actually validate.
+        // Persist the real keypair (selector `affin` = live Rspamd selector)
+        // so the DNS endpoint serves the stored public key, never a demo.
+        if let Err(e) = crate::provision_db::upsert_domain_dkim(
+            &client, &name, "affin", &key.public_key, &key.private_key_pem,
+        )
+        .await
+        {
+            eprintln!("WARNING: failed to store DKIM key for {}: {}", name, e);
+        }
         let public_key = key.public_key.clone();
         let mut dns_records = key.dns_records;
         dns_records.push(json!({
@@ -236,7 +273,9 @@ pub async fn create_domain(
             "host": format!("affin._domainkey.{}", name),
             "value": crate::security_keys::dkim_dns_record(&public_key),
         }));
-        let dom = created.to_api();
+        let mut dom = created.to_api();
+        dom.dkim_selector = "affin".to_string();
+        dom.dkim_public_key = public_key.clone();
         // Every domain must have an owner login. Create it in the same
         // request; on failure roll the domain back so no orphan is left.
         let owner = match crate::domain_panel::ensure_owner(
@@ -483,6 +522,41 @@ pub async fn get_domain_dns(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
+        };
+        // Real stored key; generated+stored only when missing/placeholder.
+        let (selector, public_key) =
+            crate::provision_db::ensure_domain_dkim(&client, &row.domain)
+                .await
+                .map_err(|e| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+                    )
+                })?;
+        let records = vec![
+            json!({ "type": "MX", "host": "@", "value": format!("mail.{}", row.domain), "priority": 10 }),
+            json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", crate::stats::SERVER_IP) }),
+            json!({
+                "type": "TXT",
+                "host": format!("{}._domainkey.{}", selector, row.domain),
+                "value": crate::security_keys::dkim_dns_record(&public_key),
+                "selector": selector,
+                "source": "stored",
+            }),
+            json!({ "type": "TXT", "host": "_dmarc", "value": format!("v=DMARC1; p=quarantine; rua=mailto:postmaster@{}", row.domain) }),
+            json!({ "type": "CNAME", "host": "autodiscover", "value": format!("mail.{}", row.domain) }),
+            json!({ "type": "CNAME", "host": "autoconfig", "value": format!("mail.{}", row.domain) }),
+        ];
+        return Ok(Json(json!({
+            "domain": row.domain,
+            "records": records,
+            "note": "Publish these records at your DNS provider. No DNS API is connected, so records cannot be pushed automatically (F-065 prerequisite).",
+        })));
+    }
     let dom = {
         let domains = state.domains.read().unwrap();
         find_domain(&domains, &id).cloned()
@@ -514,7 +588,7 @@ pub async fn get_domain_dns(
                 "source": "stalwart",
             }),
         );
-    } else if !d.dkim_public_key.is_empty() {
+    } else if !crate::provision_db::dkim_key_is_placeholder(&d.dkim_public_key) {
         records.insert(
             2,
             json!({
@@ -538,17 +612,35 @@ pub async fn get_domain_deliverability(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let dom = {
-        let domains = state.domains.read().unwrap();
-        find_domain(&domains, &id).cloned()
+    let (dm, catch_all, stored_dkim) = if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
+        };
+        let dkim = if crate::provision_db::dkim_key_is_placeholder(&row.dkim_public_key) {
+            None
+        } else {
+            Some((row.dkim_selector.clone(), row.dkim_public_key.clone()))
+        };
+        (row.domain.clone(), row.catch_all_mailbox_id.clone(), dkim)
+    } else {
+        let dom = {
+            let domains = state.domains.read().unwrap();
+            find_domain(&domains, &id).cloned()
+        };
+        let Some(d) = dom else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse::new(404, "Domain not found")),
+            ));
+        };
+        let dkim = if crate::provision_db::dkim_key_is_placeholder(&d.dkim_public_key) {
+            None
+        } else {
+            Some((d.dkim_selector.clone(), d.dkim_public_key.clone()))
+        };
+        (d.domain_name.clone(), d.catch_all_mailbox_id.clone(), dkim)
     };
-    let Some(d) = dom else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Domain not found")),
-        ));
-    };
-    let dm = d.domain_name.clone();
 
     // --- MX: real lookup, must point at our mail host ---
     let mx = crate::routes::security::dns_query_pub(&format!("{}.", dm), "MX").await;
@@ -588,8 +680,16 @@ pub async fn get_domain_deliverability(
         "expectedIp": crate::stats::SERVER_IP,
     });
 
-    // --- DKIM: live selector from Stalwart, verify published TXT matches ---
-    let dk = live_dkim(&dm).await;
+    // --- DKIM: stored real key first, Stalwart as fallback ---
+    let dk = match &stored_dkim {
+        Some((selector, public_key)) => Some(json!({
+            "selector": selector,
+            "publicKey": public_key,
+            "dnsHost": format!("{}._domainkey.{}", selector, dm),
+            "source": "stored",
+        })),
+        None => live_dkim(&dm).await,
+    };
     let dkim_status = match &dk {
         None => "unknown",
         Some(k) => {
@@ -609,7 +709,7 @@ pub async fn get_domain_deliverability(
         "status": dkim_status,
         "selector": dk.as_ref().map(|k| k["selector"].clone()).unwrap_or(Value::Null),
         "dnsHost": dk.as_ref().map(|k| k["dnsHost"].clone()).unwrap_or(Value::Null),
-        "source": if dk.is_some() { "stalwart" } else { "unavailable" },
+        "source": dk.as_ref().and_then(|k| k["source"].as_str()).unwrap_or("unavailable"),
     });
 
     // --- DMARC ---
@@ -683,7 +783,7 @@ pub async fn get_domain_deliverability(
         "domain": dm,
         "deliverability_score": score,
         "checks": checks,
-        "catchAllAddress": d.catch_all_mailbox_id,
+        "catchAllAddress": catch_all,
         "note": "MX/SPF/DKIM/DMARC/PTR/CNAME checks are live DNS lookups. 'unknown' means the resolver could not be reached — no result is invented.",
     })))
 }
@@ -694,6 +794,58 @@ pub async fn put_domain_catch_all(
     Path(id): Path<String>,
     Json(payload): Json<CatchAllPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
+        };
+        // Resolve target: empty/null disables; mb_<id> or an email that must
+        // be a real mailbox of this domain.
+        let target: Option<String> = match payload.mailbox_id.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(raw) => {
+                let email = if let Some(mb_id) =
+                    raw.strip_prefix("mb_").and_then(|v| v.parse::<i32>().ok())
+                {
+                    match crate::provision_db::get_mailbox(&client, mb_id).await {
+                        Ok(Some(m)) if m.domain_id == Some(row.id) => m.email,
+                        _ => {
+                            return Err((
+                                StatusCode::BAD_REQUEST,
+                                Json(ErrorResponse::new(400, "Catch-all mailbox not found in this domain")),
+                            ))
+                        }
+                    }
+                } else {
+                    raw.to_lowercase()
+                };
+                match crate::provision_db::get_mailbox_by_email(&client, &email).await {
+                    Ok(Some(m)) if m.domain_id == Some(row.id) => Some(email),
+                    _ => {
+                        return Err((
+                            StatusCode::BAD_REQUEST,
+                            Json(ErrorResponse::new(400, "Catch-all target must be an existing mailbox in this domain")),
+                        ))
+                    }
+                }
+            }
+        };
+        crate::provision_db::set_domain_catch_all(&client, row.id, &row.domain, target.as_deref())
+            .await
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+                )
+            })?;
+        return Ok(Json(json!({
+            "status": "success",
+            "domain": row.domain,
+            "catchAllAddress": target,
+            "warning": "Catch-all attracts spam and can fill quota quickly. Nonexistent addresses bounce with 550 when disabled.",
+            "routing": "Applied via mail_aliases @domain (Postfix virtual_alias_maps) and persisted on mail_domains.",
+        })));
+    }
     let mut domains = state.domains.write().unwrap();
     let dom = domains
         .values_mut()
@@ -776,6 +928,19 @@ pub async fn get_send_limits(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
+        };
+        return Ok(Json(json!({
+            "domain": row.domain,
+            "hourlyRateLimit": row.hourly_send_limit,
+            "dailyLimit": row.daily_send_limit,
+            "onLimit": row.send_limit_action,
+            "enforcement": "Persisted on mail_domains; Redis leaky-bucket in the MTA when connected.",
+        })));
+    }
     let domains = state.domains.read().unwrap();
     match find_domain(&domains, &id) {
         Some(d) => Ok(Json(json!({
@@ -798,6 +963,43 @@ pub async fn put_send_limits(
     Path(id): Path<String>,
     Json(payload): Json<SendLimitsPayload>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    if let Some(v) = payload.on_limit.as_deref() {
+        if v != "defer" && v != "reject" {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse::new(400, "on_limit must be 'defer' or 'reject'")),
+            ));
+        }
+    }
+    if crate::provision_db::database_configured() {
+        let client = db_client().await?;
+        let Some(row) = resolve_db_domain(&client, &id).await? else {
+            return Err((StatusCode::NOT_FOUND, Json(ErrorResponse::new(404, "Domain not found"))));
+        };
+        crate::provision_db::set_domain_send_limits(
+            &client,
+            row.id,
+            payload.hourly_rate_limit,
+            payload.daily_limit,
+            payload.on_limit.as_deref(),
+        )
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(500, crate::routes::db_error(e))),
+            )
+        })?;
+        let saved = resolve_db_domain(&client, &id).await?.unwrap_or(row);
+        return Ok(Json(json!({
+            "status": "saved",
+            "domain": saved.domain,
+            "hourlyRateLimit": saved.hourly_send_limit,
+            "dailyLimit": saved.daily_send_limit,
+            "onLimit": saved.send_limit_action,
+            "alertThresholdPct": 80,
+        })));
+    }
     let mut domains = state.domains.write().unwrap();
     let dom = domains
         .values_mut()

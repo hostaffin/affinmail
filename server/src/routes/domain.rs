@@ -175,6 +175,8 @@ fn mailbox_json(m: &crate::provision_db::Mailbox) -> serde_json::Value {
         "id": format!("mb_{}", m.id),
         "email": m.email,
         "quota_mb": m.quota_mb,
+        "quota_used_mb": m.quota_used_mb,
+        "quota_used_bytes": m.quota_used_bytes,
         "active": m.active,
         "created_at": m.created_at.to_rfc3339(),
     })

@@ -107,6 +107,14 @@ pub struct Domain {
     pub domain: String,
     pub active: bool,
     pub created_at: DateTime<Utc>,
+    pub max_mailboxes: i32,
+    pub disk_quota_mb: i64,
+    pub catch_all_mailbox_id: Option<String>,
+    pub hourly_send_limit: i32,
+    pub daily_send_limit: i32,
+    pub send_limit_action: String,
+    pub dkim_selector: String,
+    pub dkim_public_key: String,
 }
 
 /// mail_users row.
@@ -116,6 +124,8 @@ pub struct Mailbox {
     pub domain_id: Option<i32>,
     pub email: String,
     pub quota_mb: i32,
+    pub quota_used_mb: i64,
+    pub quota_used_bytes: i64,
     pub active: bool,
     pub created_at: DateTime<Utc>,
 }
@@ -139,16 +149,17 @@ impl Domain {
             domain_name: self.domain.clone(),
             status: if self.active { "active" } else { "suspended" }.to_string(),
             hostaffin_service_id: None,
-            max_mailboxes: 25,
+            max_mailboxes: self.max_mailboxes,
             max_attachment_size_mb: 50,
-            disk_quota_mb: 51200,
-            dkim_selector: String::new(),
-            dkim_public_key: String::new(),
+            disk_quota_mb: self.disk_quota_mb,
+            dkim_selector: self.dkim_selector.clone(),
+            dkim_public_key: self.dkim_public_key.clone(),
+            // Private key never leaves the DB / key file.
             dkim_private_key: String::new(),
-            catch_all_mailbox_id: None,
-            hourly_send_limit: 200,
-            daily_send_limit: 1000,
-            send_limit_action: "defer".to_string(),
+            catch_all_mailbox_id: self.catch_all_mailbox_id.clone(),
+            hourly_send_limit: self.hourly_send_limit,
+            daily_send_limit: self.daily_send_limit,
+            send_limit_action: self.send_limit_action.clone(),
             suspend_reason: None,
             terminated_at: None,
             outbound_suspended: false,
@@ -173,7 +184,7 @@ impl Mailbox {
             email: self.email.clone(),
             display_name: "User".to_string(),
             quota_limit_mb: self.quota_mb as i64,
-            quota_used_mb: 0,
+            quota_used_mb: self.quota_used_mb,
             hourly_rate_limit: 200,
             is_active: self.active,
             is_suspended: !self.active,
@@ -220,8 +231,33 @@ fn row_to_domain(row: &Row) -> Domain {
         domain: row.get("domain"),
         active: row.get("active"),
         created_at: row.get("created_at"),
+        max_mailboxes: row.try_get("max_mailboxes").unwrap_or(25),
+        disk_quota_mb: row.try_get("disk_quota_mb").unwrap_or(51200),
+        catch_all_mailbox_id: row.try_get("catch_all_mailbox_id").unwrap_or(None),
+        hourly_send_limit: row.try_get("hourly_send_limit").unwrap_or(200),
+        daily_send_limit: row.try_get("daily_send_limit").unwrap_or(1000),
+        send_limit_action: row
+            .try_get::<_, Option<String>>("send_limit_action")
+            .unwrap_or(None)
+            .unwrap_or_else(|| "defer".to_string()),
+        dkim_selector: row
+            .try_get::<_, Option<String>>("dkim_selector")
+            .unwrap_or(None)
+            .unwrap_or_default(),
+        dkim_public_key: row
+            .try_get::<_, Option<String>>("dkim_public_key")
+            .unwrap_or(None)
+            .unwrap_or_default(),
     }
 }
+
+/// Columns every mail_domains read returns: settings persisted on the row,
+/// DKIM public half mirrored from the parallel `domains` table.
+const DOMAIN_SELECT: &str = "SELECT md.id, md.domain, md.active, md.created_at, \
+    md.max_mailboxes, md.disk_quota_mb, md.catch_all_mailbox_id, \
+    md.hourly_send_limit, md.daily_send_limit, md.send_limit_action, \
+    d.dkim_selector, d.dkim_public_key \
+    FROM mail_domains md LEFT JOIN domains d ON d.domain_name = md.domain";
 
 fn row_to_mailbox(row: &Row) -> Mailbox {
     Mailbox {
@@ -229,6 +265,8 @@ fn row_to_mailbox(row: &Row) -> Mailbox {
         domain_id: row.get("domain_id"),
         email: row.get("email"),
         quota_mb: row.get("quota_mb"),
+        quota_used_mb: row.try_get("quota_used_mb").unwrap_or(0),
+        quota_used_bytes: row.try_get("quota_used_bytes").unwrap_or(0),
         active: row.get("active"),
         created_at: row.get("created_at"),
     }
@@ -253,43 +291,41 @@ pub async fn create_domain(
     disk_quota_mb: i64,
 ) -> DbResult<Domain> {
     ensure_plan_limit_schema(client).await?;
+    ensure_domain_settings_schema(client).await?;
     let row = client
         .query_one(
             "INSERT INTO mail_domains (domain, active, max_mailboxes, disk_quota_mb)
              VALUES ($1, $2, $3, $4)
-             RETURNING id, domain, active, created_at",
+             RETURNING id",
             &[&domain, &active, &max_mailboxes, &disk_quota_mb],
         )
         .await?;
-    Ok(row_to_domain(&row))
+    let id: i32 = row.get(0);
+    get_domain_by_id(client, id)
+        .await?
+        .ok_or_else(|| "created domain vanished".into())
 }
 
 pub async fn list_domains(client: &Client) -> DbResult<Vec<Domain>> {
+    ensure_domain_settings_schema(client).await?;
     let rows = client
-        .query(
-            "SELECT id, domain, active, created_at FROM mail_domains ORDER BY domain",
-            &[],
-        )
+        .query(&format!("{DOMAIN_SELECT} ORDER BY md.domain"), &[])
         .await?;
     Ok(rows.iter().map(|r| row_to_domain(r)).collect())
 }
 
 pub async fn get_domain_by_id(client: &Client, id: i32) -> DbResult<Option<Domain>> {
+    ensure_domain_settings_schema(client).await?;
     let row = client
-        .query_opt(
-            "SELECT id, domain, active, created_at FROM mail_domains WHERE id = $1",
-            &[&id],
-        )
+        .query_opt(&format!("{DOMAIN_SELECT} WHERE md.id = $1"), &[&id])
         .await?;
     Ok(row.map(|r| row_to_domain(&r)))
 }
 
 pub async fn get_domain_by_name(client: &Client, domain: &str) -> DbResult<Option<Domain>> {
+    ensure_domain_settings_schema(client).await?;
     let row = client
-        .query_opt(
-            "SELECT id, domain, active, created_at FROM mail_domains WHERE domain = $1",
-            &[&domain],
-        )
+        .query_opt(&format!("{DOMAIN_SELECT} WHERE md.domain = $1"), &[&domain])
         .await?;
     Ok(row.map(|r| row_to_domain(&r)))
 }
@@ -343,6 +379,208 @@ pub async fn upsert_domain_dkim(
     Ok(())
 }
 
+
+/// Migration 011: persisted per-domain settings (catch-all, send limits) on
+/// `mail_domains` + actual quota usage on `mail_users`. Idempotent and
+/// serialised like the plan-limit schema.
+pub async fn ensure_domain_settings_schema(client: &Client) -> DbResult<()> {
+    client.batch_execute("BEGIN").await?;
+    client
+        .batch_execute("SELECT pg_advisory_xact_lock(7146202311)")
+        .await?;
+    match client
+        .batch_execute(
+            "ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS catch_all_mailbox_id TEXT;
+             ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS hourly_send_limit INTEGER NOT NULL DEFAULT 200;
+             ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS daily_send_limit INTEGER NOT NULL DEFAULT 1000;
+             ALTER TABLE mail_domains ADD COLUMN IF NOT EXISTS send_limit_action TEXT NOT NULL DEFAULT 'defer';
+             ALTER TABLE mail_users ADD COLUMN IF NOT EXISTS quota_used_mb BIGINT NOT NULL DEFAULT 0;
+             ALTER TABLE mail_users ADD COLUMN IF NOT EXISTS quota_used_bytes BIGINT NOT NULL DEFAULT 0;",
+        )
+        .await
+    {
+        Ok(_) => {
+            client.batch_execute("COMMIT").await?;
+            Ok(())
+        }
+        Err(e) => {
+            let _ = client.batch_execute("ROLLBACK").await;
+            Err(e.into())
+        }
+    }
+}
+
+/// Persist the catch-all target and apply routing: Postfix reads
+/// `mail_aliases` (virtual_alias_maps), where source `@domain` is the
+/// catch-all. `None` clears both the column and the alias row.
+pub async fn set_domain_catch_all(
+    client: &Client,
+    domain_id: i32,
+    domain: &str,
+    target: Option<&str>,
+) -> DbResult<()> {
+    ensure_domain_settings_schema(client).await?;
+    client
+        .execute(
+            "UPDATE mail_domains SET catch_all_mailbox_id = $2 WHERE id = $1",
+            &[&domain_id, &target],
+        )
+        .await?;
+    let source = format!("@{domain}");
+    match target {
+        Some(dest) => {
+            client
+                .execute(
+                    "INSERT INTO mail_aliases (domain_id, source, destination, active)
+                     VALUES ($1, $2, $3, TRUE)
+                     ON CONFLICT DO NOTHING",
+                    &[&domain_id, &source, &dest],
+                )
+                .await?;
+            // No unique constraint on source in older installs: normalise by
+            // updating every @domain row for this domain to the new target.
+            client
+                .execute(
+                    "UPDATE mail_aliases SET destination = $3, active = TRUE
+                     WHERE domain_id = $1 AND source = $2",
+                    &[&domain_id, &source, &dest],
+                )
+                .await?;
+        }
+        None => {
+            client
+                .execute(
+                    "DELETE FROM mail_aliases WHERE domain_id = $1 AND source = $2",
+                    &[&domain_id, &source],
+                )
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Persist per-domain send (rate) limits so they survive restarts.
+pub async fn set_domain_send_limits(
+    client: &Client,
+    domain_id: i32,
+    hourly: Option<i32>,
+    daily: Option<i32>,
+    on_limit: Option<&str>,
+) -> DbResult<()> {
+    ensure_domain_settings_schema(client).await?;
+    client
+        .execute(
+            "UPDATE mail_domains SET
+               hourly_send_limit = COALESCE($2, hourly_send_limit),
+               daily_send_limit = COALESCE($3, daily_send_limit),
+               send_limit_action = COALESCE($4, send_limit_action)
+             WHERE id = $1",
+            &[&domain_id, &hourly, &daily, &on_limit],
+        )
+        .await?;
+    Ok(())
+}
+
+/// True when a stored DKIM public key is a demo/placeholder, not a real
+/// 2048-bit RSA key (real base64 public keys are ~390 chars).
+pub fn dkim_key_is_placeholder(public_key: &str) -> bool {
+    let k = public_key.trim();
+    k.is_empty() || k.contains("Demo") || k.ends_with("...") || k.len() < 100
+}
+
+/// Ensure a domain has a real DKIM keypair stored in `domains`.
+///
+/// Order: (1) existing real stored key wins, never overwritten;
+/// (2) the live Rspamd `affin` key file, if installed, is mirrored into the
+/// DB (selector `affin`, the one Rspamd signs with);
+/// (3) only when neither exists, generate a fresh 2048-bit keypair, write
+/// the Rspamd key files and store it. Returns (selector, public_key).
+/// The private key is never returned.
+pub async fn ensure_domain_dkim(client: &Client, domain: &str) -> DbResult<(String, String)> {
+    let existing = client
+        .query_opt(
+            "SELECT dkim_selector, dkim_public_key FROM domains WHERE domain_name = $1",
+            &[&domain],
+        )
+        .await?;
+    if let Some(row) = &existing {
+        let selector: Option<String> = row.try_get(0).unwrap_or(None);
+        let public: Option<String> = row.try_get(1).unwrap_or(None);
+        if let (Some(sel), Some(pubkey)) = (selector, public) {
+            if !dkim_key_is_placeholder(&pubkey) {
+                return Ok((sel, pubkey));
+            }
+        }
+    }
+    // Mirror the live signing key if Rspamd already has one.
+    if let Ok(pem) = crate::security_keys::read_dkim_key_file(domain, "affin") {
+        if !pem.trim().is_empty() {
+            let public_key = crate::security_keys::public_key_from_pem(&pem);
+            if !dkim_key_is_placeholder(&public_key) {
+                upsert_domain_dkim(client, domain, "affin", &public_key, &pem).await?;
+                return Ok(("affin".to_string(), public_key));
+            }
+        }
+    }
+    // Nothing real anywhere: generate, install, store.
+    let key = crate::security_keys::generate_dkim_keypair(domain, "affinmail");
+    if key.private_key_pem.trim().is_empty() || dkim_key_is_placeholder(&key.public_key) {
+        return Err("DKIM key generation failed".into());
+    }
+    crate::security_keys::write_dkim_key_file(domain, &key.selector, &key.private_key_pem)?;
+    crate::security_keys::write_dkim_key_file(domain, "affin", &key.private_key_pem)?;
+    upsert_domain_dkim(client, domain, "affin", &key.public_key, &key.private_key_pem).await?;
+    Ok(("affin".to_string(), key.public_key))
+}
+
+/// Best-effort actual-usage sync: measure each mailbox maildir and store
+/// quota_used_bytes/quota_used_mb. Unreadable maildirs (permissions) are
+/// skipped, leaving the last stored actual value untouched.
+pub async fn sync_mailbox_usage(client: &Client) -> DbResult<()> {
+    ensure_domain_settings_schema(client).await?;
+    let rows = client
+        .query("SELECT id, email FROM mail_users", &[])
+        .await?;
+    for row in &rows {
+        let id: i32 = row.get(0);
+        let email: String = row.get(1);
+        let Some((local, domain)) = email.split_once('@') else { continue };
+        if local.contains('/') || domain.contains('/') || local.contains("..") || domain.contains("..") {
+            continue;
+        }
+        let path = format!("/var/mail/vhosts/{domain}/{local}");
+        if let Some(bytes) = dir_size_bytes(std::path::Path::new(&path)) {
+            let mb = bytes / 1_048_576;
+            let _ = client
+                .execute(
+                    "UPDATE mail_users SET quota_used_bytes = $2, quota_used_mb = $3 WHERE id = $1",
+                    &[&id, &bytes, &mb],
+                )
+                .await;
+        }
+    }
+    Ok(())
+}
+
+fn dir_size_bytes(path: &std::path::Path) -> Option<i64> {
+    let mut total: i64 = 0;
+    let mut stack = vec![path.to_path_buf()];
+    let mut seen_any = false;
+    while let Some(dir) = stack.pop() {
+        let entries = std::fs::read_dir(&dir).ok()?;
+        for entry in entries.flatten() {
+            seen_any = true;
+            let meta = entry.metadata().ok()?;
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else {
+                total += meta.len() as i64;
+            }
+        }
+    }
+    if seen_any { Some(total) } else { None }
+}
+
 /// Mailboxes
 pub async fn create_mailbox(
     client: &Client,
@@ -351,6 +589,7 @@ pub async fn create_mailbox(
     password: &str,
     quota_mb: i32,
 ) -> DbResult<Mailbox> {
+    ensure_domain_settings_schema(client).await?;
     let password_hash = hash_password(password)?;
     let secret_vault = vault_encrypt_password(password).ok();
     let _ = client
@@ -362,7 +601,7 @@ pub async fn create_mailbox(
         .query_one(
             "INSERT INTO mail_users (domain_id, email, password, quota_mb, secret_vault)
              VALUES ($1, $2, $3, $4, $5)
-             RETURNING id, domain_id, email, password, quota_mb, active, created_at",
+             RETURNING id, domain_id, email, password, quota_mb, quota_used_mb, quota_used_bytes, active, created_at",
             &[&domain_id, &email, &password_hash, &quota_mb, &secret_vault],
         )
         .await?;
@@ -370,9 +609,10 @@ pub async fn create_mailbox(
 }
 
 pub async fn get_mailbox(client: &Client, mailbox_id: i32) -> DbResult<Option<Mailbox>> {
+    ensure_domain_settings_schema(client).await?;
     let row = client
         .query_opt(
-            "SELECT id, domain_id, email, password, quota_mb, active, created_at
+            "SELECT id, domain_id, email, password, quota_mb, quota_used_mb, quota_used_bytes, active, created_at
              FROM mail_users WHERE id = $1",
             &[&mailbox_id],
         )
@@ -381,9 +621,10 @@ pub async fn get_mailbox(client: &Client, mailbox_id: i32) -> DbResult<Option<Ma
 }
 
 pub async fn get_mailbox_by_email(client: &Client, email: &str) -> DbResult<Option<Mailbox>> {
+    ensure_domain_settings_schema(client).await?;
     let row = client
         .query_opt(
-            "SELECT id, domain_id, email, password, quota_mb, active, created_at
+            "SELECT id, domain_id, email, password, quota_mb, quota_used_mb, quota_used_bytes, active, created_at
              FROM mail_users WHERE email = $1",
             &[&email],
         )
@@ -395,17 +636,18 @@ pub async fn list_mailboxes(
     client: &Client,
     domain_id: Option<i32>,
 ) -> DbResult<Vec<Mailbox>> {
+    ensure_domain_settings_schema(client).await?;
     let rows = match domain_id {
         Some(did) => client
             .query(
-                "SELECT id, domain_id, email, password, quota_mb, active, created_at
+                "SELECT id, domain_id, email, password, quota_mb, quota_used_mb, quota_used_bytes, active, created_at
                  FROM mail_users WHERE domain_id = $1 ORDER BY email",
                 &[&did],
             )
             .await?,
         None => client
             .query(
-                "SELECT id, domain_id, email, password, quota_mb, active, created_at
+                "SELECT id, domain_id, email, password, quota_mb, quota_used_mb, quota_used_bytes, active, created_at
                  FROM mail_users ORDER BY email",
                 &[],
             )
@@ -780,6 +1022,13 @@ pub async fn refresh_suspension_mirror(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dkim_placeholder_detection() {
+        assert!(dkim_key_is_placeholder(""));
+        assert!(dkim_key_is_placeholder("MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0DemoPublicKey..."));
+        assert!(!dkim_key_is_placeholder(&"A".repeat(392)));
+    }
 
     #[test]
     fn hash_password_format_and_verify_roundtrip() {

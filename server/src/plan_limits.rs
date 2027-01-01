@@ -22,7 +22,11 @@ const BYTES_PER_MB: i64 = 1_048_576;
 pub struct PlanUsage {
     pub mailboxes_used: i64,
     pub mailboxes_limit: i64,
+    /// Actual bytes in use (quota_used_bytes / quota_used_mb), not allocated.
     pub storage_used_bytes: i64,
+    /// Sum of allocated mailbox quotas; the creation check gates on this so
+    /// a domain cannot over-commit its disk quota.
+    pub storage_allocated_bytes: i64,
     pub storage_limit_bytes: i64,
 }
 
@@ -49,19 +53,23 @@ pub async fn domain_usage(client: &Client, domain_id: i32) -> DbResult<PlanUsage
         Some(r) => (r.get::<_, i64>(0), r.get::<_, i64>(1)),
         None => return Err(format!("mail domain {domain_id} not found").into()),
     };
-    // Same usage source the domain panel already counts: mail_users.
+    // Actual usage from mail_users quota_used_*; allocated kept separately.
+    crate::provision_db::ensure_domain_settings_schema(client).await?;
+    let _ = crate::provision_db::sync_mailbox_usage(client).await;
     let usage = client
         .query_one(
-            "SELECT count(*)::bigint, coalesce(sum(quota_mb), 0)::bigint
+            "SELECT count(*)::bigint, coalesce(sum(quota_mb), 0)::bigint,
+                    coalesce(sum((case when quota_used_bytes > 0 then quota_used_bytes else quota_used_mb * 1048576 end)), 0)::bigint
              FROM mail_users WHERE domain_id = $1",
             &[&domain_id],
         )
         .await?;
-    let storage_used_mb: i64 = usage.get(1);
+    let allocated_mb: i64 = usage.get(1);
     Ok(PlanUsage {
         mailboxes_used: usage.get(0),
         mailboxes_limit,
-        storage_used_bytes: storage_used_mb * BYTES_PER_MB,
+        storage_used_bytes: usage.get(2),
+        storage_allocated_bytes: allocated_mb * BYTES_PER_MB,
         storage_limit_bytes: storage_limit_mb * BYTES_PER_MB,
     })
 }
@@ -84,7 +92,7 @@ pub async fn check_domain_limits(
         });
     }
     let after = usage
-        .storage_used_bytes
+        .storage_allocated_bytes
         .saturating_add(requested_quota_mb.max(0).saturating_mul(BYTES_PER_MB));
     if after > usage.storage_limit_bytes {
         return Ok(PlanDecision {
