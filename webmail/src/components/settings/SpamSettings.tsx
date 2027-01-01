@@ -180,7 +180,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
                 max={1000}
                 step="0.1"
                 disabled={!form.enabled}
-                placeholder="Server default"
+                placeholder="Default"
                 value={form.reject}
                 onChange={(e) => setForm({ ...form, reject: e.target.value })}
                 className={inputClass}
@@ -194,7 +194,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
                 max={1000}
                 step="0.1"
                 disabled={!form.enabled}
-                placeholder="Server default"
+                placeholder="Default"
                 value={form.header}
                 onChange={(e) => setForm({ ...form, header: e.target.value })}
                 className={inputClass}
@@ -208,7 +208,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
                 max={1000}
                 step="0.1"
                 disabled={!form.enabled}
-                placeholder="Server default"
+                placeholder="Default"
                 value={form.greylist}
                 onChange={(e) => setForm({ ...form, greylist: e.target.value })}
                 className={inputClass}
@@ -255,7 +255,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
           className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
-          {saving ? 'Saving…' : 'Save Spam Settings'}
+          {saving ? 'Saving…' : 'Save spam settings'}
         </button>
         </fieldset>
       </form>

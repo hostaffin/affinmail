@@ -1137,7 +1137,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       run: async () => {
         try {
           await deleteDomain(name);
-          onNotify(`Domain ${name} removed`, 'info');
+          onNotify(`Domain ${name} removed`, 'success');
           await loadData();
         } catch (e) {
           fail(e);
@@ -1213,7 +1213,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       run: async () => {
         try {
           await deleteMailbox(mb.id);
-          onNotify(`Mailbox ${mb.email} deleted`, 'info');
+          onNotify(`Mailbox ${mb.email} deleted`, 'success');
           await loadData();
         } catch (e) {
           fail(e);
@@ -1287,7 +1287,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       run: async () => {
         try {
           await deleteAlias(a.id);
-          onNotify('Alias removed', 'info');
+          onNotify(`Alias ${a.source_address} removed`, 'success');
           await loadAliases();
         } catch (e) {
           fail(e);
@@ -1320,12 +1320,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDeleteApiKey = async (id: string) => {
     setConfirmRequest({
-      message: `Delete API key ${id}?`,
+      message: `Delete API key ${apiKeys.find((k) => k.id === id)?.name ?? id}?`,
+      description: 'Tools using this key will stop working immediately.',
       actionText: 'Delete',
       run: async () => {
         try {
           await deleteApiKey(id);
-          onNotify('API key removed', 'info');
+          onNotify('API key removed', 'success');
           const keys = await listApiKeys();
           setApiKeys(keys);
         } catch (e) {
@@ -1337,7 +1338,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRotateApiKey = async (id: string) => {
     setConfirmRequest({
-      message: `Rotate API key ${id}?`,
+      message: `Rotate API key ${apiKeys.find((k) => k.id === id)?.name ?? id}?`,
+      description: 'The current key will stop working. Update your tools with the new key.',
       actionText: 'Rotate',
       run: async () => {
         try {
