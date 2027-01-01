@@ -1,7 +1,7 @@
 # AffinMail Design System
 
 Version 1.2 — 2027-01-01
-Scope: Webmail, Admin console (2087), Domain Panel (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
+Scope: Webmail, Admin console (2087), Workspace Admin (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
 
@@ -167,14 +167,14 @@ Motion (owner rule, 2027-01-01: nothing moves hard; every movement is smooth):
 
 ### Login, all three panels
 
-- Desktop 1024px and up: 50/50 split, minimum height 100dvh.
-- Left pane, form: surface background. Top row holds logo plus panel name. Form is vertically centred, max-width 360px. Bottom row holds copyright plus Privacy, Terms, Help.
-- Right pane, brand: `--brand-pane` background, 72px grid at 5% opacity, three concentric rings in 1px low-opacity white strokes, no gradients. Top holds two outline pills, first with an emerald dot naming the panel, second naming the role. Middle holds the quote at 26px/1.35, maximum three lines, with a 36px circular avatar, name and role. Bottom holds one highlight card with a mini line chart in emerald.
+- Desktop 1024px and up: 50/50 split, minimum height 100dvh. Dark brand pane on the **left**, login form on the **right** (owner direction 2027-01-01).
+- Right pane, form: surface background. Top row holds logo plus panel name. Form is vertically centred, max-width 360px. Bottom row holds copyright plus Privacy, Terms, Help.
+- Left pane, brand: `--brand-pane` background, 72px grid at 5% opacity, three concentric rings in 1px low-opacity white strokes, no gradients. Top holds two outline pills, first with an emerald dot naming the panel, second naming the role. Middle holds the quote at 26px/1.35, maximum three lines, with a 36px circular avatar, name and role. Bottom holds one highlight card with a mini line chart in emerald.
 - Below 1024px the brand pane hides and the form fills the screen. Form padding 24px, max-width 360px centred.
-- Each panel is labelled three ways: logo row panel name, headline, and brand pills. Webmail says "Welcome back". Admin says "Admin sign in". Domain says "Domain sign in".
+- Each panel is labelled three ways: logo row panel name, headline, and brand pills. Webmail says "Welcome back". Admin says "Admin sign in". Workspace Admin says "Workspace admin sign in".
 - No social buttons. AffinMail has no social login, so none is shown.
 
-### Product shell, admin and domain panels
+### Product shell, admin console and Workspace Admin
 
 - Sidebar: 248px wide, surface background, right border. Logo and panel name at top, grouped nav in the middle, health or account footer at the bottom.
 - Navbar: 56px tall, surface background, bottom border. Page title left, search or actions right. Sticky.
@@ -326,10 +326,10 @@ Every component below is built once as a shared component and reused in all thre
 
 Same system, three labels. Identity comes from words, not from different colours or layouts.
 
-| | Webmail | Admin console | Domain Panel |
+| | Webmail | Admin console | Workspace Admin |
 |---|---|---|---|
-| Login headline | Welcome back | Admin sign in | Domain sign in |
-| Brand pills | Webmail, Secure mailbox | Admin console, Server control | Domain Panel, Domain owner |
+| Login headline | Welcome back | Admin sign in | Workspace admin sign in |
+| Brand pills | Webmail, Secure mailbox | Admin console, Server control | Workspace Admin, Domain owner |
 | Sidebar or rail footer | Storage meter | Service health, 3 of 3 | Domain and owner |
 | Primary action example | Compose | Add domain | Create mailbox |
 
@@ -360,7 +360,7 @@ Same system, three labels. Identity comes from words, not from different colours
 ## 10. Build rules
 
 - Tokens live in one CSS file as custom properties. Components reference tokens, never raw hex.
-- Shared components live in one place and are imported by webmail and admin. The domain panel replicates the same tokens and component styles exactly.
+- Shared components live in one place and are imported by webmail and admin. Workspace Admin replicates the same tokens and component styles exactly.
 - Framework component classes are overridden completely or not used. Half-overridden classes cause double rings and wrong radii.
 - Before any UI work is called done: audit against the six UI unslop steps (section 0) and report pass/fix per step; click every input, tick every checkbox, submit empty forms, check hover and focus, screenshot desktop and mobile widths, compare against this file.
 - New pattern needed: add it to this file first with tokens, sizes and states, then build it once, then reuse it.

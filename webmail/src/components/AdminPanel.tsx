@@ -1884,7 +1884,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const r = await createDomainSsoLink(domain);
       window.open(r.ssoUrl, '_blank', 'noopener');
-      onNotify(`Opening the domain panel for ${domain}`, 'info');
+      onNotify(`Opening Workspace Admin for ${domain}`, 'info');
     } catch (e) {
       fail(e);
     }
@@ -2391,7 +2391,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Domain owner credential for {ownerCredential.domain} — shown once, copy now
                   </p>
                   <p className="mt-1 text-[12px] text-[#93370D] dark:text-[#FDB022]/80">
-                    Stored only as a bcrypt hash and never shown again. Use it to sign in to the domain panel (:2083).
+                    Stored only as a bcrypt hash and never shown again. Use it to sign in to Workspace Admin (:2083).
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <code className="max-w-full break-all rounded border border-[#FEC84B] bg-white px-2 py-1 font-mono text-[12px] text-[#101828] dark:border-[#B54708]/40 dark:bg-[#0D1526] dark:text-white">
@@ -2995,7 +2995,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   onClick={() => void handleOpenDomainPanel(dom.name)}
                                   className={`${btn('primary', 'xs')} gap-1`}
-                                  title={`Open the ${dom.name} domain panel (SSO)`}
+                                  title={`Open the ${dom.name} Workspace Admin (SSO)`}
                                 >
                                   <LogIn className="w-3 h-3" />
                                   <span className="hidden sm:inline">Domain panel</span>

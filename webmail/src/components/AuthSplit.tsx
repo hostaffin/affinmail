@@ -17,7 +17,7 @@ interface AuthSplitProps {
 
 /**
  * Split-screen sign-in shell per docs/DESIGN.md section 4: form pane left,
- * dark brand pane right, brand pane hides below 1024px. All colour comes
+ * dark brand pane left, form right, brand pane hides below 1024px. All colour comes
  * from the design tokens in index.css; no hardcoded hex in components.
  */
 export const AuthSplit: React.FC<AuthSplitProps> = ({
@@ -35,7 +35,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
 }) => (
   <div className="auth-split grid min-h-dvh w-full grid-cols-1 bg-[var(--surface)] text-[var(--text)] lg:grid-cols-2">
     {/* ------------------------------------------------ form pane */}
-    <section className="relative flex min-h-dvh flex-col px-6 py-6 sm:px-10 lg:px-12">
+    <section className="relative flex min-h-dvh flex-col px-6 py-6 sm:px-10 lg:order-2 lg:px-12">
       <header className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <AffinMailLogo variant="icon" size="md" />
@@ -62,7 +62,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
     {/* ------------------------------------------------ brand pane */}
     <aside
       aria-hidden="true"
-      className="auth-brand-pane relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12"
+      className="auth-brand-pane relative hidden overflow-hidden text-white lg:order-1 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12"
     >
       <div className="pointer-events-none absolute -right-40 top-1/2 -translate-y-1/2">
         <div className="grid h-[560px] w-[560px] place-items-center rounded-full border border-[var(--brand-ring-1)]">
