@@ -296,7 +296,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
               <span>Folders</span>
               <button
                 onClick={() => setShowNewFolder((v) => !v)}
-                className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
                 title="Create new folder"
                 aria-label="Create new folder"
               >
@@ -322,11 +322,11 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="Folder name"
                   aria-label="Folder name"
-                  className="flex-1 h-8 px-2 rounded-md border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-xs text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                  className="flex-1 h-8 px-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-xs text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
                 />
                 <button
                   type="submit"
-                  className="h-8 px-2 rounded-md bg-[var(--primary)] text-[var(--primary-text)] text-xs font-medium"
+                  className="h-8 px-2 rounded-lg bg-[var(--primary)] text-[var(--primary-text)] text-xs font-medium"
                 >
                   Add
                 </button>
@@ -363,14 +363,14 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
                       <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                         <button
                           onClick={() => setFolderMenu(menuOpen ? null : folder.id)}
-                          className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-[var(--surface)]/10"
+                          className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-[var(--surface)]/10"
                           title="Folder actions"
                           aria-label="Folder actions"
                         >
                           <MoreHorizontal aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
                         </button>
                         {menuOpen && (
-                          <div className="absolute right-0 top-full mt-1 w-36 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-lg shadow-gmail-modal border border-[var(--border)] dark:border-[var(--border)] py-1 z-40 text-xs">
+                          <div className="absolute right-0 top-full mt-1 w-36 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-xl shadow-gmail-modal border border-[var(--border)] dark:border-[var(--border)] py-1 z-40 text-xs">
                             {onRenameFolder && (
                               <button
                                 onClick={() => {
@@ -417,7 +417,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
         <div className="shrink-0 px-6 py-3 space-y-2 border-t border-gmail-border dark:border-gmail-dark-border">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
             <span>{quota.usedFormatted} of {quota.limitFormatted} used</span>
-            <span className="font-mono tabular-nums">{quota.percent.toFixed(0)}%</span>
+            <span className="tabular-nums">{quota.percent.toFixed(0)}%</span>
           </div>
           <progress
             className="progress progress-primary w-full h-1.5 bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)]"
@@ -425,7 +425,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
             max="100"
           ></progress>
           <div className="flex justify-between items-center text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] pt-1">
-            <span className="truncate font-mono">Max attach: {quota.maxAttachmentSizeMb} MB</span>
+            <span className="truncate">Max attach: {quota.maxAttachmentSizeMb} MB</span>
             <span className="text-gmail-blue dark:text-gmail-dark-blue-text hover:underline cursor-pointer">Manage</span>
           </div>
         </div>

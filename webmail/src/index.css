@@ -97,6 +97,7 @@ html, body, #root {
   --radius-badge: 6px;
   --radius-control: 8px;
   --radius-card: 12px;
+  --radius-checkbox: 4px;
   --rounded-box: 12px;
   --rounded-btn: 8px;
   --rounded-badge: 6px;
@@ -104,7 +105,10 @@ html, body, #root {
 }
 .btn, .input, .select, .textarea, .tab { border-radius: var(--radius-control); }
 .badge { border-radius: var(--radius-badge); }
-.checkbox { border-radius: 5px; }
+.checkbox { border-radius: var(--radius-checkbox); }
+input[type="date"] { color-scheme: light; }
+[data-theme="dark"] input[type="date"], .dark input[type="date"] { color-scheme: dark; }
+input[type="file"]::file-selector-button { border-radius: var(--radius-control); }
 .card, .modal-box { border-radius: var(--radius-card); }
 .menu { border-radius: var(--radius-control); }
 

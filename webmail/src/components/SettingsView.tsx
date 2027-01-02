@@ -17,6 +17,8 @@ import {
   Mail,
   Activity,
   Shield,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -104,6 +106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
 
   // Filters
   const [scripts, setScripts] = useState<{ id: string; name: string; isActive: boolean }[]>([]);
@@ -112,6 +115,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   const [scriptBody, setScriptBody] = useState(NEW_SCRIPT);
   const [savingScript, setSavingScript] = useState(false);
   const [confirmDeleteScriptId, setConfirmDeleteScriptId] = useState<string | null>(null);
+  const [ruleFrom, setRuleFrom] = useState('');
+  const [ruleSubject, setRuleSubject] = useState('');
+  const [ruleFolder, setRuleFolder] = useState('');
 
   // Vacation
   const [vacation, setVacationState] = useState<VacationSettings>({ isEnabled: false });
@@ -288,14 +294,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   return (
     <div className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 bg-[var(--surface)] dark:bg-[var(--surface)]">
       <nav className="shrink-0 border-b md:border-b-0 md:border-r border-[var(--border)] dark:border-[var(--border)] p-2 md:w-56 flex md:flex-col flex-wrap md:flex-nowrap gap-0.5">
-        <h2 className="px-3 py-2 text-base font-medium shrink-0 text-[var(--text)] dark:text-[var(--text)]">Settings</h2>
+        <h2 className="px-3 py-2 text-xl font-semibold shrink-0 text-[var(--text)] dark:text-[var(--text)]">Settings</h2>
         {sections.map((s) => {
           const Icon = s.icon;
           return (
             <button
               key={s.id}
               onClick={() => selectSection(s.id)}
-              className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                 section === s.id
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
@@ -309,7 +315,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {onOpenImport && (
           <button
             onClick={onOpenImport}
-            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-md text-xs font-medium transition-colors text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 whitespace-nowrap"
+            className="shrink-0 flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-lg text-xs font-medium transition-colors text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 whitespace-nowrap"
           >
             <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5] shrink-0" />
             <span className="truncate">Import mail</span>
@@ -320,7 +326,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
       <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
         {section === 'profile' && (
           <form onSubmit={saveName} className="max-w-md w-full space-y-3">
-            <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Profile</h3>
+            <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Profile</h3>
             <label className={labelClass}>
               Display name
               <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClass} />
@@ -342,11 +348,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
         {section === 'password' && (
           <form onSubmit={savePassword} className="max-w-md w-full space-y-3">
-            <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Change password</h3>
+            <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Change password</h3>
             <label className={labelClass}>
               Current password
               <input
-                type="password"
+                type={showPasswords ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -356,7 +362,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <label className={labelClass}>
               New password
               <input
-                type="password"
+                type={showPasswords ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -366,15 +372,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
             <label className={labelClass}>
               Confirm new password
               <input
-                type="password"
+                type={showPasswords ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className={inputClass}
               />
             </label>
+            <button type="button" onClick={() => setShowPasswords(!showPasswords)} aria-pressed={showPasswords} className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]">
+              {showPasswords ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+              {showPasswords ? 'Hide passwords' : 'Show passwords'}
+            </button>
             <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-              The server must allow password changes over JMAP; the exact server error is shown if not.
+              Use at least 10 characters. A longer phrase you can remember is stronger than a short complex password.
             </p>
             <button
               type="submit"
@@ -389,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {section === 'filters' && (
           <div className="max-w-2xl w-full space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">Sieve filters</h3>
+              <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Filters</h3>
               <button
                 onClick={() => {
                   setScriptId(null);
@@ -440,12 +450,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               </div>
             )}
 
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+              Filters move matching mail into a folder automatically. Use the simple rule builder below, or edit the advanced source if you know it.
+            </p>
+            <div className="rounded-xl border border-[var(--border)] p-4 space-y-3">
+              <h4 className="text-base font-semibold text-[var(--text)]">Simple rule builder</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className={labelClass}>From contains<input value={ruleFrom} onChange={(e) => setRuleFrom(e.target.value)} placeholder="example.com" className={inputClass} /></label>
+                <label className={labelClass}>Subject contains<input value={ruleSubject} onChange={(e) => setRuleSubject(e.target.value)} placeholder="invoice" className={inputClass} /></label>
+                <label className={labelClass}>Move to folder<input value={ruleFolder} onChange={(e) => setRuleFolder(e.target.value)} placeholder="Invoices" className={inputClass} /></label>
+              </div>
+              <button type="button" className="h-9 px-3 rounded-lg border border-[var(--border)] text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]" onClick={() => {
+                const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                const conds: string[] = [];
+                if (ruleFrom.trim()) conds.push(`header :contains "from" "${esc(ruleFrom.trim())}"`);
+                if (ruleSubject.trim()) conds.push(`header :contains "subject" "${esc(ruleSubject.trim())}"`);
+                if (!conds.length || !ruleFolder.trim()) { onNotify('Add a From or Subject match and a folder name', 'error'); return; }
+                const block = `if ${conds.length > 1 ? `allof (${conds.join(', ')})` : conds[0]} {\n    fileinto "${esc(ruleFolder.trim())}";\n}\n`;
+                setScriptBody((prev) => (prev.includes('require') ? prev : 'require ["fileinto"];\n\n' + prev) + '\n' + block);
+                onNotify('Rule added below — save the filter to apply it', 'success');
+              }}>Add rule</button>
+            </div>
             <label className={labelClass}>
-              Script name
+              Filter name
               <input value={scriptName} onChange={(e) => setScriptName(e.target.value)} className={inputClass} />
             </label>
             <label className={labelClass}>
-              Sieve source
+              Advanced filter source
               <textarea
                 value={scriptBody}
                 onChange={(e) => setScriptBody(e.target.value)}
@@ -468,7 +499,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
         {section === 'vacation' && (
           <form onSubmit={saveVacation} className="max-w-md w-full space-y-4">
             <div>
-              <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Vacation Auto-Responder</h3>
+              <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Vacation responder</h3>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 Send automated responses to incoming emails while you are away from the office.
               </p>
@@ -515,16 +546,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className={labelClass}>
-                  From (optional)
+                  Start date (optional)
                   <input
                     type="date"
                     value={vacation.fromDate?.slice(0, 10) ?? ''}
                     onChange={(e) => setVacationState({ ...vacation, fromDate: e.target.value || undefined })}
-                    className={inputClass}
+                    className={`${inputClass} [color-scheme:light] dark:[color-scheme:dark]`}
                   />
                 </label>
                 <label className={labelClass}>
-                  To (optional)
+                  End date (optional)
                   <input
                     type="date"
                     value={vacation.toDate?.slice(0, 10) ?? ''}
@@ -541,7 +572,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
               className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60 flex items-center gap-1.5"
             >
               {savingVacation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
-              {savingVacation ? 'Saving…' : 'Save Vacation Responder'}
+              {savingVacation ? 'Saving…' : 'Save vacation responder'}
             </button>
           </form>
         )}

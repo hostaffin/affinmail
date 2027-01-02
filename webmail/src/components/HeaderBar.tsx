@@ -175,7 +175,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       {/* 2. Search */}
       <div ref={searchRef} className={`flex-1 max-w-[720px] relative min-w-0 ${mobileSearch ? "" : "max-sm:hidden"}`}>
         <div
-          className={`flex items-center h-12 px-3 rounded-lg border transition-colors duration-150 ${
+          className={`flex items-center h-12 px-3 rounded-[8px] border transition-colors duration-150 ${
             searchQuery.trim()
               ? 'bg-[var(--surface)] dark:bg-gmail-dark-surface border-gmail-border dark:border-gmail-dark-border'
               : 'bg-gmail-search dark:bg-gmail-dark-search border-transparent hover:bg-gmail-search-hover dark:hover:bg-gmail-dark-search-hover focus-within:bg-[var(--surface)] dark:focus-within:bg-gmail-dark-surface focus-within:border-gmail-border dark:focus-within:border-gmail-dark-border'
@@ -183,7 +183,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         >
           <button
             onClick={() => { if (searchQuery.trim()) onSearchSubmit?.(); else searchInputRef.current?.focus(); }}
-            className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center shrink-0 rounded-md text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+            className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center shrink-0 rounded-[8px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
             title="Search"
             aria-label="Search"
           >
@@ -204,7 +204,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           {(searchQuery || mobileSearch) && (
             <button
               onClick={() => { if (searchQuery) onSearchChange(''); else setMobileSearch(false); }}
-              className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 rounded-md shrink-0"
+              className="h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 rounded-[8px] shrink-0"
               title="Clear search" aria-label="Clear search"
             >
               <X aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />

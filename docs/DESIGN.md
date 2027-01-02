@@ -1,6 +1,6 @@
 # AffinMail Design System
 
-Version 1.5 — 2027-01-02
+Version 1.6 — 2027-01-02
 Scope: Webmail, Admin console (2087), Workspace Admin (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
@@ -143,7 +143,7 @@ Radius — one scale, all three panels (owner direction 2027-01-02):
 - Badges, chips, tags: 6px (squared, never pill).
 - Inputs, buttons, selects, textareas, nav items, icon buttons, menus: 8px.
 - Cards, modals, banners: 12px.
-- Checkbox: 5px.
+- Checkbox: 4px (owner eyeball 2027-01-02; squircle look removed).
 - Full (9999px) only where the shape itself is round: avatars, status dots, progress/usage bars, spinners, the login brand rings, and the compose FAB.
 - Nothing else gets a radius. No 10px, 16px or 24px rounding anywhere. Tailwind's radius scale and DaisyUI's `--rounded-box/--rounded-btn/--rounded-badge` variables are pinned to these values.
 

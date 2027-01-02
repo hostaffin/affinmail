@@ -562,10 +562,10 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
       aria-label={subject ? subject : 'New message'}
       className={`am-sheet fixed z-50 transition-[transform,opacity,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-[var(--border)] dark:border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface)] flex flex-col shadow-gmail-modal select-none ${
         isMaximized
-          ? 'inset-0 sm:inset-4 rounded-none sm:rounded-xl'
+          ? 'inset-0 sm:inset-4 rounded-none sm:rounded-[12px]'
           : isMinimized
           ? 'bottom-0 right-2 w-[min(18rem,calc(100vw-1rem))] h-10 rounded-t-xl'
-          : 'bottom-0 right-0 sm:bottom-4 sm:right-4 w-full sm:w-[min(560px,calc(100vw-2rem))] h-dvh sm:h-[540px] sm:max-h-[calc(100dvh-2rem)] rounded-none sm:rounded-xl'
+          : 'bottom-0 right-0 sm:bottom-4 sm:right-4 w-full sm:w-[min(560px,calc(100vw-2rem))] h-dvh sm:h-[540px] sm:max-h-[calc(100dvh-2rem)] rounded-none sm:rounded-[12px]'
       }`}
     >
       {/* 1. Modal Top Bar */}

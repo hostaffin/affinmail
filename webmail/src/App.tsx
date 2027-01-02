@@ -1431,7 +1431,7 @@ export const App: React.FC = () => {
       {ssoAdminEmail && (
         <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-warning text-warning-content text-xs shrink-0">
           <span className="truncate">
-            Admin SSO — you are viewing <span className="font-mono font-medium">{ssoAdminEmail}</span>'s
+            Admin SSO — you are viewing <span className="font-medium">{ssoAdminEmail}</span>'s
             mailbox as the server administrator.
           </span>
           <button onClick={handleLogout} className="btn btn-xs btn-ghost font-medium shrink-0">
@@ -1520,7 +1520,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Content Area (Gmail Rounded Card) */}
-        <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-xl overflow-hidden shadow-sm mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[var(--border)] dark:border-[var(--border)]">
+        <main key={`${view}-${activeThread ? 'detail' : 'list'}`} className="am-page-in flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--surface)] dark:bg-[var(--surface)] rounded-[12px] overflow-hidden shadow-none mr-2 sm:mr-4 mb-2 sm:mb-4 border border-[var(--border)] dark:border-[var(--border)]">
           <Suspense fallback={<ViewFallback />}>
           {view === 'calendar' ? (
             <CalendarView onNotify={addToast} />

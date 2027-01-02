@@ -108,7 +108,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({
         <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
           Use an app password to sign in from an email app such as Thunderbird, Apple
           Mail or Outlook over IMAP and SMTP, without using your mailbox password.
-          Each app gets its own password, and you can revoke it at any time.
+          Each app gets its own password. App passwords do not expire automatically — revoke one here if a device is lost or no longer used, and it stops working immediately.
         </p>
       </div>
 
@@ -151,7 +151,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({
       )}
 
       <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h4 className="text-sm font-medium text-[var(--text)]">Create an app password</h4>
+        <h4 className="text-base font-semibold text-[var(--text)]">Create an app password</h4>
         <form onSubmit={handleGenerate} className="space-y-4">
           <label className={labelClass}>
             App or device name
@@ -180,7 +180,7 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({
       </div>
 
       <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h4 className="text-sm font-medium text-[var(--text)]">
+        <h4 className="text-base font-semibold text-[var(--text)]">
           Active app passwords ({passwords.length})
         </h4>
         {loading ? (

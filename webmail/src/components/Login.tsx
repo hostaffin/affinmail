@@ -125,7 +125,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           />
           <span
             aria-hidden="true"
-            className={`auth-checkbox-box grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-[border-color,background-color,box-shadow] duration-150 ${
+            className={`auth-checkbox-box grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[4px] border transition-[border-color,background-color,box-shadow] duration-150 ${
               remember
                 ? 'border-[var(--primary)] bg-[var(--primary)]'
                 : 'border-[var(--border-strong)] bg-[var(--surface)] group-hover:border-[var(--text-muted)]'

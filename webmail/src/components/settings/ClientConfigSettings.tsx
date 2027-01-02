@@ -61,7 +61,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
         <div className="flex items-center gap-2">
           <Mail aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
           <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
-            Email Client Auto-Configuration
+            Email client setup
           </h3>
         </div>
         <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
@@ -114,7 +114,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h4 className="text-sm font-semibold text-[var(--text)] dark:text-[var(--text)]">
-                1-Click Apple Configuration Profile
+                Apple configuration profile
               </h4>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
                 Download a signed .mobileconfig profile to automatically set up Apple Mail on iPhone, iPad, and Mac.
@@ -180,9 +180,9 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
         <div className="flex items-center justify-between border-b border-[var(--border)] dark:border-[var(--border)] pb-3">
           <h4 className="text-sm font-semibold text-[var(--text)] dark:text-[var(--text)] flex items-center gap-2">
             <Server aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
-            Standard Connection Parameters
+            Connection settings
           </h4>
-          <span className="text-[11px] font-mono text-[var(--text-secondary)] dark:text-[var(--text-muted)]">TLS Encrypted</span>
+          <span className="text-[11px] font-medium text-[var(--text-secondary)] dark:text-[var(--text-muted)]">TLS encrypted</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -197,29 +197,27 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                 <span>Server:</span>
                 <button
                   onClick={() => copyVal(mailHost, 'imap-host', 'IMAP server copied')}
-                  className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                  className="text-xs font-medium text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'imap-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
-                  {mailHost}
+                  <span className="font-mono">{mailHost}</span>{copiedKey === 'imap-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}<span>{copiedKey === 'imap-host' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <div className="flex justify-between">
                 <span>Security:</span>
-                <span className="font-mono text-xs text-[var(--text)] dark:text-[var(--text)]">SSL / TLS</span>
+                <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">SSL / TLS</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>Username:</span>
                 <button
                   onClick={() => copyVal(userEmail, 'imap-user', 'Username copied')}
-                  className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                  className="text-xs font-medium text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'imap-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
-                  {userEmail}
+                  <span className="font-mono">{userEmail}</span>{copiedKey === 'imap-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}<span>{copiedKey === 'imap-user' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <div className="flex justify-between">
                 <span>Authentication:</span>
-                <span className="font-mono text-xs text-[var(--text)] dark:text-[var(--text)]">Normal Password / App Password</span>
+                <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">Normal password / app password</span>
               </div>
             </div>
           </div>
@@ -235,29 +233,27 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
                 <span>Server:</span>
                 <button
                   onClick={() => copyVal(mailHost, 'smtp-host', 'SMTP server copied')}
-                  className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                  className="text-xs font-medium text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'smtp-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
-                  {mailHost}
+                  <span className="font-mono">{mailHost}</span>{copiedKey === 'smtp-host' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}<span>{copiedKey === 'smtp-host' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <div className="flex justify-between">
                 <span>Security:</span>
-                <span className="font-mono text-xs text-[var(--text)] dark:text-[var(--text)]">SSL/TLS (465) or STARTTLS (587)</span>
+                <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">SSL/TLS (465) or STARTTLS (587)</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>Username:</span>
                 <button
                   onClick={() => copyVal(userEmail, 'smtp-user', 'Username copied')}
-                  className="font-mono text-xs text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
+                  className="text-xs font-medium text-gmail-blue dark:text-gmail-dark-blue-text flex items-center gap-1 hover:underline"
                 >
-                  {copiedKey === 'smtp-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}
-                  {userEmail}
+                  <span className="font-mono">{userEmail}</span>{copiedKey === 'smtp-user' ? <Check aria-hidden="true" className="w-3 h-3" /> : <Copy aria-hidden="true" className="w-3 h-3" />}<span>{copiedKey === 'smtp-user' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
               <div className="flex justify-between">
                 <span>Authentication:</span>
-                <span className="font-mono text-xs text-[var(--text)] dark:text-[var(--text)]">Required (Same as IMAP)</span>
+                <span className="text-xs text-[var(--text)] dark:text-[var(--text)]">Required (same as IMAP)</span>
               </div>
             </div>
           </div>

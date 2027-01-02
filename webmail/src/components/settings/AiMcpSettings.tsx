@@ -123,10 +123,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
         <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
         <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-          The AI/MCP endpoint is not available yet, so a token cannot connect to
-          anything today. Tokens you create now are stored securely with their
-          permissions and will work when the endpoint launches. There is no token
-          activity to show until then.
+          Coming soon: AI access is not switched on yet, so new tokens cannot be created or used today. Existing tokens below can still be revoked.
         </p>
       </div>
 
@@ -167,8 +164,8 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
         </div>
       )}
 
-      <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h4 className="text-sm font-medium text-[var(--text)]">Create a token</h4>
+      <div aria-disabled="true" className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 opacity-60">
+        <h4 className="text-base font-semibold text-[var(--text)]">Create a token <span className="ml-1 rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">Coming soon</span></h4>
         <form onSubmit={handleGenerate} className="space-y-4">
           <label className={labelClass}>
             Token name
@@ -176,7 +173,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
               type="text"
               placeholder="For example: Claude Desktop"
               value={tokenName}
-              maxLength={80}
+              maxLength={80} disabled
               onChange={(e) => setTokenName(e.target.value)}
               className={inputClass}
             />
@@ -193,7 +190,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
                   onChange={(e) =>
                     setScopes({ ...scopes, [scope]: e.target.checked })
                   }
-                  className="checkbox checkbox-sm checkbox-primary mt-0.5"
+                  disabled className="checkbox checkbox-sm checkbox-primary mt-0.5"
                 />
                 <span>
                   <span className="block text-[13px] font-medium text-[var(--text)]">
@@ -208,7 +205,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
           </fieldset>
           <button
             type="submit"
-            disabled={creating}
+            disabled
             className="flex h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60"
           >
             {creating ? (
@@ -222,7 +219,7 @@ export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotif
       </div>
 
       <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h4 className="text-sm font-medium text-[var(--text)]">
+        <h4 className="text-base font-semibold text-[var(--text)]">
           Active tokens ({tokens.length})
         </h4>
         {loading ? (

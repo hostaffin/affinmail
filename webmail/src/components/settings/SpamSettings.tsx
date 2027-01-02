@@ -171,6 +171,27 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
             </div>
           </label>
 
+          <div>
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">Protection level</span>
+            <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="Spam protection level">
+              {([
+                { label: 'Relaxed', reject: '20', header: '10', greylist: '8', hint: 'Fewer false positives' },
+                { label: 'Standard', reject: '', header: '', greylist: '', hint: 'Server defaults' },
+                { label: 'Strict', reject: '8', header: '4', greylist: '3', hint: 'Blocks more spam' },
+              ] as const).map((preset) => {
+                const active = form.reject === preset.reject && form.header === preset.header && form.greylist === preset.greylist;
+                return (
+                  <button key={preset.label} type="button" disabled={!form.enabled} aria-pressed={active}
+                    onClick={() => setForm({ ...form, reject: preset.reject, header: preset.header, greylist: preset.greylist })}
+                    className={`h-10 rounded-lg border px-3 text-[13px] font-medium transition-colors disabled:opacity-50 ${active ? 'border-[var(--primary)] bg-[var(--accent-soft)] text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]'}`}>
+                    {preset.label} <span className="font-normal text-[var(--text-muted)]">· {preset.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Pick a level, or fine-tune the scores below.</p>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className={labelClass}>
               Reject at score
@@ -229,7 +250,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
                 placeholder="friend@example.com"
                 value={form.whitelist}
                 onChange={(e) => setForm({ ...form, whitelist: e.target.value })}
-                className={`${inputClass} h-auto py-2 resize-y font-mono text-xs`}
+                className={`${inputClass} h-auto py-2 resize-y text-xs`}
               />
             </label>
             <label className={labelClass}>
@@ -240,7 +261,7 @@ export const SpamSettings: React.FC<SpamSettingsProps> = ({ userEmail, onNotify 
                 placeholder="spammer@example.com"
                 value={form.blacklist}
                 onChange={(e) => setForm({ ...form, blacklist: e.target.value })}
-                className={`${inputClass} h-auto py-2 resize-y font-mono text-xs`}
+                className={`${inputClass} h-auto py-2 resize-y text-xs`}
               />
             </label>
           </div>

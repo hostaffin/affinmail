@@ -108,7 +108,7 @@ export const ContactHovercard: React.FC<ContactHovercardProps> = ({
 
               {/* Organization / Domain Badge */}
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs px-2 py-0.5 rounded bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] border border-[var(--border)] dark:border-[var(--border)] font-mono">
+                <span className="text-xs px-2 py-0.5 rounded bg-[var(--accent-soft)] dark:bg-[var(--surface-muted)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] border border-[var(--border)] dark:border-[var(--border)]">
                   {contact?.organization || derivedDomain}
                 </span>
                 {contact && (

@@ -213,7 +213,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   </span>
                 </ContactHovercard>
                 {thread.messageCount > 1 && (
-                  <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-mono tabular-nums shrink-0">
+                  <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] tabular-nums shrink-0">
                     {thread.messageCount}
                   </span>
                 )}

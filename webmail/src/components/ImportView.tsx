@@ -10,8 +10,8 @@ interface ImportViewProps {
 type SourceType = 'imap' | 'mbox' | 'eml';
 
 const inputClass =
-  'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
-const labelClass = 'block text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
+  'mt-1 w-full h-10 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
+const labelClass = 'block text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 const fieldsetClass = 'rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3';
 
 export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) => {
@@ -101,7 +101,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
     <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-[var(--surface)] dark:bg-[var(--surface)] p-4 sm:p-5">
       <div className="max-w-2xl w-full space-y-4">
         <div>
-          <h2 className="text-base font-medium text-[var(--text)] dark:text-[var(--text)]">Import mail</h2>
+          <h2 className="text-xl font-semibold text-[var(--text)] dark:text-[var(--text)]">Import mail</h2>
           <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-1">
             Copy messages from another mailbox into {userEmail}. Dates and read/flag states are preserved.
           </p>
@@ -184,7 +184,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                   type="file"
                   accept={source === 'eml' ? '.eml,message/rfc822' : '.mbox,application/mbox,text/plain,*/*'}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="mt-1 block w-full text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--primary-text)] file:text-xs file:font-medium"
+                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-xs text-[var(--text-secondary)] file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--surface-muted)] file:px-3 file:text-[13px] file:font-medium file:text-[var(--text)] hover:file:bg-[var(--border)]"
                 />
                 {file && <span className="mt-1 block text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{file.name} · {file.size >= 1024*1024 ? `${(file.size/1024/1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size/1024))} KB`}</span>}
               </label>
@@ -204,14 +204,16 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
               </label>
             </div>
             <label className={labelClass}>
-              Mailbox password (only if not stored on the server)
+              Your mailbox password
               <input
                 type="password"
                 value={targetPassword}
                 onChange={(e) => setTargetPassword(e.target.value)}
                 autoComplete="off"
-                className={inputClass}
+                placeholder="Leave blank if already saved"
+                className={`${inputClass} bg-[var(--surface)]`}
               />
+              <span className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">Only needed if your password is not already saved on the server. Leave blank otherwise.</span>
             </label>
           </fieldset>
 

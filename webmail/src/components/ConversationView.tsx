@@ -137,7 +137,7 @@ const AttachmentCard: React.FC<{ att: Attachment }> = ({ att }) => {
         <p className="text-xs font-medium text-[var(--text)] dark:text-[var(--text)] truncate" title={att.name}>
           {att.name}
         </p>
-        <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-mono tabular-nums mt-0.5">
+        <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)] tabular-nums mt-0.5">
           {formatSize(att.size)} · {(att.type || 'application/octet-stream').split('/')[1]?.toUpperCase()}
         </p>
         <button
@@ -222,7 +222,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
       <div className="flex items-start justify-between border-b border-[var(--border)] dark:border-[var(--border)] pb-4 gap-2 sm:gap-4">
         <div className="space-y-2 max-w-4xl min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-normal text-[var(--text)] dark:text-[var(--text)] break-words min-w-0">
+            <h1 className="text-xl font-semibold text-[var(--text)] dark:text-[var(--text)] break-words min-w-0">
               {thread.subject}
             </h1>
             {thread.labels
@@ -498,7 +498,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
           <div className="pt-6 border-t border-[var(--border)] dark:border-[var(--border)] text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] space-y-0.5">
             <p className="font-medium text-[var(--text)] dark:text-[var(--text)]">{thread.senderName}</p>
-            <p className="font-mono text-xs">{thread.senderEmail}</p>
+            <p className="text-xs">{thread.senderEmail}</p>
           </div>
         </div>
 
