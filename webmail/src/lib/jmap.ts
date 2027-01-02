@@ -570,17 +570,22 @@ async function buildEmailBody(payload: ComposePayload) {
     });
   }
   const fromEmail = (await getSession()).username;
+  const [identityRes] = await request([['Identity/get', { accountId: fromEmail }, 'identity']]).catch(() => [null]);
+  const identity = identityRes?.[1]?.list?.[0] ?? {};
+  const signature = typeof identity.signature === 'string' ? identity.signature.trim() : '';
+  const body = signature && !payload.body.trimEnd().endsWith(signature) ? `${payload.body.trimEnd()}\n\n${signature}` : payload.body;
   const html = payload.htmlBody?.trim();
   const hasHtml = Boolean(html && html !== payload.body);
   return {
-    from: [{ name: fromEmail.split('@')[0], email: fromEmail }],
+    from: [{ name: typeof identity.name === 'string' && identity.name && identity.name !== fromEmail ? identity.name : fromEmail.split('@')[0], email: fromEmail }],
+    ...(typeof identity.replyTo === 'string' && identity.replyTo ? { replyTo: [{ email: identity.replyTo }] } : {}),
     to: addressList(payload.to),
     cc: addressList(payload.cc),
     bcc: addressList(payload.bcc),
     subject: payload.subject,
     bodyValues: hasHtml
-      ? { text: { value: payload.body }, html: { value: html as string } }
-      : { body: { value: payload.body } },
+      ? { text: { value: body }, html: { value: html as string } }
+      : { body: { value: body } },
     textBody: hasHtml
       ? [{ partId: 'text', type: 'text/plain' }]
       : [{ partId: 'body', type: 'text/plain' }],

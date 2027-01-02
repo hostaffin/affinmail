@@ -32,7 +32,7 @@ import {
   saveSieveScript,
   setActiveSieveScript,
   setVacation,
-  updateIdentityName,
+  updateIdentity,
   VacationSettings,
 } from '../lib/collab';
 import { AiMcpSettings } from './settings/AiMcpSettings';
@@ -98,8 +98,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
   // Profile
   const [displayName, setDisplayName] = useState('');
   const [identityEmail, setIdentityEmail] = useState(userEmail);
+  const [replyTo, setReplyTo] = useState('');
+  const [signature, setSignature] = useState('');
+  const [language, setLanguage] = useState('en');
+  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [savingName, setSavingName] = useState(false);
-  const [savedName, setSavedName] = useState('');
+  const [savedProfile, setSavedProfile] = useState('');
 
   // Password
   const [currentPassword, setCurrentPassword] = useState('');
@@ -128,7 +132,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
       const identity = await getIdentity();
       if (identity) {
         setDisplayName(identity.name);
-        setSavedName(identity.name);
+        setReplyTo(identity.replyTo);
+        setSignature(identity.signature);
+        setLanguage(identity.language);
+        setTimezone(identity.timezone);
+        setSavedProfile(JSON.stringify([identity.name, identity.replyTo, identity.signature, identity.language, identity.timezone]));
         setIdentityEmail(identity.email || userEmail);
       }
     } catch (err) {
@@ -154,9 +162,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
     e.preventDefault();
     setSavingName(true);
     try {
-      await updateIdentityName(displayName.trim());
-      setSavedName(displayName.trim());
-      onNotify('Display name updated', 'success');
+      const profile = { name: displayName.trim(), replyTo: replyTo.trim(), signature: signature.trim(), language, timezone };
+      await updateIdentity(profile);
+      setSavedProfile(JSON.stringify([profile.name, profile.replyTo, profile.signature, profile.language, profile.timezone]));
+      onNotify('Profile updated', 'success');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Could not update profile', 'error');
     } finally {
@@ -326,19 +335,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
       <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
         {section === 'profile' && (
           <form onSubmit={saveName} className="max-w-md w-full space-y-3">
-            <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">Profile</h3>
+            <h3 className="text-base font-semibold text-[var(--text)]">Profile</h3>
             <label className={labelClass}>
               Display name
-              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClass} />
+              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your name" autoComplete="name" className={inputClass} />
+              <span className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">Shown to people who receive your mail. Leave blank to show only your email address.</span>
             </label>
             <label className={labelClass}>
               Email
               <input value={identityEmail} readOnly aria-describedby="profile-email-hint" className={`${inputClass} opacity-70`} />
               <span id="profile-email-hint" className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">Your email address cannot be changed here.</span>
             </label>
+            <label className={labelClass}>
+              Reply-to address (optional)
+              <input type="email" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} placeholder={identityEmail} autoComplete="email" className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              Signature
+              <textarea value={signature} onChange={(e) => setSignature(e.target.value)} rows={4} placeholder="Best regards" className="mt-1 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--primary)]" />
+              <span className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">Added to the end of messages you send.</span>
+            </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className={labelClass}>
+                Language
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass}>
+                  <option value="en">English</option>
+                  <option value="bn">বাংলা</option>
+                </select>
+              </label>
+              <label className={labelClass}>
+                Time zone
+                <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputClass}>
+                  {(((Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone')) ?? [timezone]).map((zone: string) => (
+                    <option key={zone} value={zone}>{zone.split("_").join(" ")}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <button
               type="submit"
-              disabled={savingName || displayName.trim() === savedName || !displayName.trim()}
+              disabled={savingName || JSON.stringify([displayName.trim(), replyTo.trim(), signature.trim(), language, timezone]) === savedProfile}
               className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-[var(--primary-text)] text-[13px] font-medium disabled:opacity-60"
             >
               {savingName ? 'Saving…' : 'Save changes'}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildVacationSieve,
+  normalizeIdentity,
   changedTypes,
   toCalEvent,
   toContact,
@@ -133,5 +134,16 @@ describe('push payload parsing', () => {
       changedTypes({ changed: { a: { Email: '1', Mailbox: '2' }, b: { CalendarEvent: '3' } } })
     ).toEqual(['Email', 'Mailbox', 'CalendarEvent']);
     expect(changedTypes({})).toEqual([]);
+  });
+});
+
+
+describe('normalizeIdentity', () => {
+  it('does not show the email address as the display name', () => {
+    expect(normalizeIdentity({ id: '1', email: 'user@demo.local', name: 'user@demo.local' })?.name).toBe('');
+  });
+  it('keeps profile controls', () => {
+    const id = normalizeIdentity({ id: '1', email: 'user@demo.local', name: 'Demo User', replyTo: 'reply@demo.local', signature: 'Regards', language: 'bn', timezone: 'Asia/Dhaka' });
+    expect(id).toMatchObject({ name: 'Demo User', replyTo: 'reply@demo.local', signature: 'Regards', language: 'bn', timezone: 'Asia/Dhaka' });
   });
 });

@@ -692,24 +692,48 @@ export interface IdentityInfo {
   id: string;
   name: string;
   email: string;
+  replyTo: string;
+  signature: string;
+  language: string;
+  timezone: string;
+}
+
+export function normalizeIdentity(raw: Record<string, unknown> | null | undefined, fallbackEmail = ''): IdentityInfo | null {
+  if (!raw?.id) return null;
+  const email = typeof raw.email === 'string' && raw.email ? raw.email : fallbackEmail;
+  const name = typeof raw.name === 'string' && raw.name !== email ? raw.name : '';
+  const replyToRaw = raw.replyTo;
+  const replyTo = typeof replyToRaw === 'string'
+    ? replyToRaw
+    : Array.isArray(replyToRaw) && typeof replyToRaw[0]?.email === 'string' ? replyToRaw[0].email : '';
+  return {
+    id: String(raw.id), name, email, replyTo,
+    signature: typeof raw.signature === 'string' ? raw.signature : '',
+    language: typeof raw.language === 'string' && raw.language ? raw.language : 'en',
+    timezone: typeof raw.timezone === 'string' && raw.timezone ? raw.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  };
 }
 
 export async function getIdentity(): Promise<IdentityInfo | null> {
   const id = accountId(await getSession());
   const [res] = await request([['Identity/get', { accountId: id }, '0']]);
-  const identity = (res[1].list ?? [])[0];
-  if (!identity) return null;
-  return { id: identity.id, name: identity.name || '', email: identity.email || '' };
+  return normalizeIdentity((res[1].list ?? [])[0]);
+}
+
+export async function updateIdentity(profile: Omit<IdentityInfo, 'id' | 'email'>): Promise<void> {
+  const identity = await getIdentity();
+  if (!identity) throw new Error('No sending identity configured');
+  const id = accountId(await getSession());
+  const [res] = await request([
+    ['Identity/set', { accountId: id, update: { [identity.id]: profile } }, '0'],
+  ]);
+  if (res[1].notUpdated?.[identity.id]) throw failFrom('Profile update', res[1].notUpdated[identity.id]);
 }
 
 export async function updateIdentityName(name: string): Promise<void> {
   const identity = await getIdentity();
   if (!identity) throw new Error('No sending identity configured');
-  const id = accountId(await getSession());
-  const [res] = await request([
-    ['Identity/set', { accountId: id, update: { [identity.id]: { name } } }, '0'],
-  ]);
-  if (res[1].notUpdated?.[identity.id]) throw failFrom('Profile update', res[1].notUpdated[identity.id]);
+  await updateIdentity({ name, replyTo: identity.replyTo, signature: identity.signature, language: identity.language, timezone: identity.timezone });
 }
 
 /**

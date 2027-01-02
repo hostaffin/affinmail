@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileText, Inbox, Loader2, Server, Upload } from 'lucide-react';
 import { ImportJob, importEml, importImap, importMbox, listImportJobs } from '../lib/importApi';
 
@@ -20,6 +20,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
   const [targetFolder, setTargetFolder] = useState('');
   const [targetPassword, setTargetPassword] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // IMAP source
   const [host, setHost] = useState('');
@@ -178,16 +179,25 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 </div>
               </>
             ) : (
-              <label className={labelClass}>
-                {source === 'eml' ? '.eml file' : 'mbox file'}
+              <div>
+                <span className={labelClass}>{source === 'eml' ? '.eml file' : 'mbox file'}</span>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept={source === 'eml' ? '.eml,message/rfc822' : '.mbox,application/mbox,text/plain,*/*'}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-xs text-[var(--text-secondary)] file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border file:border-[var(--border)] file:bg-[var(--surface-muted)] file:px-3 file:text-[13px] file:font-medium file:text-[var(--text)] hover:file:bg-[var(--border)]"
+                  className="sr-only"
+                  aria-label={source === 'eml' ? 'Choose .eml file' : 'Choose mbox file'}
                 />
-                {file && <span className="mt-1 block text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{file.name} · {file.size >= 1024*1024 ? `${(file.size/1024/1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size/1024))} KB`}</span>}
-              </label>
+                <div className="mt-1 flex min-h-10 flex-wrap items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="h-8 shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
+                    Choose file
+                  </button>
+                  <span className="min-w-0 truncate text-[13px] text-[var(--text-secondary)]">
+                    {file ? `${file.name} · ${file.size >= 1024*1024 ? `${(file.size/1024/1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size/1024))} KB`}` : 'No file chosen'}
+                  </span>
+                </div>
+              </div>
             )}
           </fieldset>
 
@@ -209,7 +219,8 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 type="password"
                 value={targetPassword}
                 onChange={(e) => setTargetPassword(e.target.value)}
-                autoComplete="off"
+                autoComplete="new-password"
+                name="import-mailbox-password"
                 placeholder="Leave blank if already saved"
                 className={`${inputClass} bg-[var(--surface)]`}
               />

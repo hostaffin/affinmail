@@ -243,7 +243,8 @@ pub async fn upload(
 pub async fn dispatch_mail(email: &str, password: &str, name: &str, args: &Value) -> Value {
     match name {
         "Mailbox/get" => mailbox_get(email, password, args).await,
-        "Identity/get" => identity_get(email),
+        "Identity/get" => identity_get(email).await,
+        "Identity/set" => identity_set(email, args).await,
         "Email/query" => email_query(email, password, args).await,
         "Email/get" => email_get(email, password, args).await,
         "Thread/get" => thread_get(email, password, args).await,
@@ -302,7 +303,7 @@ pub async fn jmap(State(state): State<AppState>, headers: HeaderMap, body: Bytes
                 let result = collab_method(&email, name, &args).await;
                 json!([name, result, cid])
             }
-            "Mailbox/get" | "Identity/get" | "Email/query" | "Email/get" | "Thread/get"
+            "Mailbox/get" | "Identity/get" | "Identity/set" | "Email/query" | "Email/get" | "Thread/get"
             | "Email/set" | "EmailSubmission/set" | "Quota/get" => {
                 let result = dispatch_mail(&email, &password, name, &args).await;
                 json!([name, result, cid])
@@ -430,16 +431,85 @@ async fn mailbox_set(email: &str, password: &str, args: &Value) -> Value {
     })
 }
 
-fn identity_get(email: &str) -> Value {
-    json!({
-        "list": [{
-            "id": "1",
-            "email": email,
-            "name": email,
-            "replyTo": Value::Null,
-        }],
-        "notFound": []
-    })
+async fn ensure_profile_table(client: &Client) -> Result<(), String> {
+    client.batch_execute(
+        "CREATE TABLE IF NOT EXISTS mail_profiles (
+            email text PRIMARY KEY,
+            display_name text NOT NULL DEFAULT '',
+            reply_to text NOT NULL DEFAULT '',
+            signature text NOT NULL DEFAULT '',
+            language text NOT NULL DEFAULT 'en',
+            timezone text NOT NULL DEFAULT 'UTC',
+            updated_at timestamptz NOT NULL DEFAULT now()
+        );",
+    ).await.map_err(|e| e.to_string())
+}
+
+fn valid_profile(language: &str, timezone: &str, reply_to: &str) -> bool {
+    matches!(language, "en" | "bn")
+        && !timezone.is_empty() && timezone.len() <= 80
+        && timezone.chars().all(|c| c.is_ascii_alphanumeric() || "/_+-".contains(c))
+        && (reply_to.is_empty() || (reply_to.contains('@') && !reply_to.contains(char::is_whitespace)))
+}
+
+async fn identity_get(email: &str) -> Value {
+    let mut profile = json!({
+        "id": "1", "email": email, "name": "", "replyTo": "",
+        "signature": "", "language": "en", "timezone": "UTC"
+    });
+    if provision_db::database_configured() {
+        if let Ok(client) = provision_db::connect_db().await {
+            if ensure_profile_table(&client).await.is_ok() {
+                if let Ok(Some(row)) = client.query_opt(
+                    "SELECT display_name, reply_to, signature, language, timezone FROM mail_profiles WHERE lower(email)=lower($1)",
+                    &[&email],
+                ).await {
+                    profile["name"] = json!(row.get::<_, String>(0));
+                    profile["replyTo"] = json!(row.get::<_, String>(1));
+                    profile["signature"] = json!(row.get::<_, String>(2));
+                    profile["language"] = json!(row.get::<_, String>(3));
+                    profile["timezone"] = json!(row.get::<_, String>(4));
+                }
+            }
+        }
+    }
+    json!({ "list": [profile], "notFound": [] })
+}
+
+async fn identity_set(email: &str, args: &Value) -> Value {
+    let mut updated = serde_json::Map::new();
+    let mut not_updated = serde_json::Map::new();
+    if let Some(Value::Object(map)) = args.get("update") {
+        for (id, patch) in map {
+            if id != "1" {
+                not_updated.insert(id.clone(), json!({"type":"notFound","description":"identity not found"}));
+                continue;
+            }
+            let get = |k: &str| patch.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            let (name, reply_to, signature, language, timezone) =
+                (get("name"), get("replyTo"), get("signature"), get("language"), get("timezone"));
+            if name.len() > 120 || signature.len() > 2000 || !valid_profile(&language, &timezone, &reply_to) {
+                not_updated.insert(id.clone(), json!({"type":"invalidArguments","description":"check profile fields"}));
+                continue;
+            }
+            let result = async {
+                let client = provision_db::connect_db().await.map_err(|e| e.to_string())?;
+                ensure_profile_table(&client).await?;
+                client.execute(
+                    "INSERT INTO mail_profiles (email,display_name,reply_to,signature,language,timezone,updated_at)
+                     VALUES ($1,$2,$3,$4,$5,$6,now())
+                     ON CONFLICT (email) DO UPDATE SET display_name=$2,reply_to=$3,signature=$4,language=$5,timezone=$6,updated_at=now()",
+                    &[&email,&name,&reply_to,&signature,&language,&timezone],
+                ).await.map_err(|e| e.to_string())?;
+                Ok::<(), String>(())
+            }.await;
+            match result {
+                Ok(()) => { updated.insert(id.clone(), Value::Null); }
+                Err(e) => { not_updated.insert(id.clone(), json!({"type":"serverFail","description":e})); }
+            }
+        }
+    }
+    json!({"accountId": email, "updated": Value::Object(updated), "notUpdated": Value::Object(not_updated)})
 }
 
 /// Flatten a JMAP filter (single condition or AND of conditions) into
