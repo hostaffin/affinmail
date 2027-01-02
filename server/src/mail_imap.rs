@@ -1898,3 +1898,553 @@ mod standard_folder_tests {
         assert_eq!(missing_standard_folders(&existing), vec!["Drafts", "Trash"]);
     }
 }
+
+// ---------- external IMAP source import (F-027 IMAP-source V1) ----------
+//
+// Copies one folder from a user-supplied external IMAP server into a local
+// mailbox. The source is opened read-only (EXAMINE) and bodies are read
+// with BODY.PEEK, so importing never marks source mail read, moves it, or
+// deletes it. FLAGS and INTERNALDATE are carried to the local APPEND by
+// the caller's `on_message` closure.
+//
+// SSRF posture: only ports 993 (implicit TLS) and 143 (STARTTLS) are
+// dialled, the hostname is resolved once and every answer must be a
+// public address, and the TCP connection is pinned to a validated IP
+// while TLS still verifies the original hostname. Plain-text IMAP is
+// never attempted: 143 must complete STARTTLS before LOGIN.
+//
+// Test-only escape hatch: when BOTH `AFFINMAIL_IMPORT_TEST_MODE=1` and
+// `AFFINMAIL_IMPORT_TEST_HOSTS` (comma-separated exact hostnames) are set
+// in the process environment, a listed host may resolve to a private
+// address and its TLS certificate is not verified. That exists solely so
+// the internal test can import from the local Dovecot (self-signed cert,
+// loopback). Both variables are unset by default and must never be set
+// in production.
+
+/// Why an external import failed, kept coarse so the API can answer with
+/// generic errors that reveal nothing about the target network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExternalError {
+    /// DNS, SSRF policy, TCP, TLS, or STARTTLS failure.
+    Connect,
+    /// The source server rejected the username/password.
+    Login,
+    /// The source folder could not be opened read-only.
+    Folder,
+    /// Listing/fetching messages from the source failed.
+    Fetch,
+}
+
+/// One message read from the external source, ready to APPEND locally.
+pub struct ExternalMessage {
+    pub raw: Vec<u8>,
+    /// IMAP flag atoms (`\Seen`, `\Flagged`, custom keywords).
+    pub flags: Vec<String>,
+    /// Source INTERNALDATE as RFC 3339, when the server reported one.
+    pub internal_date: Option<String>,
+    /// Message-ID without angle brackets, empty when absent.
+    pub message_id: String,
+}
+
+#[derive(Default)]
+pub struct ExternalStats {
+    /// Messages present in the source folder at EXAMINE time.
+    pub source_total: usize,
+    pub scanned: usize,
+    pub imported: usize,
+    pub skipped_duplicates: usize,
+    pub errors_total: usize,
+    /// (message-id or dedup key, error) — capped, see `errors_total`.
+    pub errors: Vec<(String, String)>,
+    pub limit_reached: bool,
+    pub timed_out: bool,
+}
+
+const EXTERNAL_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const EXTERNAL_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const EXTERNAL_DNS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const EXTERNAL_META_CHUNK: usize = 100;
+const EXTERNAL_ERROR_CAP: usize = 100;
+
+/// True only for a globally routable unicast address. Everything else —
+/// private, loopback, link-local, CGNAT, documentation, benchmarking,
+/// multicast, reserved — is refused for external import.
+pub fn is_public_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let [a, b, c, _] = v4.octets();
+            !(a == 0                                   // "this host" /8
+                || a == 10                             // private /8
+                || a == 127                            // loopback /8
+                || (a == 100 && (64..=127).contains(&b)) // CGNAT 100.64/10
+                || (a == 169 && b == 254)              // link-local /16
+                || (a == 172 && (16..=31).contains(&b)) // private /12
+                || (a == 192 && b == 0 && c == 0)      // 192.0.0.0/24 special
+                || (a == 192 && b == 0 && c == 2)      // TEST-NET-1
+                || (a == 192 && b == 88 && c == 99)    // 6to4 relay (deprecated)
+                || (a == 192 && b == 168)              // private /16
+                || (a == 198 && (b == 18 || b == 19))  // benchmarking /15
+                || (a == 198 && b == 51 && c == 100)   // TEST-NET-2
+                || (a == 203 && b == 0 && c == 113)    // TEST-NET-3
+                || a >= 224) // multicast /4 + reserved /4 (incl. broadcast)
+        }
+        IpAddr::V6(v6) => {
+            let seg = v6.segments();
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_public_ip(IpAddr::V4(v4));
+            }
+            // Only global unicast 2000::/3, minus special-purpose blocks.
+            (seg[0] & 0xe000) == 0x2000
+                && !(seg[0] == 0x2001 && seg[1] == 0x0db8) // documentation
+                && !(seg[0] == 0x2001 && seg[1] == 0x0000) // Teredo
+                && !(seg[0] == 0x2001 && seg[1] == 0x0002) // benchmarking
+                && seg[0] != 0x2002 // 6to4 (embeds an IPv4 we did not validate)
+        }
+    }
+}
+
+/// Test-only allowlist: both env vars must be set and the host must match
+/// an entry exactly. Default (unset) is off.
+fn test_allowlisted(host: &str) -> bool {
+    if std::env::var("AFFINMAIL_IMPORT_TEST_MODE").ok().as_deref() != Some("1") {
+        return false;
+    }
+    let Ok(list) = std::env::var("AFFINMAIL_IMPORT_TEST_HOSTS") else {
+        return false;
+    };
+    list.split(',')
+        .any(|h| h.trim().eq_ignore_ascii_case(host))
+}
+
+/// Resolve `host` once, enforce the SSRF policy on every answer, and pin
+/// the connection to one validated address (IPv4 preferred).
+fn resolve_pinned(host: &str, port: u16, allow_private: bool) -> Result<std::net::SocketAddr, ExternalError> {
+    let host_owned = host.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let addrs: Vec<std::net::SocketAddr> = (host_owned.as_str(), port)
+            .to_socket_addrs()
+            .map(|it| it.collect())
+            .unwrap_or_default();
+        let _ = tx.send(addrs);
+    });
+    let mut addrs = rx
+        .recv_timeout(EXTERNAL_DNS_TIMEOUT)
+        .map_err(|_| ExternalError::Connect)?;
+    if addrs.is_empty() {
+        return Err(ExternalError::Connect);
+    }
+    if !allow_private && addrs.iter().any(|a| !is_public_ip(a.ip())) {
+        // Mixed public/private answers are a rebinding smell: refuse all.
+        return Err(ExternalError::Connect);
+    }
+    addrs.sort_by_key(|a| if a.is_ipv4() { 0 } else { 1 });
+    Ok(addrs[0])
+}
+
+fn connect_external(
+    host: &str,
+    port: u16,
+    username: &str,
+    password: &str,
+) -> Result<SessionGuard, ExternalError> {
+    let allow_private = test_allowlisted(host);
+    if allow_private {
+        eprintln!(
+            "WARNING: IMAP import test allowlist active for host {host} \
+             (private address + unverified TLS). Never enable in production."
+        );
+    }
+    let addr = resolve_pinned(host, port, allow_private)?;
+    let tcp = TcpStream::connect_timeout(&addr, EXTERNAL_CONNECT_TIMEOUT)
+        .map_err(|_| ExternalError::Connect)?;
+    tcp.set_read_timeout(Some(EXTERNAL_IO_TIMEOUT))
+        .and_then(|_| tcp.set_write_timeout(Some(EXTERNAL_IO_TIMEOUT)))
+        .map_err(|_| ExternalError::Connect)?;
+
+    let mut builder = native_tls::TlsConnector::builder();
+    builder.min_protocol_version(Some(native_tls::Protocol::Tlsv12));
+    if allow_private {
+        // Local Dovecot test instance only (see module note above).
+        builder
+            .danger_accept_invalid_certs(true)
+            .danger_accept_invalid_hostnames(true);
+    }
+    let tls = builder.build().map_err(|_| ExternalError::Connect)?;
+
+    let client = if port == 993 {
+        // Implicit TLS; `host` is the SNI + certificate hostname even
+        // though TCP went to the pinned IP.
+        let stream = tls.connect(host, tcp).map_err(|_| ExternalError::Connect)?;
+        let mut client = imap::Client::new(stream);
+        client.read_greeting().map_err(|_| ExternalError::Connect)?;
+        client
+    } else {
+        // 143: plain greeting, then STARTTLS must succeed before LOGIN.
+        let mut plain = imap::Client::new(tcp);
+        plain.read_greeting().map_err(|_| ExternalError::Connect)?;
+        plain.secure(host, &tls).map_err(|_| ExternalError::Connect)?
+    };
+    let session = client
+        .login(username, password)
+        .map_err(|_| ExternalError::Login)?;
+    Ok(SessionGuard::new(session))
+}
+
+/// Message-ID from a header block (handles folded continuation lines).
+fn parse_message_id_header(headers: &[u8]) -> String {
+    let text = String::from_utf8_lossy(headers);
+    let mut unfolded = String::new();
+    for line in text.lines() {
+        if line.starts_with(' ') || line.starts_with('\t') {
+            unfolded.push(' ');
+            unfolded.push_str(line.trim());
+        } else {
+            if !unfolded.is_empty() {
+                unfolded.push('\n');
+            }
+            unfolded.push_str(line);
+        }
+    }
+    for line in unfolded.lines() {
+        if let Some((name, value)) = line.split_once(':') {
+            if name.trim().eq_ignore_ascii_case("message-id") {
+                let v = value.trim();
+                if let (Some(a), Some(b)) = (v.find('<'), v.find('>')) {
+                    if b > a {
+                        return v[a + 1..b].trim().to_string();
+                    }
+                }
+                return v.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+/// Flags worth preserving on APPEND. `\Recent`/`\MayCreate` cannot be set
+/// by a client; unknown system flags are dropped rather than guessed.
+fn preservable_flags(flags: &[imap::types::Flag]) -> Vec<String> {
+    flags
+        .iter()
+        .map(flag_name)
+        .filter(|f| f != "\\Recent" && f != "\\MayCreate" && imap_flag(f).is_some())
+        .collect()
+}
+
+/// All Message-IDs (lowercased) already anywhere in the local mailbox,
+/// for import dedup. Headers only, chunked; bounded by `deadline`.
+pub fn existing_message_ids_blocking(
+    email: &str,
+    password: &str,
+    deadline: std::time::Instant,
+) -> Result<std::collections::HashSet<String>, String> {
+    let mut ids = std::collections::HashSet::new();
+    let mut s = checkout(email, password)?;
+    let names = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?;
+    for entry in folder_entries(&names) {
+        if std::time::Instant::now() >= deadline {
+            return Err("dedup scan timed out".to_string());
+        }
+        if s.select_valid(&entry.name).is_err() {
+            continue;
+        }
+        let Ok(uids) = s.uid_search("ALL") else {
+            continue;
+        };
+        let mut uids: Vec<u32> = uids.into_iter().collect();
+        uids.sort_unstable();
+        for chunk in uids.chunks(200) {
+            if std::time::Instant::now() >= deadline {
+                return Err("dedup scan timed out".to_string());
+            }
+            let set = chunk
+                .iter()
+                .map(|u| u.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            let Ok(fetches) = s.uid_fetch(&set, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            else {
+                continue;
+            };
+            for fetch in fetches.iter() {
+                if let Some(header) = fetch.header() {
+                    let id = parse_message_id_header(header);
+                    if !id.is_empty() {
+                        ids.insert(id.to_lowercase());
+                    }
+                }
+            }
+        }
+    }
+    Ok(ids)
+}
+
+/// Blocking APPEND preserving flags/internal date, for use inside the
+/// external-import callback (already on a blocking thread).
+pub fn append_message_full_blocking(
+    email: &str,
+    password: &str,
+    folder: &str,
+    content: &[u8],
+    flags: &[String],
+    date_rfc3339: Option<&str>,
+) -> Result<u32, String> {
+    append_full_b(email, password, folder, content, flags, date_rfc3339)
+}
+
+/// Stream one external folder into `on_message`, oldest first, stopping
+/// after `limit` imported messages. Duplicates (Message-ID already in
+/// `existing_ids` or seen this run) and messages over `max_message_bytes`
+/// are skipped without counting toward the limit, so re-running the same
+/// import makes progress through a large folder. Blocking: call from
+/// `spawn_blocking` only.
+#[allow(clippy::too_many_arguments)]
+pub fn import_external_blocking<F>(
+    host: &str,
+    port: u16,
+    username: &str,
+    password: &str,
+    source_folder: &str,
+    limit: usize,
+    max_message_bytes: usize,
+    deadline: std::time::Instant,
+    existing_ids: &std::collections::HashSet<String>,
+    mut on_message: F,
+) -> Result<ExternalStats, ExternalError>
+where
+    F: FnMut(&ExternalMessage) -> Result<(), String>,
+{
+    let mut stats = ExternalStats::default();
+    let mut s = connect_external(host, port, username, password)?;
+    let mailbox = s
+        .examine(source_folder)
+        .map_err(|_| ExternalError::Folder)?;
+    stats.source_total = mailbox.exists as usize;
+    let mut uids: Vec<u32> = s
+        .uid_search("ALL")
+        .map_err(|_| ExternalError::Fetch)?
+        .into_iter()
+        .collect();
+    uids.sort_unstable();
+
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let push_error = |stats: &mut ExternalStats, key: String, error: String| {
+        stats.errors_total += 1;
+        if stats.errors.len() < EXTERNAL_ERROR_CAP {
+            stats.errors.push((key, error));
+        }
+    };
+
+    'outer: for chunk in uids.chunks(EXTERNAL_META_CHUNK) {
+        if stats.imported >= limit {
+            stats.limit_reached = true;
+            break;
+        }
+        if std::time::Instant::now() >= deadline {
+            stats.timed_out = true;
+            break;
+        }
+        let set = chunk
+            .iter()
+            .map(|u| u.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let fetches = s
+            .uid_fetch(
+                &set,
+                "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])",
+            )
+            .map_err(|_| ExternalError::Fetch)?;
+        let mut metas: Vec<(u32, Vec<String>, Option<String>, u32, String)> = fetches
+            .iter()
+            .filter_map(|f| {
+                let uid = f.uid?;
+                Some((
+                    uid,
+                    preservable_flags(f.flags()),
+                    f.internal_date()
+                        .map(|d| d.to_utc().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+                    f.size.unwrap_or(0),
+                    f.header().map(parse_message_id_header).unwrap_or_default(),
+                ))
+            })
+            .collect();
+        metas.sort_by_key(|m| m.0);
+
+        for (uid, flags, internal_date, size, message_id) in metas {
+            if stats.imported >= limit {
+                stats.limit_reached = true;
+                break 'outer;
+            }
+            if std::time::Instant::now() >= deadline {
+                stats.timed_out = true;
+                break 'outer;
+            }
+            stats.scanned += 1;
+            let id_key = message_id.to_lowercase();
+            if !message_id.is_empty()
+                && (existing_ids.contains(&id_key) || seen.contains(&id_key))
+            {
+                stats.skipped_duplicates += 1;
+                continue;
+            }
+            if size as usize > max_message_bytes {
+                if !message_id.is_empty() {
+                    seen.insert(id_key);
+                }
+                push_error(
+                    &mut stats,
+                    message_id.clone(),
+                    "message exceeds 25MB limit".to_string(),
+                );
+                continue;
+            }
+            let body_fetch = s
+                .uid_fetch(uid.to_string(), "(UID FLAGS INTERNALDATE BODY.PEEK[])")
+                .map_err(|_| ExternalError::Fetch)?;
+            let Some(fetch) = body_fetch.iter().find(|f| f.uid == Some(uid)) else {
+                push_error(
+                    &mut stats,
+                    message_id.clone(),
+                    "message could not be read from the source server".to_string(),
+                );
+                continue;
+            };
+            let Some(body) = fetch.body() else {
+                push_error(
+                    &mut stats,
+                    message_id.clone(),
+                    "message could not be read from the source server".to_string(),
+                );
+                continue;
+            };
+            if body.len() > max_message_bytes {
+                if !message_id.is_empty() {
+                    seen.insert(id_key);
+                }
+                push_error(
+                    &mut stats,
+                    message_id.clone(),
+                    "message exceeds 25MB limit".to_string(),
+                );
+                continue;
+            }
+            // No Message-ID: dedup within this run by content hash.
+            let hash_key = if message_id.is_empty() {
+                let digest = ring::digest::digest(&ring::digest::SHA256, body);
+                let hex: String = digest
+                    .as_ref()
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                let key = format!("sha256:{hex}");
+                if seen.contains(&key) {
+                    stats.skipped_duplicates += 1;
+                    continue;
+                }
+                Some(key)
+            } else {
+                None
+            };
+            let msg = ExternalMessage {
+                raw: body.to_vec(),
+                // Prefer the flags/date from the body fetch (same
+                // message, freshest view); fall back to the metadata.
+                flags: {
+                    let f = preservable_flags(fetch.flags());
+                    if f.is_empty() { flags } else { f }
+                },
+                internal_date: fetch
+                    .internal_date()
+                    .map(|d| d.to_utc().to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+                    .or(internal_date),
+                message_id: message_id.clone(),
+            };
+            match on_message(&msg) {
+                Ok(()) => {
+                    stats.imported += 1;
+                    if !message_id.is_empty() {
+                        seen.insert(id_key);
+                    }
+                    if let Some(key) = hash_key {
+                        seen.insert(key);
+                    }
+                }
+                Err(e) => {
+                    let key = if message_id.is_empty() {
+                        hash_key.unwrap_or_default()
+                    } else {
+                        message_id.clone()
+                    };
+                    push_error(&mut stats, key, format!("email import rejected: {e}"));
+                }
+            }
+        }
+    }
+    Ok(stats)
+}
+
+#[cfg(test)]
+mod external_import_tests {
+    use super::*;
+    use std::net::IpAddr;
+
+    #[test]
+    fn public_ip_policy() {
+        for ip in ["8.8.8.8", "1.1.1.1", "103.161.47.14", "2606:4700:4700::1111"] {
+            assert!(is_public_ip(ip.parse::<IpAddr>().unwrap()), "{ip} public");
+        }
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.5",
+            "172.16.0.1",
+            "172.31.255.1",
+            "192.168.1.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "0.0.0.0",
+            "192.0.2.1",
+            "198.51.100.1",
+            "203.0.113.1",
+            "198.18.0.1",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::1",
+            "::",
+            "fe80::1",
+            "fd00::1",
+            "ff02::1",
+            "2001:db8::1",
+            "::ffff:127.0.0.1",
+            "::ffff:10.0.0.1",
+            "2002:7f00:1::1",
+        ] {
+            assert!(!is_public_ip(ip.parse::<IpAddr>().unwrap()), "{ip} blocked");
+        }
+        assert!(is_public_ip("::ffff:8.8.8.8".parse::<IpAddr>().unwrap()));
+    }
+
+    #[test]
+    fn message_id_header_parsing() {
+        assert_eq!(
+            parse_message_id_header(b"Message-ID: <abc@x.example>\r\n\r\n"),
+            "abc@x.example"
+        );
+        assert_eq!(
+            parse_message_id_header(b"message-id:\r\n <folded@x.example>\r\n\r\n"),
+            "folded@x.example"
+        );
+        assert_eq!(parse_message_id_header(b"Subject: hi\r\n\r\n"), "");
+    }
+
+    #[test]
+    fn recent_flag_not_preserved() {
+        use imap::types::Flag::*;
+        let flags = preservable_flags(&[Seen, Flagged, Recent, MayCreate]);
+        assert_eq!(flags, vec!["\\Seen".to_string(), "\\Flagged".to_string()]);
+    }
+}

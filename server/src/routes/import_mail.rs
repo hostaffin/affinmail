@@ -17,8 +17,15 @@
 //! persistence is impossible from this process. Responses say so honestly
 //! (`persisted: false`); jobs die on restart. Import itself is real.
 //!
-//! IMAP sources are rejected with 501 (not implemented yet); mbox/eml
-//! upload is the supported path.
+//! IMAP-source import copies ONE folder per run (default/max 500
+//! messages, synchronous with an overall deadline) from an external
+//! server over verified TLS only — implicit TLS on 993 or STARTTLS on
+//! 143; plain IMAP is rejected. The source is opened read-only
+//! (EXAMINE + BODY.PEEK); FLAGS/INTERNALDATE are preserved and
+//! Message-IDs already in the target mailbox are skipped, so re-running
+//! makes progress through a large folder. SSRF policy (public-IP-only
+//! DNS answers pinned to the validated address) lives in
+//! `mail_imap::import_external_blocking`.
 
 use crate::{login_guard, mail_imap, panel_auth, provision_db, state::AppState};
 use axum::{
@@ -36,6 +43,11 @@ use std::sync::{Arc, Mutex};
 const MAX_UPLOAD_BYTES: usize = 50 * 1024 * 1024; // IMPORT_MAX_BYTES in PHP
 const MAX_MESSAGE_BYTES: usize = 25 * 1024 * 1024;
 const MAX_MESSAGES: usize = 10_000;
+/// IMAP-source import: messages copied per run (default and maximum).
+const IMAP_IMPORT_MAX_LIMIT: usize = 500;
+/// Overall wall-clock budget for one synchronous IMAP import run,
+/// including the local dedup scan. Re-running continues where it stopped.
+const IMAP_IMPORT_DEADLINE_SECS: u64 = 600;
 
 /// Best-effort client IP for the import throttle.
 fn client_ip(headers: &HeaderMap) -> String {
@@ -74,6 +86,15 @@ pub struct ImportJob {
     finished_at: Option<String>,
     /// Honest flag: no DB grants for import tables in this deployment.
     persisted: bool,
+    /// IMAP-source runs only: messages in the source folder, the per-run
+    /// limit applied, and a plain-language note when the run stopped
+    /// early (limit/deadline) so the UI can say "run again to continue".
+    #[serde(rename = "sourceTotal", skip_serializing_if = "Option::is_none")]
+    source_total: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limit: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 /// Jobs live in AppState so other handlers could inspect them later if needed.
@@ -389,15 +410,16 @@ fn keywords_to_flags(keywords: &Value) -> Vec<String> {
     flags
 }
 
-async fn run_import(
-    state: &AppState,
+/// Validate the target mailbox, enforce own-mailbox scoping for mailbox
+/// callers, resolve its password (supplied → caller's verified password →
+/// stored vault for admins), and resolve the destination folder against
+/// the real folder list. Returns (email, password, folder, folder_was_empty).
+async fn resolve_target(
     auth: &ImportAuth,
-    kind: &str,
     target_email: &str,
     target_folder: &str,
     target_password: Option<String>,
-    messages: Vec<ParsedMsg>,
-) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+) -> Result<(String, String, String, bool), (StatusCode, Json<Value>)> {
     let email = target_email.trim().to_lowercase();
     if !email.contains('@') || email.starts_with('@') || email.ends_with('@') {
         return Err(bad(400, "field targetEmail must be a valid email address"));
@@ -411,15 +433,6 @@ async fn run_import(
             ));
         }
     }
-    if messages.is_empty() {
-        return Err(bad(400, "no messages found to import"));
-    }
-    if messages.len() > MAX_MESSAGES {
-        return Err(bad(400, "import exceeds 10000 messages"));
-    }
-
-    // Password: supplied, else the caller's verified mailbox password,
-    // else decrypt the stored vault (mail_users.secret_vault).
     let password = match target_password.filter(|p| !p.is_empty()) {
         Some(p) => p,
         None => match auth {
@@ -448,9 +461,9 @@ async fn run_import(
         },
     };
 
-    // Verify credentials + resolve the destination folder against the
-    // real folder list (role or name, case-insensitive). A named folder
-    // that does not exist yet is created by the APPEND path.
+    // Verify credentials + resolve the destination folder (role or name,
+    // case-insensitive). A named folder that does not exist yet is
+    // created by the APPEND path.
     let folders = mail_imap::list_folders(email.clone(), password.clone())
         .await
         .map_err(|_| bad(400, "target mailbox authentication failed"))?;
@@ -470,8 +483,75 @@ async fn run_import(
             .map(|f| f.name.clone())
             .unwrap_or_else(|| wanted.to_string())
     };
+    Ok((email, password, folder, wanted.is_empty()))
+}
 
-    let job_id = format!("imp_{}", uuid::Uuid::new_v4().simple());
+/// Record a finished import job (in-memory) and build the API response.
+#[allow(clippy::too_many_arguments)]
+fn finish_job(
+    state: &AppState,
+    kind: &str,
+    email: &str,
+    target_folder: Option<String>,
+    imported: usize,
+    skipped: usize,
+    errors: Vec<Value>,
+    errors_total: usize,
+    source_total: Option<usize>,
+    limit: Option<usize>,
+    note: Option<String>,
+) -> (StatusCode, Json<Value>) {
+    let job = ImportJob {
+        id: format!("imp_{}", uuid::Uuid::new_v4().simple()),
+        kind: kind.to_string(),
+        status: "completed".into(),
+        target_email: email.to_string(),
+        target_folder,
+        total: imported + skipped + errors_total,
+        imported,
+        skipped,
+        errors,
+        created_at: chrono::Utc::now().to_rfc3339(),
+        finished_at: Some(chrono::Utc::now().to_rfc3339()),
+        persisted: false,
+        source_total,
+        limit,
+        note,
+    };
+    state
+        .import_jobs
+        .lock()
+        .unwrap()
+        .insert(job.id.clone(), job.clone());
+    (
+        StatusCode::CREATED,
+        Json(json!({
+            "status": "success",
+            "data": serde_json::to_value(&job).unwrap_or(Value::Null),
+            "persisted": false,
+            "persistenceNote": "Job history is in-memory only and clears on restart.",
+        })),
+    )
+}
+
+async fn run_import(
+    state: &AppState,
+    auth: &ImportAuth,
+    kind: &str,
+    target_email: &str,
+    target_folder: &str,
+    target_password: Option<String>,
+    messages: Vec<ParsedMsg>,
+) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+    if messages.is_empty() {
+        return Err(bad(400, "no messages found to import"));
+    }
+    if messages.len() > MAX_MESSAGES {
+        return Err(bad(400, "import exceeds 10000 messages"));
+    }
+    let (email, password, folder, wanted_empty) =
+        resolve_target(auth, target_email, target_folder, target_password).await?;
+
     let mut errors: Vec<Value> = Vec::new();
     let mut imported = 0usize;
     let mut skipped = 0usize;
@@ -519,30 +599,19 @@ async fn run_import(
         }
     }
 
-    let job = ImportJob {
-        id: job_id,
-        kind: kind.to_string(),
-        status: "completed".into(),
-        target_email: email.clone(),
-        target_folder: if wanted.is_empty() { None } else { Some(folder.clone()) },
-        total: imported + skipped + errors.len(),
+    let errors_total = errors.len();
+    Ok(finish_job(
+        state,
+        kind,
+        &email,
+        if wanted_empty { None } else { Some(folder) },
         imported,
         skipped,
-        errors: errors.clone(),
-        created_at: chrono::Utc::now().to_rfc3339(),
-        finished_at: Some(chrono::Utc::now().to_rfc3339()),
-        persisted: false,
-    };
-    state.import_jobs.lock().unwrap().insert(job.id.clone(), job.clone());
-
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({
-            "status": "success",
-            "data": serde_json::to_value(&job).unwrap_or(Value::Null),
-            "persisted": false,
-            "persistenceNote": "Job history is in-memory only and clears on restart.",
-        })),
+        errors,
+        errors_total,
+        None,
+        None,
+        None,
     ))
 }
 
@@ -644,17 +713,268 @@ pub async fn import_eml(
     import_upload(state, headers, mp, "eml").await
 }
 
-/// IMAP source import: not implemented yet (mbox/eml upload is supported).
-/// Authenticated first so the endpoint never answers anonymous callers.
+/* ------------------------------------------------------------------ */
+/* IMAP-source import                                                  */
+/* ------------------------------------------------------------------ */
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ImapImportRequest {
+    host: Option<String>,
+    port: Option<i64>,
+    ssl: Option<bool>,
+    username: Option<String>,
+    password: Option<String>,
+    source_folder: Option<String>,
+    target_email: Option<String>,
+    target_folder: Option<String>,
+    target_password: Option<String>,
+    limit: Option<i64>,
+}
+
+struct ValidatedImap {
+    host: String,
+    port: u16,
+    username: String,
+    password: String,
+    source_folder: String,
+    target_email: String,
+    target_folder: String,
+    target_password: Option<String>,
+    limit: usize,
+}
+
+/// Syntactic validation only; network/SSRF policy is enforced at connect
+/// time in mail_imap and reported with generic errors. `caller_email` is
+/// the mailbox caller's own address (default target), None for admins.
+fn validate_imap_request(
+    req: ImapImportRequest,
+    caller_email: Option<&str>,
+) -> Result<ValidatedImap, String> {
+    if req.ssl == Some(false) {
+        return Err(
+            "Plain (unencrypted) IMAP is not supported. Use port 993 (SSL/TLS) or 143 (STARTTLS)."
+                .to_string(),
+        );
+    }
+    let port = match req.port {
+        None => 993,
+        Some(993) => 993,
+        Some(143) => 143,
+        Some(_) => {
+            return Err(
+                "Only port 993 (SSL/TLS) or 143 (STARTTLS) can be used for IMAP import."
+                    .to_string(),
+            )
+        }
+    };
+    let host_raw = req.host.unwrap_or_default();
+    let host = host_raw.trim().trim_end_matches('.').to_ascii_lowercase();
+    let host_ok = !host.is_empty()
+        && host.len() <= 253
+        && (host.parse::<std::net::IpAddr>().is_ok()
+            || host.split('.').all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+                    && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            }));
+    if !host_ok {
+        return Err("Enter a valid IMAP host, for example imap.example.com.".to_string());
+    }
+    let username = req.username.unwrap_or_default();
+    let password = req.password.unwrap_or_default();
+    if username.trim().is_empty() || password.is_empty() {
+        return Err("Enter the source mailbox username and password.".to_string());
+    }
+    if username.chars().any(|c| c.is_control()) || password.chars().any(|c| c.is_control()) {
+        return Err("Source username or password contains invalid characters.".to_string());
+    }
+    let source_folder = req
+        .source_folder
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+        .unwrap_or_else(|| "INBOX".to_string());
+    if source_folder.len() > 255
+        || source_folder
+            .chars()
+            .any(|c| c.is_control() || c == '"' || c == '\\')
+    {
+        return Err("Enter a valid source folder name, for example INBOX.".to_string());
+    }
+    let target_email = req
+        .target_email
+        .map(|e| e.trim().to_lowercase())
+        .filter(|e| !e.is_empty())
+        .or_else(|| caller_email.map(|e| e.to_string()))
+        .ok_or_else(|| "field targetEmail is required".to_string())?;
+    let limit = match req.limit {
+        None => IMAP_IMPORT_MAX_LIMIT,
+        Some(n) if n < 1 => {
+            return Err("limit must be between 1 and 500.".to_string());
+        }
+        Some(n) => (n as usize).min(IMAP_IMPORT_MAX_LIMIT),
+    };
+    Ok(ValidatedImap {
+        host,
+        port,
+        username: username.trim().to_string(),
+        password,
+        source_folder,
+        target_email,
+        target_folder: req.target_folder.unwrap_or_default(),
+        target_password: req.target_password,
+        limit,
+    })
+}
+
+/// Copy one folder from an external IMAP server into the target mailbox.
+/// Synchronous: returns when the run finishes, hits the per-run limit, or
+/// reaches the overall deadline (re-running continues; duplicates skip).
 pub async fn import_imap(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Json(_body): Json<Value>,
+    Json(req): Json<ImapImportRequest>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
-    let _auth = authenticate(&state, &headers).await?;
-    Err::<Json<Value>, (StatusCode, Json<Value>)>(bad(
-        501,
-        "IMAP-source import is not implemented in the Rust backend yet. Use mbox/eml upload (fully supported).",
+    let auth = authenticate(&state, &headers).await?;
+    let caller_email = match &auth {
+        ImportAuth::Mailbox { email, .. } => Some(email.as_str()),
+        ImportAuth::Admin => None,
+    };
+    let v = validate_imap_request(req, caller_email).map_err(|e| bad(400, e))?;
+
+    // Same brute-force throttle as the upload endpoints; a failed source
+    // connect/login also records a failure so this cannot be used to
+    // probe hosts or stuff credentials.
+    let throttle_key = format!("import|{}|{}", client_ip(&headers), v.target_email);
+    match state.login_throttle.check(&throttle_key) {
+        login_guard::Gate::Locked { .. } => {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"status":"error","error":"Too many import attempts; retry after 15m"})),
+            ));
+        }
+        login_guard::Gate::Allow { delay_ms } if delay_ms > 0 => {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        }
+        _ => {}
+    }
+
+    let (email, password, folder, wanted_empty) =
+        resolve_target(&auth, &v.target_email, &v.target_folder, v.target_password).await?;
+
+    let deadline =
+        std::time::Instant::now() + std::time::Duration::from_secs(IMAP_IMPORT_DEADLINE_SECS);
+    let (host, port, username, source_password, source_folder, limit) = (
+        v.host,
+        v.port,
+        v.username,
+        v.password,
+        v.source_folder,
+        v.limit,
+    );
+    let (target_email_b, target_password_b, target_folder_b) =
+        (email.clone(), password.clone(), folder.clone());
+    let outcome = tokio::task::spawn_blocking(move || {
+        let existing = mail_imap::existing_message_ids_blocking(
+            &target_email_b,
+            &target_password_b,
+            deadline,
+        )
+        .map_err(|_| mail_imap::ExternalError::Fetch)?;
+        mail_imap::import_external_blocking(
+            &host,
+            port,
+            &username,
+            &source_password,
+            &source_folder,
+            limit,
+            MAX_MESSAGE_BYTES,
+            deadline,
+            &existing,
+            |msg| {
+                // INTERNALDATE first; fall back to the Date header.
+                let date = msg.internal_date.clone().or_else(|| {
+                    let head = &msg.raw[..msg.raw.len().min(65_536)];
+                    let headers = headers_block(&String::from_utf8_lossy(head));
+                    headers
+                        .iter()
+                        .find(|(k, _)| k == "date")
+                        .map(|(_, d)| date_to_iso(Some(d), chrono::Utc::now().timestamp()))
+                });
+                mail_imap::append_message_full_blocking(
+                    &target_email_b,
+                    &target_password_b,
+                    &target_folder_b,
+                    &msg.raw,
+                    &msg.flags,
+                    date.as_deref(),
+                )
+                .map(|_| ())
+            },
+        )
+    })
+    .await;
+
+    let stats = match outcome {
+        Ok(Ok(stats)) => stats,
+        Ok(Err(e)) => {
+            state.login_throttle.record_failure(&throttle_key);
+            return Err(match e {
+                mail_imap::ExternalError::Connect => bad(
+                    502,
+                    "Could not connect to the source IMAP server. Check the host, port and TLS settings.",
+                ),
+                mail_imap::ExternalError::Login => bad(
+                    400,
+                    "Source IMAP login failed. Check the username and password — some providers require an app password and IMAP enabled.",
+                ),
+                mail_imap::ExternalError::Folder => bad(
+                    400,
+                    "Source folder not found or could not be opened. Check the folder name.",
+                ),
+                mail_imap::ExternalError::Fetch => bad(
+                    502,
+                    "Reading from the source IMAP server failed. Try again; already-imported messages are skipped.",
+                ),
+            });
+        }
+        Err(_) => {
+            return Err(bad(500, "IMAP import failed unexpectedly. Try again."));
+        }
+    };
+    state.login_throttle.record_success(&throttle_key);
+
+    let note = if stats.timed_out {
+        Some(
+            "Stopped at the time limit for one run. Run the import again to continue; duplicates are skipped."
+                .to_string(),
+        )
+    } else if stats.limit_reached {
+        Some(format!(
+            "Stopped at the {limit}-message limit for one run. Run the import again to copy more; duplicates are skipped."
+        ))
+    } else {
+        None
+    };
+    let errors: Vec<Value> = stats
+        .errors
+        .iter()
+        .map(|(id, e)| json!({"messageId": id, "error": e}))
+        .collect();
+    Ok(finish_job(
+        &state,
+        "imap",
+        &email,
+        if wanted_empty { None } else { Some(folder) },
+        stats.imported,
+        stats.skipped_duplicates,
+        errors,
+        stats.errors_total,
+        Some(stats.source_total),
+        Some(limit),
+        note,
     ))
 }
 
@@ -772,5 +1092,72 @@ mod tests {
         assert_eq!(msgs.len(), 1);
         assert_eq!(msgs[0].message_id, "c@x");
         assert!(msgs[0].received_at.starts_with("2024-01-01"));
+    }
+
+    fn imap_req() -> ImapImportRequest {
+        ImapImportRequest {
+            host: Some("imap.example.com".into()),
+            port: None,
+            ssl: Some(true),
+            username: Some("user@example.com".into()),
+            password: Some("secret".into()),
+            source_folder: None,
+            target_email: Some("me@affinmail.local".into()),
+            target_folder: None,
+            target_password: None,
+            limit: None,
+        }
+    }
+
+    #[test]
+    fn imap_request_defaults() {
+        let v = validate_imap_request(imap_req(), None).unwrap();
+        assert_eq!(v.port, 993);
+        assert_eq!(v.source_folder, "INBOX");
+        assert_eq!(v.limit, 500);
+    }
+
+    #[test]
+    fn imap_request_rejects_plain_and_bad_ports() {
+        let mut r = imap_req();
+        r.ssl = Some(false);
+        assert!(validate_imap_request(r, None)
+            .err()
+            .unwrap()
+            .contains("Plain (unencrypted)"));
+        let mut r = imap_req();
+        r.port = Some(25);
+        assert!(validate_imap_request(r, None).is_err());
+        let mut r = imap_req();
+        r.port = Some(143);
+        assert_eq!(validate_imap_request(r, None).unwrap().port, 143);
+    }
+
+    #[test]
+    fn imap_request_limit_capped_and_host_checked() {
+        let mut r = imap_req();
+        r.limit = Some(5000);
+        assert_eq!(validate_imap_request(r, None).unwrap().limit, 500);
+        let mut r = imap_req();
+        r.limit = Some(0);
+        assert!(validate_imap_request(r, None).is_err());
+        let mut r = imap_req();
+        r.host = Some("imap example.com/path".into());
+        assert!(validate_imap_request(r, None).is_err());
+        let mut r = imap_req();
+        r.host = Some("127.0.0.1".into());
+        // Syntactically fine; SSRF policy rejects it at connect time.
+        assert!(validate_imap_request(r, None).is_ok());
+    }
+
+    #[test]
+    fn imap_request_target_defaults_to_caller() {
+        let mut r = imap_req();
+        r.target_email = None;
+        let v = validate_imap_request(r, Some("me@affinmail.local")).unwrap();
+        assert_eq!(v.target_email, "me@affinmail.local");
+        let mut r = imap_req();
+        r.target_email = None;
+        assert!(validate_imap_request(r, None).is_err());
     }
 }

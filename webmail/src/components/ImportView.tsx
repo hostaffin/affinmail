@@ -24,10 +24,10 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
   // IMAP source
   const [host, setHost] = useState('');
   const [port, setPort] = useState('993');
-  const [ssl, setSsl] = useState(true);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [sourceFolder, setSourceFolder] = useState('INBOX');
+  const [limit, setLimit] = useState('500');
 
   const [running, setRunning] = useState(false);
   const [job, setJob] = useState<ImportJob | null>(null);
@@ -57,14 +57,15 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
       if (source === 'imap') {
         result = await importImap({
           host: host.trim(),
-          port: Number(port) || undefined,
-          ssl,
+          port: Number(port),
+          ssl: true,
           username: username.trim(),
           password,
           sourceFolder: sourceFolder.trim() || 'INBOX',
           targetEmail: targetEmail.trim(),
           targetFolder: targetFolder.trim() || undefined,
           targetPassword: targetPassword || undefined,
+          limit: Math.min(500, Math.max(1, Number(limit) || 500)),
         });
       } else {
         if (!file) {
@@ -102,7 +103,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
         <div>
           <h2 className="text-base font-medium text-[var(--text)] dark:text-[var(--text)]">Import mail</h2>
           <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] mt-1">
-            Copy messages from another mailbox into {userEmail}. Dates, folders and read/flag states are preserved.
+            Copy messages from another mailbox into {userEmail}. Dates and read/flag states are preserved.
           </p>
         </div>
 
@@ -133,6 +134,11 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
 
             {source === 'imap' ? (
               <>
+                <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+                  One folder per run, up to 500 messages. Run it again to copy more — duplicates are
+                  skipped. The source mailbox is read only: nothing is moved, deleted, or marked read.
+                  Only encrypted connections are supported (SSL/TLS or STARTTLS); plain IMAP is not.
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className={`${labelClass} sm:col-span-2`}>
                     IMAP host
@@ -140,27 +146,36 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                   </label>
                   <label className={labelClass}>
                     Port
-                    <input value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" className={inputClass} />
+                    <select value={port} onChange={(e) => setPort(e.target.value)} className={inputClass}>
+                      <option value="993">993 — SSL/TLS</option>
+                      <option value="143">143 — STARTTLS</option>
+                    </select>
                   </label>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  <input type="checkbox" className="checkbox checkbox-xs" checked={ssl} onChange={(e) => setSsl(e.target.checked)} />
-                  Use SSL/TLS
-                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className={labelClass}>
                     Username
                     <input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="off" className={inputClass} />
                   </label>
                   <label className={labelClass}>
-                    Password
+                    Password / app password
                     <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="off" className={inputClass} />
                   </label>
                 </div>
-                <label className={labelClass}>
-                  Source folder
-                  <input value={sourceFolder} onChange={(e) => setSourceFolder(e.target.value)} placeholder="INBOX" className={inputClass} />
-                </label>
+                <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+                  Some providers (for example Gmail or Outlook) require an app password and IMAP
+                  enabled in their settings; your normal password may be rejected.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={labelClass}>
+                    Source folder (one per run)
+                    <input value={sourceFolder} onChange={(e) => setSourceFolder(e.target.value)} placeholder="INBOX" className={inputClass} />
+                  </label>
+                  <label className={labelClass}>
+                    Messages this run (max 500)
+                    <input value={limit} onChange={(e) => setLimit(e.target.value)} inputMode="numeric" min={1} max={500} type="number" className={inputClass} />
+                  </label>
+                </div>
               </>
             ) : (
               <label className={labelClass}>
@@ -208,6 +223,11 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
             {running ? <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" /> : <Upload aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />}
             {running ? 'Importing…' : 'Start import'}
           </button>
+          {running && source === 'imap' && (
+            <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
+              Copying can take a few minutes for large folders. Keep this tab open until it finishes.
+            </p>
+          )}
         </form>
 
         {job && (
@@ -236,8 +256,12 @@ export const ImportView: React.FC<ImportViewProps> = ({ onNotify, userEmail }) =
                 ))}
               </ul>
             )}
+            {job.note && (
+              <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">{job.note}</p>
+            )}
             <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               Job {job.id} · {job.total} message{job.total === 1 ? '' : 's'} scanned
+              {job.sourceTotal !== undefined && ` · ${job.sourceTotal} in source folder`}
             </p>
           </div>
         )}

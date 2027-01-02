@@ -23,6 +23,9 @@ export interface ImportJob {
   errors: ImportJobError[];
   createdAt?: string;
   finishedAt?: string | null;
+  sourceTotal?: number;
+  limit?: number;
+  note?: string;
 }
 
 function headers(): Record<string, string> {
