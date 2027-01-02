@@ -243,7 +243,7 @@ export const App: React.FC = () => {
     return () => { cancelled = true; };
   }, [authEmail]);
 
-  // One-time admin SSO link (/sso?token=...): exchange the token for the
+  // One-time admin SSO link (/sso#token=...): exchange the token for the
   // mailbox credential via the admin API, sign in, then reload into the
   // mailbox. The token is single-use and short-lived.
   const [ssoPhase, setSsoPhase] = useState<'idle' | 'working' | 'error'>(() =>
@@ -255,7 +255,11 @@ export const App: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
-        const token = new URLSearchParams(window.location.search).get('token') ?? '';
+        const token =
+          new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
+            ??
+            new URLSearchParams(window.location.search).get('token')
+            ?? '';
         if (!token) throw new Error('Missing SSO token');
         const res = await fetch('/api/v1/auth/sso-exchange', {
           method: 'POST',
