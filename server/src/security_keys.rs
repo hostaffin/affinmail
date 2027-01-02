@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::io;
 use std::path::Path;
 
-use crate::stats::SERVER_IP;
+use crate::stats::server_ip;
 
 pub struct DkimKeypair {
     pub selector: String,
@@ -155,7 +155,7 @@ pub fn generate_dkim_keypair(domain: &str, label: &str) -> DkimKeypair {
 
     let dns_records = vec![
         json!({ "type": "MX", "host": "@", "value": format!("mail.{}", domain), "priority": 10 }),
-        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", SERVER_IP) }),
+        json!({ "type": "TXT", "host": "@", "value": format!("v=spf1 a mx ip4:{} -all", server_ip()) }),
         json!({ "type": "TXT", "host": format!("{}._domainkey.{}", selector, domain),
                 "value": format!("v=DKIM1; k=rsa; p={}", public_key) }),
         json!({ "type": "TXT", "host": "_dmarc",
@@ -197,7 +197,7 @@ mod tests {
         let spf = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"] == "@").unwrap();
         let spf_val = spf["value"].as_str().unwrap();
         assert!(spf_val.starts_with("v=spf1 a mx ip4:"), "SPF missing ip4: {spf_val}");
-        assert!(spf_val.contains("103.161.47.14"), "SPF missing SERVER_IP: {spf_val}");
+        assert!(spf_val.contains(&crate::stats::server_ip()), "SPF missing SERVER_IP: {spf_val}");
         assert!(spf_val.ends_with("-all"), "SPF should end with -all: {spf_val}");
 
         let dkim = keypair.dns_records.iter().find(|r| r["type"] == "TXT" && r["host"].as_str().unwrap().contains("_domainkey")).unwrap();

@@ -554,7 +554,7 @@ pub async fn mailbox_sso(
         "status": "success",
         "token": token,
         "expires_in": 300,
-        "login_url": format!("/sso?token={}", token),
+        "login_url": format!("/sso#token={}", token),
     })))
 }
 

@@ -222,7 +222,7 @@ pub async fn sso_token(
         .insert(token.clone(), (account_id, email, expires));
 
     let redirect = payload.redirect_to.unwrap_or_else(|| "webmail".to_string());
-    let signed_url = format!("/sso?token={}&target={}", token, redirect);
+    let signed_url = format!("/sso#token={}&target={}", token, redirect);
 
     Ok(Json(json!({
         "status": "success",
@@ -341,7 +341,7 @@ pub async fn sso_domain_token(
         "token": token,
         "domain": domain,
         "expires_in": 300,
-        "login_url": format!("/?sso_token={}", token),
+        "login_url": format!("/#sso_token={}", token),
     })))
 }
 

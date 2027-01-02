@@ -114,6 +114,7 @@ async fn expired_admin_session_rejected() {
             ip: "127.0.0.1".to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
             expires_at: chrono::Utc::now().timestamp() - 1,
+            security_token: String::new(),
         },
     );
     let app = create_app(state);
@@ -133,6 +134,7 @@ async fn live_admin_session_accepted() {
             ip: "127.0.0.1".to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
             expires_at: chrono::Utc::now().timestamp() + 3600,
+            security_token: String::new(),
         },
     );
     let app = create_app(state);

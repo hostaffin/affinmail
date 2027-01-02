@@ -47,6 +47,37 @@ async fn call(
     (status, value)
 }
 
+/// Convenience wrapper that forwards an optional security-token header
+/// alongside the Bearer token, as the live-session guard requires.
+async fn call_sec(
+    app: &Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    sec_token: Option<&str>,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder().method(method).uri(uri);
+    if let Some(t) = token {
+        builder = builder.header("Authorization", format!("Bearer {t}"));
+    }
+    if let Some(s) = sec_token {
+        builder = builder.header("x-affinmail-security-token", s);
+    }
+    let request = match body {
+        Some(b) => builder
+            .header("Content-Type", "application/json")
+            .body(Body::from(serde_json::to_vec(&b).unwrap()))
+            .unwrap(),
+        None => builder.body(Body::empty()).unwrap(),
+    };
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, value)
+}
+
 fn seed_domain_session(state: &AppState, token: &str, domain: &str, email: &str) {
     state.domain_sessions.write().unwrap().insert(
         token.to_string(),
@@ -57,6 +88,7 @@ fn seed_domain_session(state: &AppState, token: &str, domain: &str, email: &str)
             email: email.to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
             expires_at: chrono::Utc::now().timestamp() + affinmail_server::types::DOMAIN_SESSION_TTL_SECS,
+            security_token: String::new(),
         },
     );
 }
@@ -144,6 +176,7 @@ async fn admin_to_domain_panel_then_owner_to_webmail() {
     assert_eq!(exchanged["impersonated"], true);
     assert_eq!(exchanged["domain"], "affinmail.local");
     let domain_session = exchanged["token"].as_str().unwrap().to_string();
+    let domain_sec = exchanged["security_token"].as_str().unwrap().to_string();
     assert!(domain_session.starts_with("aff_dom_"));
     assert_eq!(
         exchanged["email"], "owner@affinmail.local",
@@ -161,12 +194,14 @@ async fn admin_to_domain_panel_then_owner_to_webmail() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // Hop 2: the owner session mints a mailbox SSO token.
-    let (status, mailbox_minted) = call(
+    // Hop 2: the owner session mints a mailbox SSO token. Live sessions must
+    // also present their bound security token (WHM cpsess-style).
+    let (status, mailbox_minted) = call_sec(
         &app,
         "POST",
         "/api/v1/domain/mailboxes/mb_1/sso",
         Some(&domain_session),
+        Some(&domain_sec),
         Some(json!({})),
     )
     .await;
@@ -344,6 +379,7 @@ async fn expired_domain_session_rejected_live_one_accepted() {
             email: "owner@affinmail.local".to_string(),
             created_at: chrono::Utc::now().to_rfc3339(),
             expires_at: chrono::Utc::now().timestamp() - 1,
+            security_token: String::new(),
         },
     );
     seed_domain_session(&state, "aff_dom_live", "affinmail.local", "owner@affinmail.local");

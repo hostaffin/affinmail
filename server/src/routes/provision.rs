@@ -885,7 +885,7 @@ pub async fn provision_sso_token(
     });
 
     let redirect = payload.redirect_to.unwrap_or_else(|| "webmail".to_string());
-    let signed_url = format!("/auth/sso?token={}&target={}", token, redirect);
+    let signed_url = format!("/auth/sso#token={}&target={}", token, redirect);
 
     Ok(Json(json!({
         "status": "success",
