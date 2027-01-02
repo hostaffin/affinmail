@@ -1,6 +1,6 @@
 # AffinMail Design System
 
-Version 1.4 — 2027-01-01
+Version 1.5 — 2027-01-02
 Scope: Webmail, Admin console (2087), Workspace Admin (2083). One system for all three. Every screen, component and state follows this file. If a screen needs something not defined here, add it here first, then build it. Nothing is styled ad hoc.
 
 Design character: sharp, plain, professional. Flat surfaces, crisp 1px borders, restrained colour, strong grid, modest rounding. No gradients, no pill or blob shapes, no large shadows, no decorative illustration. Boldness is spent in one place only: the dark brand pane on login. Everything inside the product stays quiet and disciplined.
@@ -97,19 +97,21 @@ Dark mode sets `color-scheme: dark` on the root so scrollbars and native control
 
 ## 2. Typography
 
-One family everywhere: system sans stack. No web fonts on login. Inside the product the same stack applies so login and panels feel like one product.
+One family everywhere: system sans stack. No web fonts on login. Inside the product the same stack applies so login and panels feel like one product. Monospace is only for code, keys, tokens, IPs and DNS records — never for labels, headings or body text.
+
+**One type scale, all three panels: 11 / 12 / 13 / 14 / 16 / 20 / 24px. Weights 400 / 500 / 600 / 700 only.** No fractional sizes, no 15/18/22/26px. Tailwind's `lg`/`xl`/`2xl`/`3xl` and DaisyUI defaults are pinned to this scale in `tailwind.config.js`, and the plain-HTML Workspace Admin uses the same values, so no panel can drift.
 
 `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
 
 | Role | Size / weight / line-height | Tracking | Used for |
 |---|---|---|---|
-| Display | 26px / 600 / 1.2 | -0.02em | Login headline, brand pane quote is 26px / 400 / 1.35 |
+| Display | 24px / 600 / 1.2 | -0.02em | Login headline, brand pane quote is 24px / 400 / 1.35 |
 | Page title | 20px / 600 / 1.3 | -0.01em | Panel page heading, one per page |
 | Section title | 16px / 600 / 1.4 | 0 | Card heading, modal heading |
 | Body | 14px / 400 / 1.55 | 0 | Default text, table cells, nav items |
 | Body strong | 14px / 500 / 1.55 | 0 | Row titles, sender names, values |
 | Small | 13px / 400 / 1.5 | 0 | Subheadings, descriptions, secondary cell text |
-| Label | 11.5px / 500 / 1.4 | 0 | Form labels above fields |
+| Label | 12px / 500 / 1.4 | 0 | Form labels above fields |
 | Caption | 12px / 400 / 1.45 | 0 | Timestamps, hints, footer text |
 | Table header | 11px / 500 / 1.4 | 0.04em, uppercase | Column headers only |
 | Mono | 13px / 400 / 1.5 | 0 | IPs, message IDs, DNS records, API key prefixes, log lines |
@@ -136,13 +138,14 @@ Half-steps (4, 12, 20) are allowed only inside components, where 8 would break a
 - Form field gap: 16px. Label to field: 6px. Field to hint or error: 6px.
 - Sidebar item padding: 8px 12px (12 = component half-step). Table cell padding: 10px 16px.
 
-Radius:
+Radius — one scale, all three panels (owner direction 2027-01-02):
 
-- Inputs, buttons, selects, textareas: 8px.
-- Cards, modals, menus, banners: 12px.
-- Badges and pills: full.
-- Checkbox: 5px. Avatar: full.
-- Nothing else gets a radius. No 16px or 24px rounding anywhere.
+- Badges, chips, tags: 6px (squared, never pill).
+- Inputs, buttons, selects, textareas, nav items, icon buttons, menus: 8px.
+- Cards, modals, banners: 12px.
+- Checkbox: 5px.
+- Full (9999px) only where the shape itself is round: avatars, status dots, progress/usage bars, spinners, the login brand rings, and the compose FAB.
+- Nothing else gets a radius. No 10px, 16px or 24px rounding anywhere. Tailwind's radius scale and DaisyUI's `--rounded-box/--rounded-btn/--rounded-badge` variables are pinned to these values.
 
 Elevation:
 
@@ -169,7 +172,7 @@ Motion (owner rule, 2027-01-01: nothing moves hard; every movement is smooth):
 
 - Desktop 1024px and up: 50/50 split, minimum height 100dvh. Dark brand pane on the **left**, login form on the **right** (owner direction 2027-01-01).
 - Right pane, form: surface background. Top row holds logo plus panel name. Form is vertically centred, max-width 360px. Bottom row holds copyright plus Privacy, Terms, Help.
-- Left pane, brand: `--brand-pane` background, 72px grid at 5% opacity, three concentric rings in 1px low-opacity white strokes, no gradients. Top holds two outline pills, first with an emerald dot naming the panel, second naming the role. Middle holds the quote at 26px/1.35, maximum three lines, with a 36px circular avatar, name and role. Bottom holds one highlight card with a mini line chart in emerald.
+- Left pane, brand: `--brand-pane` background, 72px grid at 5% opacity, three concentric rings in 1px low-opacity white strokes, no gradients. Top holds two outline pills, first with an emerald dot naming the panel, second naming the role. Middle holds the quote at 24px/1.35, maximum three lines, with a 36px circular avatar, name and role. Bottom holds one highlight card with a mini line chart in emerald.
 - Below 1024px the brand pane hides and the form fills the screen. Form padding 24px, max-width 360px centred.
 - Each panel is labelled three ways: logo row panel name, headline, and brand pills. Webmail says "Welcome back". Admin says "Admin sign in". Workspace Admin says "Workspace admin sign in".
 - No social buttons. AffinMail has no social login, so none is shown.
@@ -209,7 +212,7 @@ Every component below is built once as a shared component and reused in all thre
 ### Input, select, textarea
 
 - Height 40px, textarea minimum 96px. Radius 8px. Surface background, 1px border, 14px text, padding 0 12px.
-- Label above the field, 11.5px/500, clickable, tied with `htmlFor`.
+- Label above the field, 12px/500, clickable, tied with `htmlFor`.
 - Placeholder in text-muted, shows an example pattern and ends with an ellipsis where it is a prompt.
 - Hover: border-strong. Focus: section 6. Error: danger border, error text 13px danger under the field, focus ring danger.
 - Correct `type`, `name`, `autocomplete` and `inputmode` on every field. Email and username fields disable spellcheck. Paste is never blocked.
@@ -229,7 +232,7 @@ Every component below is built once as a shared component and reused in all thre
 
 - Surface background, 1px border, radius 12px, padding 24px, no shadow.
 - Card heading 16px/600, description 13px secondary under it, actions top right or in a footer row separated by a top border.
-- Stat card: caption label on top, 26px/600 value, 13px secondary detail under it. Status detail uses status colour plus text.
+- Stat card: caption label on top, 24px/600 value, 13px secondary detail under it. Status detail uses status colour plus text.
 - Cards in a grid share height. Content never touches the card edge.
 
 ### Table
@@ -415,5 +418,5 @@ not marketing-card density:
 - Status badges are squared (radius 6px) soft labels, not pills. Email
   addresses are medium text, not monospace; mono is for IPs, keys, DNS.
 - Chart axis scales to the data (no fixed floor that flattens the line);
-  hero numbers inside section cards are inline meta, not 26px display type.
+  hero numbers inside section cards are inline meta, not 24px display type.
 - Empty states: small icon, 14px title, one line of direction. No icon circle.

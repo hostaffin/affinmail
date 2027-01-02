@@ -177,7 +177,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
 
   const renderContent = (isMini = false) => (
     <div className="flex flex-col justify-between h-full min-h-0 py-2">
-      <div className="flex flex-col min-h-0 overflow-y-auto">
+      <div className="am-sidebar-scroll flex flex-col min-h-0 overflow-y-auto">
         {/* Mobile header */}
         {isOpenMobile && (
           <div className="flex items-center justify-between pb-3 px-4 mb-2 border-b border-gmail-border dark:border-gmail-dark-border">
@@ -187,7 +187,7 @@ export const NavigationSidebar: React.FC<NavigationSidebarProps> = ({
             </div>
             <button
               onClick={onCloseMobile}
-              className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
+              className="btn btn-ghost btn-sm h-10 w-10 min-h-10 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]"
               title="Close"
               aria-label="Close navigation"
             >

@@ -1208,6 +1208,7 @@ pub async fn create_mailbox(
         display_name: payload.display_name.unwrap_or_else(|| "User".to_string()),
         quota_limit_mb: payload.quota_limit_mb.unwrap_or(5120),
         quota_used_mb: 0,
+        quota_used_bytes: 0,
         hourly_rate_limit: 500,
         is_active: true,
         is_suspended: false,

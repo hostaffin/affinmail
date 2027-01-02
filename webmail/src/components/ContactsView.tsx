@@ -230,7 +230,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ onNotify }) => {
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   onClick={() => setSelectedId(null)}
-                  className="md:hidden h-10 w-10 min-h-10 flex items-center justify-center rounded-full shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+                  className="md:hidden h-10 w-10 min-h-10 flex items-center justify-center rounded-lg shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
                   title="Back to contacts"
                   aria-label="Back to contacts"
                 >

@@ -54,7 +54,7 @@ interface ActionToolbarProps {
 }
 
 const ICON_BTN =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors';
 const MENU_ITEM =
   'w-full text-left px-4 py-2 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] transition-colors';
 
@@ -343,7 +343,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onPrevPage}
             disabled={!onPrevPage || position <= 0}
-            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             title="Newer" aria-label="Newer"
           >
             <ChevronLeft aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -351,7 +351,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <button
             onClick={onNextPage}
             disabled={!onNextPage || position + pageSize >= total}
-            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             title="Older" aria-label="Older"
           >
             <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />

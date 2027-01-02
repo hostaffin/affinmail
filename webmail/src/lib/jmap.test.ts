@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { buildFilter, keywords, moveTo, resolveEndpoint } from './jmap';
+import { buildFilter, keywords, moveTo, resolveEndpoint, sortEmailsNewestFirst } from './jmap';
 
 describe('JMAP query/filter building', () => {
   it('omits filter when empty', () => {
@@ -95,5 +95,17 @@ describe('resolveEndpoint', () => {
 
   it('falls back on an unparseable URL', () => {
     expect(resolveEndpoint('http://[::1', '/jmap/')).toBe('/jmap/');
+  });
+});
+
+
+describe('sortEmailsNewestFirst', () => {
+  it('orders inbox rows newest first', () => {
+    const rows = [
+      { id: 'old', receivedAt: '2027-01-01T08:00:00Z' },
+      { id: 'new', receivedAt: '2027-01-02T08:00:00Z' },
+      { id: 'mid', receivedAt: '2027-01-01T20:00:00Z' },
+    ];
+    expect(sortEmailsNewestFirst(rows).map((r) => r.id)).toEqual(['new', 'mid', 'old']);
   });
 });

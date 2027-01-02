@@ -1,60 +1,89 @@
-import React, { useState } from 'react';
-import {
-  Smartphone,
-  Key,
-  Plus,
-  Trash2,
-  Copy,
-  Check,
-  Sparkles,
-  AlertCircle,
-  ShieldAlert,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
   AppPassword,
+  createAppPassword,
   listAppPasswords,
-  generateAppPassword,
   revokeAppPassword,
 } from '../../lib/clientSelfService';
 import { ConfirmDialog } from '../ConfirmDialog';
 
 interface AppPasswordsSettingsProps {
+  userEmail: string;
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
 }
 
-export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNotify }) => {
-  const [passwords, setPasswords] = useState<AppPassword[]>(() => listAppPasswords());
+const inputClass =
+  'mt-1.5 w-full h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] outline-none transition-colors focus:border-[var(--primary)]';
+const labelClass = 'block text-[13px] font-medium text-[var(--text-secondary)]';
+
+export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({
+  userEmail,
+  onNotify,
+}) => {
+  const [passwords, setPasswords] = useState<AppPassword[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [appName, setAppName] = useState('');
+  const [creating, setCreating] = useState(false);
   const [generatedPass, setGeneratedPass] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
-  const handleGenerate = (e: React.FormEvent) => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setPasswords(await listAppPasswords(userEmail));
+      setLoadFailed(false);
+    } catch (err) {
+      setLoadFailed(true);
+      onNotify(
+        err instanceof Error ? err.message : 'Could not load app passwords',
+        'error'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [userEmail, onNotify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!appName.trim()) {
-      onNotify('Please enter a name for the app (e.g. "Mac Mail" or "Thunderbird")', 'error');
+      onNotify('Enter a name for the app, for example "Thunderbird"', 'error');
       return;
     }
-
+    setCreating(true);
     try {
-      const { entry, rawPassword } = generateAppPassword(appName.trim());
-      setPasswords(listAppPasswords());
+      const { entry, rawPassword } = await createAppPassword(userEmail, appName.trim());
+      setPasswords((prev) => [entry, ...prev]);
       setGeneratedPass(rawPassword);
       setAppName('');
-      onNotify(`App password generated for ${entry.name}`, 'success');
-    } catch {
-      onNotify('Failed to generate app password', 'error');
+      onNotify(`App password created for ${entry.label}`, 'success');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Could not create app password',
+        'error'
+      );
+    } finally {
+      setCreating(false);
     }
   };
 
-  const handleRevoke = (id: string) => {
-    setConfirmRevokeId(id);
-  };
-
-  const doRevoke = (id: string) => {
-    revokeAppPassword(id);
-    setPasswords(listAppPasswords());
-    onNotify('App password revoked', 'info');
+  const doRevoke = async (id: string) => {
+    try {
+      await revokeAppPassword(userEmail, id);
+      setPasswords((prev) => prev.filter((p) => p.id !== id));
+      onNotify('App password revoked', 'info');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Could not revoke app password',
+        'error'
+      );
+    }
   };
 
   const copyPassword = async () => {
@@ -62,128 +91,153 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
     try {
       await navigator.clipboard.writeText(generatedPass);
       setCopied(true);
-      onNotify('App password copied to clipboard', 'success');
+      onNotify('App password copied', 'success');
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      onNotify('Could not copy to clipboard', 'error');
+      onNotify('Could not copy. Select the password and copy it manually.', 'error');
     }
   };
 
-  const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
-  const labelClass = 'block text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
-
   return (
-    <div className="max-w-2xl w-full space-y-6">
-      {/* Header */}
+    <div className="w-full max-w-2xl space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <Smartphone aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
-            App Passwords
-          </h3>
+          <KeyRound aria-hidden="true" className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-base font-semibold text-[var(--text)]">App passwords</h3>
         </div>
-        <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-          App passwords allow external email clients (Thunderbird, Apple Mail, Outlook, iOS Mail) to connect securely over IMAP/SMTP without exposing your master mailbox password.
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          Use an app password to sign in from an email app such as Thunderbird, Apple
+          Mail or Outlook over IMAP and SMTP, without using your mailbox password.
+          Each app gets its own password, and you can revoke it at any time.
         </p>
       </div>
 
-      {/* Generated Banner */}
       {generatedPass && (
-        <div className="rounded-xl border border-[var(--accent-soft)] dark:border-[var(--accent)] bg-[var(--surface-muted)] dark:bg-[var(--accent)] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
-              <Sparkles aria-hidden="true" className="w-4 h-4 text-gmail-blue dark:text-gmail-dark-blue-text" />
-              New 16-Character App Password
+        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] font-semibold text-[var(--text)]">
+              Your new app password
             </span>
             <button
+              type="button"
               onClick={() => setGeneratedPass(null)}
-              className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:underline"
+              className="text-[13px] font-medium text-[var(--accent)] hover:underline"
             >
               Done
             </button>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-            Enter this 16-character password into your email client. Spaces and hyphens are optional. This password is shown only once.
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            Copy it now and enter it in your email app exactly as shown, hyphens
+            included. It is shown only once and cannot be seen again.
           </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 px-4 py-2.5 rounded-lg bg-[var(--surface)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] font-mono text-sm tracking-widest font-bold text-[var(--text)] dark:text-[var(--text)] select-all text-center">
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 select-all rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-center font-mono text-sm font-semibold tracking-widest text-[var(--text)]">
               {generatedPass}
             </code>
             <button
+              type="button"
               onClick={copyPassword}
-              className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)]"
             >
-              {copied ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
-              {copied ? 'Copied' : 'Copy Password'}
+              {copied ? (
+                <Check aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Copy aria-hidden="true" className="h-4 w-4" />
+              )}
+              {copied ? 'Copied' : 'Copy password'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Generate Form */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] flex items-center gap-2">
-          <Key aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
-          Create an App Password
-        </h4>
-        <form onSubmit={handleGenerate} className="space-y-3">
+      <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h4 className="text-sm font-medium text-[var(--text)]">Create an app password</h4>
+        <form onSubmit={handleGenerate} className="space-y-4">
           <label className={labelClass}>
-            Application Name or Device
+            App or device name
             <input
               type="text"
-              placeholder="e.g. Apple Mail on MacBook, Thunderbird Laptop, Outlook"
+              placeholder="For example: Apple Mail on MacBook"
               value={appName}
+              maxLength={80}
               onChange={(e) => setAppName(e.target.value)}
               className={inputClass}
             />
           </label>
           <button
             type="submit"
-            className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors"
+            disabled={creating}
+            className="flex h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60"
           >
-            <Plus aria-hidden="true" className="w-4 h-4" />
-            Generate Password
+            {creating ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Plus aria-hidden="true" className="h-4 w-4" />
+            )}
+            {creating ? 'Creating…' : 'Create app password'}
           </button>
         </form>
       </div>
 
-      {/* List Active Passwords */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">
-          Active App Passwords ({passwords.length})
+      <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h4 className="text-sm font-medium text-[var(--text)]">
+          Active app passwords ({passwords.length})
         </h4>
-
-        {passwords.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] flex flex-col items-center gap-1.5">
-            <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
-            No app passwords generated. Generate one above to connect third-party mail apps.
+        {loading ? (
+          <p className="flex items-center gap-2 py-4 text-[13px] text-[var(--text-secondary)]">
+            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            Loading…
+          </p>
+        ) : loadFailed ? (
+          <div className="space-y-2 py-2">
+            <p className="text-[13px] text-[var(--danger-text)]">
+              App passwords could not be loaded.
+            </p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="h-9 rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Try again
+            </button>
           </div>
+        ) : passwords.length === 0 ? (
+          <p className="py-4 text-[13px] text-[var(--text-secondary)]">
+            No app passwords yet. Create one above to connect an email app.
+          </p>
         ) : (
-          <div className="divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] border border-[var(--border)] dark:border-[var(--border)] rounded-lg overflow-hidden">
+          <div className="overflow-hidden rounded-lg border border-[var(--border)]">
             {passwords.map((p) => (
-              <div key={p.id} className="p-3 flex items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-[var(--surface)]/[0.02] transition-colors">
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-3 border-b border-[var(--border)] p-3 transition-colors last:border-b-0 hover:bg-[var(--surface-muted)]"
+              >
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)] truncate">
-                      {p.name}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="truncate text-[13px] font-semibold text-[var(--text)]">
+                      {p.label}
                     </span>
-                    <span className="text-[10px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                      Created {new Date(p.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Created{' '}
+                      {new Date(p.createdAt).toLocaleDateString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
                     </span>
                   </div>
-                  <code className="text-[11px] font-mono text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                    {p.passwordPreview}
+                  <code className="font-mono text-xs text-[var(--text-secondary)]">
+                    {p.preview}
                   </code>
                 </div>
-
                 <button
-                  onClick={() => handleRevoke(p.id)}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-1 transition-colors shrink-0"
-                  title="Revoke app password" aria-label="Revoke app password"
+                  type="button"
+                  onClick={() => setConfirmRevokeId(p.id)}
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-[var(--danger-text)] transition-colors hover:bg-[var(--danger-soft)]"
+                  aria-label={`Revoke app password for ${p.label}`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Revoke</span>
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                  Revoke
                 </button>
               </div>
             ))}
@@ -193,13 +247,12 @@ export const AppPasswordsSettings: React.FC<AppPasswordsSettingsProps> = ({ onNo
 
       <ConfirmDialog
         open={confirmRevokeId !== null}
-        message="Revoke this app password? Any device or application using it will immediately be signed out."
+        message="Revoke this app password? Any app or device using it will stop being able to sign in."
         actionText="Revoke"
         onConfirm={async () => {
           const id = confirmRevokeId;
           setConfirmRevokeId(null);
-          if (!id) return;
-          doRevoke(id);
+          if (id) await doRevoke(id);
         }}
         onCancel={() => setConfirmRevokeId(null)}
       />

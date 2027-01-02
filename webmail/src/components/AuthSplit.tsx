@@ -41,7 +41,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
           <AffinMailLogo variant="icon" size="md" />
           <div className="min-w-0 leading-tight">
             <p className="text-[14px] font-semibold leading-[1.3] tracking-[-0.01em]">AffinMail</p>
-            <p className="text-[11.5px] font-medium leading-[1.4] text-[var(--text-muted)]">{panelLabel}</p>
+            <p className="text-xs font-medium leading-[1.4] text-[var(--text-muted)]">{panelLabel}</p>
           </div>
         </div>
         {topRight}
@@ -52,7 +52,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
       </div>
 
       <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] leading-[1.45] text-[var(--text-muted)]">
-        <span>© 2026 AffinMail</span>
+        <span>© {new Date().getFullYear()} AffinMail</span>
       </footer>
     </section>
 
@@ -70,17 +70,17 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
       </div>
 
       <div className="relative flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-pane-border)] px-3 py-2 text-[12px] font-medium leading-none text-[var(--brand-text)]">
+        <span className="inline-flex items-center gap-2 rounded-md border border-[var(--brand-pane-border)] px-3 py-2 text-[12px] font-medium leading-none text-[var(--brand-text)]">
           <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
           {pill}
         </span>
-        <span className="inline-flex items-center rounded-full border border-[var(--brand-pane-border)] px-3 py-2 text-[12px] font-medium leading-none text-[var(--brand-text-dim)]">
+        <span className="inline-flex items-center rounded-md border border-[var(--brand-pane-border)] px-3 py-2 text-[12px] font-medium leading-none text-[var(--brand-text-dim)]">
           {badge}
         </span>
       </div>
 
       <figure className="relative max-w-[480px]">
-        <blockquote className="text-[26px] font-normal leading-[1.35] text-white">
+        <blockquote className="text-2xl font-normal leading-[1.35] text-white">
           “{quote}”
         </blockquote>
         <figcaption className="mt-6 flex items-center gap-3">
@@ -118,7 +118,7 @@ export const AuthSplit: React.FC<AuthSplitProps> = ({
 
 /** Shared form primitives so webmail + admin stay pixel-identical (DESIGN.md section 5). */
 export const authLabelClass =
-  'mb-1.5 block cursor-pointer text-[11.5px] font-medium leading-[1.4] text-[var(--text)]';
+  'mb-1.5 block cursor-pointer text-xs font-medium leading-[1.4] text-[var(--text)]';
 
 export const authFieldClass =
   'auth-field flex h-10 items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 transition-[border-color,box-shadow] duration-150';
@@ -136,7 +136,7 @@ export const authErrorClass =
   'flex items-start gap-2 rounded-[12px] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--danger-text)]';
 
 export const authHeadingClass =
-  'text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--text)]';
+  'text-2xl font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--text)]';
 
 export const authLeadClass =
   'mt-1.5 text-[13px] leading-[1.5] text-[var(--text-secondary)]';

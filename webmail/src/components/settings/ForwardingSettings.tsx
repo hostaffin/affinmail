@@ -1,134 +1,192 @@
-import React, { useState } from 'react';
-import { CornerUpRight, Save, Loader2, AlertCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CornerUpRight, Loader2, Save } from 'lucide-react';
 import {
   ForwardingSettings as IForwardingSettings,
-  getStoredForwardingSettings,
+  getForwardingSettings,
   saveForwardingSettings,
 } from '../../lib/clientSelfService';
 
 interface ForwardingSettingsProps {
+  userEmail: string;
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
 }
 
-export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({ onNotify }) => {
-  const [settings, setSettings] = useState<IForwardingSettings>(() => getStoredForwardingSettings());
+const inputClass =
+  'mt-1.5 w-full h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] outline-none transition-colors focus:border-[var(--primary)] disabled:opacity-50';
+const labelClass = 'block text-[13px] font-medium text-[var(--text-secondary)]';
+
+export const ForwardingSettings: React.FC<ForwardingSettingsProps> = ({
+  userEmail,
+  onNotify,
+}) => {
+  const [settings, setSettings] = useState<IForwardingSettings>({
+    isEnabled: false,
+    destination: '',
+    keepCopy: true,
+  });
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setSettings(await getForwardingSettings(userEmail));
+      setLoadFailed(false);
+    } catch (err) {
+      setLoadFailed(true);
+      onNotify(
+        err instanceof Error ? err.message : 'Could not load forwarding settings',
+        'error'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [userEmail, onNotify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
     if (settings.isEnabled) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!settings.destination.trim() || !emailRegex.test(settings.destination.trim())) {
-        onNotify('Please enter a valid destination email address', 'error');
+      const destination = settings.destination.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination)) {
+        onNotify('Enter a valid destination email address', 'error');
+        return;
+      }
+      if (destination.toLowerCase() === userEmail.toLowerCase()) {
+        onNotify('You cannot forward mail to your own address', 'error');
         return;
       }
     }
-
     setSaving(true);
     try {
-      await saveForwardingSettings(settings);
+      const saved = await saveForwardingSettings(userEmail, settings);
+      setSettings(saved);
       onNotify(
-        settings.isEnabled
-          ? `Automatic forwarding enabled to ${settings.destination}`
-          : 'Email forwarding disabled',
+        saved.isEnabled
+          ? `Forwarding is on. New mail will also go to ${saved.destination}.`
+          : 'Forwarding is off',
         'success'
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not save forwarding settings', 'error');
+      onNotify(
+        err instanceof Error ? err.message : 'Could not save forwarding settings',
+        'error'
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
-  const labelClass = 'block text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
-
   return (
-    <div className="max-w-md w-full space-y-5">
+    <div className="w-full max-w-md space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <CornerUpRight aria-hidden="true" className="w-5 h-5 text-gmail-blue dark:text-gmail-dark-blue-text" />
-          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
-            Email Forwarding
-          </h3>
+          <CornerUpRight aria-hidden="true" className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-base font-semibold text-[var(--text)]">Forwarding</h3>
         </div>
-        <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-          Automatically redirect incoming messages to another email address using Sieve filtering rules.
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          Automatically send a copy of new incoming mail to another address. The
+          change takes effect as soon as you save.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Enable toggle */}
-        <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={settings.isEnabled}
-              onChange={(e) => setSettings({ ...settings, isEnabled: e.target.checked })}
-              className="checkbox checkbox-sm checkbox-primary mt-0.5"
-            />
-            <div>
-              <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">
-                Enable automatic forwarding
-              </span>
-              <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                Forward all new incoming messages to the designated address
-              </p>
-            </div>
-          </label>
-
-          {/* Destination */}
-          <label className={labelClass}>
-            Forward to email address
-            <input
-              type="email"
-              disabled={!settings.isEnabled}
-              placeholder="e.g. personal@example.com"
-              value={settings.destination}
-              onChange={(e) => setSettings({ ...settings, destination: e.target.value })}
-              className={`${inputClass} disabled:opacity-50`}
-            />
-          </label>
-
-          {/* Keep copy toggle */}
-          <label className={`flex items-start gap-3 cursor-pointer ${!settings.isEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
-            <input
-              type="checkbox"
-              disabled={!settings.isEnabled}
-              checked={settings.keepCopy}
-              onChange={(e) => setSettings({ ...settings, keepCopy: e.target.checked })}
-              className="checkbox checkbox-sm checkbox-primary mt-0.5"
-            />
-            <div>
-              <span className="text-xs font-medium text-[var(--text)] dark:text-[var(--text)]">
-                Keep a copy of forwarded messages in mailbox
-              </span>
-              <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                When checked, messages remain in your AffinMail Inbox after forwarding.
-              </p>
-            </div>
-          </label>
+      {loading ? (
+        <p className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+          Loading…
+        </p>
+      ) : loadFailed ? (
+        <div className="space-y-2">
+          <p className="text-[13px] text-[var(--danger-text)]">
+            Forwarding settings could not be loaded.
+          </p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="h-9 rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]"
+          >
+            Try again
+          </button>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={settings.isEnabled}
+                onChange={(e) =>
+                  setSettings({ ...settings, isEnabled: e.target.checked })
+                }
+                className="checkbox checkbox-sm checkbox-primary mt-0.5"
+              />
+              <span>
+                <span className="block text-[13px] font-semibold text-[var(--text)]">
+                  Forward incoming mail
+                </span>
+                <span className="block text-[13px] text-[var(--text-secondary)]">
+                  Every new message is sent on to the address below.
+                </span>
+              </span>
+            </label>
 
-        {/* Tip */}
-        <div className="rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] p-3 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] flex items-start gap-2">
-          <AlertCircle aria-hidden="true" className="w-4 h-4 text-gmail-blue shrink-0 mt-0.5" />
-          <span>
-            Forwarding rules are powered by server-side RFC 5228 Sieve scripts, guaranteeing zero-latency redirection before mail hits local storage.
-          </span>
-        </div>
+            <label className={labelClass}>
+              Forward to
+              <input
+                type="email"
+                disabled={!settings.isEnabled}
+                placeholder="name@example.com"
+                value={settings.destination}
+                onChange={(e) =>
+                  setSettings({ ...settings, destination: e.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save aria-hidden="true" className="w-4 h-4" />}
-          {saving ? 'Saving…' : 'Save Forwarding Settings'}
-        </button>
-      </form>
+            <label
+              className={`flex items-start gap-3 ${
+                settings.isEnabled ? 'cursor-pointer' : 'pointer-events-none opacity-50'
+              }`}
+            >
+              <input
+                type="checkbox"
+                disabled={!settings.isEnabled}
+                checked={settings.keepCopy}
+                onChange={(e) =>
+                  setSettings({ ...settings, keepCopy: e.target.checked })
+                }
+                className="checkbox checkbox-sm checkbox-primary mt-0.5"
+              />
+              <span>
+                <span className="block text-[13px] font-medium text-[var(--text)]">
+                  Keep a copy in this mailbox
+                </span>
+                <span className="block text-[13px] text-[var(--text-secondary)]">
+                  When off, forwarded mail does not stay in your inbox.
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60"
+          >
+            {saving ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save aria-hidden="true" className="h-4 w-4" />
+            )}
+            {saving ? 'Saving…' : 'Save forwarding'}
+          </button>
+        </form>
+      )}
     </div>
   );
 };

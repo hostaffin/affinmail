@@ -185,6 +185,7 @@ impl Mailbox {
             display_name: "User".to_string(),
             quota_limit_mb: self.quota_mb as i64,
             quota_used_mb: self.quota_used_mb,
+            quota_used_bytes: if self.quota_used_bytes > 0 { self.quota_used_bytes } else { self.quota_used_mb * 1_048_576 },
             hourly_rate_limit: 200,
             is_active: self.active,
             is_suspended: !self.active,

@@ -82,6 +82,9 @@ pub struct Mailbox {
     pub display_name: String,
     pub quota_limit_mb: i64,
     pub quota_used_mb: i64,
+    /// Actual bytes in use (maildir size); quota_used_mb is its rounded MB.
+    #[serde(default)]
+    pub quota_used_bytes: i64,
     pub hourly_rate_limit: i32,
     pub is_active: bool,
     pub is_suspended: bool,
@@ -147,39 +150,6 @@ pub struct Alias {
     pub who_can_post: Option<String>,   // members | anyone | moderated
     pub max_message_size_kb: Option<i32>,
     pub footer: Option<String>,
-    pub created_at: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppPassword {
-    pub id: String,
-    pub mailbox_id: String,
-    pub label: String,
-    pub password_hash: String,
-    pub created_at: String,
-    pub last_used_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpToken {
-    pub id: String,
-    pub mailbox_id: String,
-    pub token_hash: String,
-    pub token_prefix: String,
-    pub name: String,
-    pub scopes: Vec<String>,
-    pub created_at: String,
-    pub expires_at: Option<String>,
-    pub last_used_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct McpAuditEntry {
-    pub id: String,
-    pub mailbox_id: String,
-    pub tool_name: String,
-    pub status: String,
-    pub client_info: Option<String>,
     pub created_at: String,
 }
 

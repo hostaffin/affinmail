@@ -1706,9 +1706,28 @@ async fn quota_get(email: &str, password: &str, _args: &Value) -> Value {
     let hard_limit = if quota_mb > 0 { quota_mb * 1024 * 1024 } else { 0 };
     // One pooled checkout for every folder (was a LOGIN per folder, which
     // made Quota/get the slowest call in the first webmail load).
-    let used: u64 = mail_imap::total_size_all(email.to_string(), password.to_string())
-        .await
-        .unwrap_or(0);
+    // Single source of truth for storage: mail_users.quota_used_bytes
+    // (maildir size, synced here), the same number the admin and
+    // workspace panels show. IMAP message-size sum is only a fallback
+    // when the database has no measurement yet.
+    let mut used: u64 = 0;
+    if let Ok(client) = provision_db::connect_db().await {
+        let _ = provision_db::sync_mailbox_usage(&client).await;
+        if let Ok(Some(row)) = client
+            .query_opt(
+                "SELECT (case when quota_used_bytes > 0 then quota_used_bytes else quota_used_mb * 1048576 end)::bigint FROM mail_users WHERE lower(email) = lower($1)",
+                &[&email],
+            )
+            .await
+        {
+            used = row.get::<_, i64>(0).max(0) as u64;
+        }
+    }
+    if used == 0 {
+        used = mail_imap::total_size_all(email.to_string(), password.to_string())
+            .await
+            .unwrap_or(0);
+    }
     let limit = if hard_limit > 0 { hard_limit as i64 } else { 0 };
     let free = if hard_limit > 0 { (hard_limit as u64).saturating_sub(used) as i64 } else { 0 };
     json!({

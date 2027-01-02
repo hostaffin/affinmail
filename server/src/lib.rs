@@ -5,6 +5,7 @@ pub mod provision_db;
 pub mod plan_limits;
 pub mod security_keys;
 pub mod spam_prefs;
+pub mod self_service;
 pub mod panel_auth;
 pub mod domain_panel;
 pub mod branding;
@@ -163,7 +164,7 @@ pub fn create_app(state: AppState) -> Router {
         )
         .route(
             "/api/v1/client/mailboxes/{id}/forwarding",
-            get(routes::client::get_forwarding).put(routes::client::update_forwarding),
+            get(self_service::get_forwarding).put(self_service::update_forwarding),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/autoresponder",
@@ -191,23 +192,23 @@ pub fn create_app(state: AppState) -> Router {
         )
         .route(
             "/api/v1/client/mailboxes/{id}/mcp/tokens",
-            get(routes::client::list_mcp_tokens).post(routes::client::create_mcp_token),
+            get(self_service::list_mcp_tokens).post(self_service::create_mcp_token),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/mcp/tokens/{tid}",
-            delete(routes::client::revoke_mcp_token),
+            delete(self_service::revoke_mcp_token),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/mcp/activity",
-            get(routes::client::list_mcp_activity),
+            get(self_service::list_mcp_activity),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/app-passwords",
-            get(routes::client::list_app_passwords).post(routes::client::create_app_password),
+            get(self_service::list_app_passwords).post(self_service::create_app_password),
         )
         .route(
             "/api/v1/client/mailboxes/{id}/app-passwords/{pid}",
-            delete(routes::client::delete_app_password),
+            delete(self_service::delete_app_password),
         )
         // Module I — Security, Compliance & Reports (F-089..F-096)
         .route(

@@ -42,7 +42,7 @@ const TAB_BASE =
 const TAB_IDLE = 'border-b-transparent text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] font-normal';
 const TAB_ACTIVE = 'border-b-gmail-blue dark:border-b-gmail-dark-blue-text text-gmail-blue dark:text-gmail-dark-blue-text font-medium';
 const ROW_ACTION =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors';
 
 export const EmailThreadList: React.FC<EmailThreadListProps> = ({
   threads,
@@ -177,7 +177,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   e.stopPropagation();
                   onToggleStar(thread.id);
                 }}
-                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-0.5 md:mr-1 text-[var(--text-muted)] hover:text-[var(--warning-text)] dark:hover:text-[var(--warning)] rounded-full shrink-0 transition-colors"
+                className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center mr-0.5 md:mr-1 text-[var(--text-muted)] hover:text-[var(--warning-text)] dark:hover:text-[var(--warning)] rounded-lg shrink-0 transition-colors"
                 title="Star conversation" aria-label="Star conversation"
               >
                 <Star
@@ -233,7 +233,8 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   ))}
 
                 <span
-                  className={`truncate text-xs ${
+                  title={thread.subject}
+                  className={`min-w-0 truncate text-xs ${
                     isUnread
                       ? 'font-medium text-[var(--text)] dark:text-[var(--text)]'
                       : 'font-normal text-[var(--text)] dark:text-[var(--text)]'
@@ -242,7 +243,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   {thread.subject}
                 </span>
 
-                <span className="text-[var(--text-secondary)] dark:text-[var(--text-muted)] truncate text-xs font-normal hidden sm:inline">
+                <span className="min-w-0 flex-1 truncate text-xs font-normal text-[var(--text-secondary)] dark:text-[var(--text-muted)] hidden sm:inline">
                   — {thread.snippet}
                 </span>
               </div>
@@ -268,7 +269,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                   {thread.latestReceivedAt}
                 </span>
 
-                <div className="gmail-hover-actions flex sm:hidden sm:group-hover:flex sm:group-focus-within:flex items-center gap-1 bg-[var(--surface)]/95 dark:bg-[var(--surface)]/95 px-1 rounded-full">
+                <div className="gmail-hover-actions flex sm:hidden sm:group-hover:flex sm:group-focus-within:flex items-center gap-1 bg-[var(--surface)]/95 dark:bg-[var(--surface)]/95 px-1 rounded-lg">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -286,7 +287,7 @@ export const EmailThreadList: React.FC<EmailThreadListProps> = ({
                       onDeleteThread?.(thread.id);
                     }}
                     title="Delete" aria-label="Delete"
-                    className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
+                    className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors"
                   >
                     <Trash2 className="w-4 h-4 stroke-[1.5]" />
                   </button>

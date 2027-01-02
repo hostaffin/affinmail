@@ -143,6 +143,13 @@ fn is_public(path: &str) -> bool {
         // Spam prefs authenticate in-handler: admin session, or the mailbox
         // owner's own Basic/SSO credentials scoped to that mailbox.
         || (path.starts_with("/api/v1/client/mailboxes/") && path.ends_with("/spam-prefs"))
+        // Mailbox self-service (app passwords, AI/MCP tokens, forwarding)
+        // authenticates in-handler the same way: admin session, or the
+        // mailbox owner's own Basic/SSO credentials for that mailbox.
+        || (path.starts_with("/api/v1/client/mailboxes/")
+            && (path.ends_with("/forwarding")
+                || path.contains("/app-passwords")
+                || path.contains("/mcp/")))
 }
 
 /// Authorization guard for the panel API. Passes with the static

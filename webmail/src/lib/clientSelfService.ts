@@ -1,31 +1,28 @@
-// Client Self-Service & MCP integration helper
-// Manages MCP tokens, activity logs, app passwords, email forwarding, DNS checks, and .mobileconfig generation.
+// Mailbox self-service client: app passwords, AI/MCP tokens and forwarding.
+// Real API calls to /api/v1/client/mailboxes/{email}/... — the server
+// verifies the signed-in mailbox's own Basic/SSO credentials and scopes
+// every row to that mailbox. Secrets are shown once by the server and are
+// never stored in the browser.
 
-import { listSieveScripts, saveSieveScript, deleteSieveScript } from './collab';
+import { getAuth } from './jmap';
+
+export type McpScope = 'mcp:read' | 'mcp:write' | 'mcp:send';
 
 export interface McpToken {
   id: string;
   name: string;
-  token: string;
-  maskedToken: string;
-  scopes: ('mcp:read' | 'mcp:write' | 'mcp:send')[];
+  tokenPrefix: string;
+  scopes: McpScope[];
   createdAt: string;
-}
-
-export interface McpActivityLog {
-  id: string;
-  timestamp: string;
-  tool: string;
-  status: 'success' | 'failed';
-  details?: string;
+  lastUsedAt: string | null;
 }
 
 export interface AppPassword {
   id: string;
-  name: string;
-  passwordPreview: string; // e.g. "a1b2-****-****-9z8y"
+  label: string;
+  preview: string;
   createdAt: string;
-  lastUsedAt: string;
+  lastUsedAt: string | null;
 }
 
 export interface ForwardingSettings {
@@ -43,282 +40,168 @@ export interface DnsRecordItem {
   status: 'verified' | 'pending' | 'missing';
 }
 
-const MCP_TOKENS_KEY = 'affinmail_mcp_tokens';
-const MCP_LOGS_KEY = 'affinmail_mcp_activity_logs';
-const APP_PASSWORDS_KEY = 'affinmail_app_passwords';
-const FORWARDING_KEY = 'affinmail_forwarding_settings';
-
-function getStorage(): Storage | null {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage;
-    }
-    if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && (globalThis as unknown as { localStorage: Storage }).localStorage) {
-      return (globalThis as unknown as { localStorage: Storage }).localStorage;
-    }
-  } catch {
-    // fallback
-  }
-  return null;
+interface RawAppPassword {
+  id: string;
+  label: string;
+  preview: string;
+  created_at: string;
+  last_used_at: string | null;
 }
 
-/* ---------------------------------------------------------------- MCP Tokens */
-
-export function listMcpTokens(): McpToken[] {
-  const store = getStorage();
-  if (!store) return [];
-  try {
-    const raw = store.getItem(MCP_TOKENS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+interface RawMcpToken {
+  id: string;
+  name: string;
+  token_prefix: string;
+  scopes: string[];
+  created_at: string;
+  last_used_at: string | null;
 }
 
-export function generateMcpToken(
+export function normalizeAppPassword(raw: RawAppPassword): AppPassword {
+  return {
+    id: raw.id,
+    label: raw.label,
+    preview: raw.preview,
+    createdAt: raw.created_at,
+    lastUsedAt: raw.last_used_at ?? null,
+  };
+}
+
+export function normalizeMcpToken(raw: RawMcpToken): McpToken {
+  return {
+    id: raw.id,
+    name: raw.name,
+    tokenPrefix: raw.token_prefix,
+    scopes: (raw.scopes ?? []).filter(
+      (s): s is McpScope => s === 'mcp:read' || s === 'mcp:write' || s === 'mcp:send'
+    ),
+    createdAt: raw.created_at,
+    lastUsedAt: raw.last_used_at ?? null,
+  };
+}
+
+export function normalizeForwarding(raw: {
+  forward_to?: string | null;
+  keep_copy?: boolean;
+}): ForwardingSettings {
+  return {
+    isEnabled: Boolean(raw.forward_to),
+    destination: raw.forward_to ?? '',
+    keepCopy: raw.keep_copy ?? true,
+  };
+}
+
+async function selfServiceFetch<T>(
+  userEmail: string,
+  suffix: string,
+  init?: RequestInit
+): Promise<T> {
+  if (!userEmail.includes('@')) throw new Error('Not signed in');
+  const auth = getAuth();
+  const res = await fetch(
+    `/api/v1/client/mailboxes/${encodeURIComponent(userEmail)}${suffix}`,
+    {
+      ...init,
+      headers: {
+        ...(auth ? { Authorization: `Basic ${auth.basic}` } : {}),
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      data?.error?.message || data?.message || 'Request failed. Please try again.'
+    );
+  }
+  return data as T;
+}
+
+/* ---------------------------------------------------------------- MCP tokens */
+
+export async function listMcpTokens(userEmail: string): Promise<McpToken[]> {
+  const data = await selfServiceFetch<{ tokens: RawMcpToken[] }>(
+    userEmail,
+    '/mcp/tokens'
+  );
+  return (data.tokens ?? []).map(normalizeMcpToken);
+}
+
+export async function createMcpToken(
+  userEmail: string,
   name: string,
-  scopes: ('mcp:read' | 'mcp:write' | 'mcp:send')[]
-): { token: McpToken; rawSecret: string } {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let rand = '';
-  const cryptoObj = typeof window !== 'undefined' ? window.crypto : (globalThis.crypto as Crypto | undefined);
-  if (cryptoObj?.getRandomValues) {
-    const bytes = new Uint8Array(24);
-    cryptoObj.getRandomValues(bytes);
-    for (let i = 0; i < bytes.length; i++) {
-      rand += chars[bytes[i] % chars.length];
-    }
-  } else {
-    for (let i = 0; i < 24; i++) {
-      rand += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-  }
-
-  const rawSecret = `affmcp_${rand}`;
-  const maskedToken = `${rawSecret.slice(0, 10)}...${rawSecret.slice(-4)}`;
-
-  const newToken: McpToken = {
-    id: `mcp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-    name: name.trim() || 'Default MCP Token',
-    token: rawSecret,
-    maskedToken,
-    scopes: scopes.length > 0 ? scopes : ['mcp:read'],
-    createdAt: new Date().toISOString(),
-  };
-
-  const current = listMcpTokens();
-  const updated = [newToken, ...current];
-  const store = getStorage();
-  try {
-    store?.setItem(MCP_TOKENS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore storage quota error
-  }
-
-  return { token: newToken, rawSecret };
+  scopes: McpScope[]
+): Promise<{ token: McpToken; rawSecret: string }> {
+  const data = await selfServiceFetch<{ token: string; token_meta: RawMcpToken }>(
+    userEmail,
+    '/mcp/tokens',
+    { method: 'POST', body: JSON.stringify({ name, scopes }) }
+  );
+  return { token: normalizeMcpToken(data.token_meta), rawSecret: data.token };
 }
 
-export function revokeMcpToken(id: string): void {
-  const current = listMcpTokens();
-  const updated = current.filter((t) => t.id !== id);
-  const store = getStorage();
-  try {
-    store?.setItem(MCP_TOKENS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore storage quota error
-  }
+export async function revokeMcpToken(userEmail: string, id: string): Promise<void> {
+  await selfServiceFetch(userEmail, `/mcp/tokens/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
-/* ------------------------------------------------------------- MCP Activity Logs */
+/* ------------------------------------------------------------- app passwords */
 
-const SEED_LOGS: McpActivityLog[] = [
-  {
-    id: 'log_seed_1',
-    timestamp: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    tool: 'affinmail_search_emails',
-    status: 'success',
-    details: 'query: "invoice", folder: "INBOX", returned 3 messages',
-  },
-  {
-    id: 'log_seed_2',
-    timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    tool: 'affinmail_get_quota',
-    status: 'success',
-    details: 'used: 12.4 MB, limit: 10240 MB',
-  },
-  {
-    id: 'log_seed_3',
-    timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-    tool: 'affinmail_draft_email',
-    status: 'success',
-    details: 'draft saved to drafts folder',
-  },
-];
-
-export function listMcpActivityLogs(): McpActivityLog[] {
-  const store = getStorage();
-  if (!store) return SEED_LOGS;
-  try {
-    const raw = store.getItem(MCP_LOGS_KEY);
-    if (!raw) {
-      store.setItem(MCP_LOGS_KEY, JSON.stringify(SEED_LOGS));
-      return SEED_LOGS;
-    }
-    return JSON.parse(raw);
-  } catch {
-    return SEED_LOGS;
-  }
+export async function listAppPasswords(userEmail: string): Promise<AppPassword[]> {
+  const data = await selfServiceFetch<{ app_passwords: RawAppPassword[] }>(
+    userEmail,
+    '/app-passwords'
+  );
+  return (data.app_passwords ?? []).map(normalizeAppPassword);
 }
 
-export function addMcpActivityLog(
-  tool: string,
-  status: 'success' | 'failed',
-  details?: string
-): void {
-  const newLog: McpActivityLog = {
-    id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    timestamp: new Date().toISOString(),
-    tool,
-    status,
-    details,
-  };
-  const current = listMcpActivityLogs();
-  const updated = [newLog, ...current].slice(0, 50); // keep last 50
-  const store = getStorage();
-  try {
-    store?.setItem(MCP_LOGS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore storage error
-  }
+export async function createAppPassword(
+  userEmail: string,
+  label: string
+): Promise<{ entry: AppPassword; rawPassword: string }> {
+  const data = await selfServiceFetch<{ password: string; entry: RawAppPassword }>(
+    userEmail,
+    '/app-passwords',
+    { method: 'POST', body: JSON.stringify({ label }) }
+  );
+  return { entry: normalizeAppPassword(data.entry), rawPassword: data.password };
 }
 
-export function clearMcpActivityLogs(): void {
-  const store = getStorage();
-  try {
-    store?.setItem(MCP_LOGS_KEY, JSON.stringify([]));
-  } catch {
-    // Ignore storage error
-  }
+export async function revokeAppPassword(userEmail: string, id: string): Promise<void> {
+  await selfServiceFetch(userEmail, `/app-passwords/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
-/* ------------------------------------------------------------- App Passwords */
+/* ---------------------------------------------------------------- forwarding */
 
-export function listAppPasswords(): AppPassword[] {
-  const store = getStorage();
-  if (!store) return [];
-  try {
-    const raw = store.getItem(APP_PASSWORDS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Generates a standard 16-character app password split into 4 segments: xxxx-xxxx-xxxx-xxxx.
- */
-export function generateAppPassword(name: string): { entry: AppPassword; rawPassword: string } {
-  const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; // unambiguous characters
-  let cleanPass = '';
-  const cryptoObj = typeof window !== 'undefined' ? window.crypto : (globalThis.crypto as Crypto | undefined);
-  if (cryptoObj?.getRandomValues) {
-    const bytes = new Uint8Array(16);
-    cryptoObj.getRandomValues(bytes);
-    for (let i = 0; i < 16; i++) {
-      cleanPass += chars[bytes[i] % chars.length];
-    }
-  } else {
-    for (let i = 0; i < 16; i++) {
-      cleanPass += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-  }
-
-  const rawPassword = `${cleanPass.slice(0, 4)}-${cleanPass.slice(4, 8)}-${cleanPass.slice(8, 12)}-${cleanPass.slice(12, 16)}`;
-  const passwordPreview = `${cleanPass.slice(0, 4)}-****-****-${cleanPass.slice(12, 16)}`;
-
-  const entry: AppPassword = {
-    id: `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-    name: name.trim() || 'Email Client',
-    passwordPreview,
-    createdAt: new Date().toISOString(),
-    lastUsedAt: 'Never',
-  };
-
-  const current = listAppPasswords();
-  const updated = [entry, ...current];
-  const store = getStorage();
-  try {
-    store?.setItem(APP_PASSWORDS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore error
-  }
-
-  return { entry, rawPassword };
-}
-
-export function revokeAppPassword(id: string): void {
-  const current = listAppPasswords();
-  const updated = current.filter((p) => p.id !== id);
-  const store = getStorage();
-  try {
-    store?.setItem(APP_PASSWORDS_KEY, JSON.stringify(updated));
-  } catch {
-    // Ignore error
-  }
-}
-
-/* ------------------------------------------------------------- Email Forwarding */
-
-export const FORWARDING_SCRIPT_NAME = 'affinmail-forward';
-
-export function buildForwardingSieve(destination: string, keepCopy: boolean): string {
-  const safeDest = destination.trim().replace(/["\\]/g, '\\$&');
-  if (!safeDest) {
-    return '# Forwarding disabled\n';
-  }
-  if (keepCopy) {
-    return `# AffinMail Automatic Forwarding\nredirect "${safeDest}";\nkeep;\n`;
-  }
-  return `# AffinMail Automatic Forwarding\nredirect "${safeDest}";\n`;
-}
-
-export function getStoredForwardingSettings(): ForwardingSettings {
-  const store = getStorage();
-  if (!store) return { isEnabled: false, destination: '', keepCopy: true };
-  try {
-    const raw = store.getItem(FORWARDING_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  return { isEnabled: false, destination: '', keepCopy: true };
+export async function getForwardingSettings(
+  userEmail: string
+): Promise<ForwardingSettings> {
+  const data = await selfServiceFetch<{ forward_to: string | null; keep_copy: boolean }>(
+    userEmail,
+    '/forwarding'
+  );
+  return normalizeForwarding(data);
 }
 
 export async function saveForwardingSettings(
+  userEmail: string,
   settings: ForwardingSettings
-): Promise<void> {
-  // 1. Store in local settings cache
-  const store = getStorage();
-  try {
-    store?.setItem(FORWARDING_KEY, JSON.stringify(settings));
-  } catch {
-    // ignore
-  }
-
-  // 2. Wire directly into Sieve script
-  try {
-    const scripts = await listSieveScripts();
-    const existing = scripts.find((s) => s.name === FORWARDING_SCRIPT_NAME);
-
-    if (settings.isEnabled && settings.destination.trim()) {
-      const content = buildForwardingSieve(settings.destination, settings.keepCopy);
-      await saveSieveScript(FORWARDING_SCRIPT_NAME, content, existing?.id);
-    } else if (existing) {
-      await deleteSieveScript(existing.id);
+): Promise<ForwardingSettings> {
+  const data = await selfServiceFetch<{ forward_to: string | null; keep_copy: boolean }>(
+    userEmail,
+    '/forwarding',
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        forward_to: settings.isEnabled ? settings.destination.trim() : null,
+        keep_copy: settings.keepCopy,
+      }),
     }
-  } catch {
-    // Best-effort Sieve sync when Sieve capabilities are restricted
-  }
+  );
+  return normalizeForwarding(data);
 }
 
 /* ---------------------------------------------------- Apple .mobileconfig Profile */

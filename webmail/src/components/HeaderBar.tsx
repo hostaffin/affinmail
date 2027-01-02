@@ -130,7 +130,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className={`flex items-center gap-1 sm:gap-2 shrink-0 min-w-0 ${mobileSearch ? "max-sm:hidden" : ""}`}>
         <button
           onClick={onToggleSidebar}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+          className="btn btn-ghost btn-sm h-10 w-10 min-h-10 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
           title="Main menu"
           aria-label="Main menu"
         >
@@ -303,7 +303,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className={`flex items-center gap-0.5 sm:gap-1 shrink-0 ${mobileSearch ? 'max-sm:hidden' : ''}`}>
         <button
           onClick={() => setMobileSearch(true)}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 sm:hidden"
+          className="btn btn-ghost btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 sm:hidden"
           title="Search"
           aria-label="Search"
         >
@@ -316,7 +316,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onClick={() => { setShowHelpMenu((v) => !v); setShowAppsMenu(false); setShowAccountMenu(false); }}
             aria-haspopup="menu"
             aria-expanded={showHelpMenu}
-            className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+            className="btn btn-ghost btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
             title="Support and help" aria-label="Support and help"
           >
             <HelpCircle aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
@@ -337,7 +337,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           onClick={onOpenSettings}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
+          className="btn btn-ghost btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10"
           title="Settings"
           aria-label="Settings"
         >
@@ -351,7 +351,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               setShowAppsMenu(!showAppsMenu);
               setShowAccountMenu(false);
             }}
-            className={`btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 ${
+            className={`btn btn-ghost btn-sm h-10 w-10 min-h-10 hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 ${
               showAppsMenu ? 'bg-black/10 dark:bg-[var(--surface)]/10 text-gmail-blue dark:text-gmail-dark-blue-text' : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)]'
             }`}
             title="Workspace and tools"
@@ -434,7 +434,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           onClick={onToggleTheme}
           title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
           aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          className="btn btn-ghost btn-circle btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 hidden sm:inline-flex"
+          className="btn btn-ghost btn-sm h-10 w-10 min-h-10 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/10 hidden sm:inline-flex"
         >
           {theme === 'light' ? (
             <Moon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />

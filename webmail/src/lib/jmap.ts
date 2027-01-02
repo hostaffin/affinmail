@@ -323,6 +323,11 @@ export interface EmailPage {
   position: number;
 }
 
+/** Newest first, whatever order the server returned. */
+export function sortEmailsNewestFirst<T extends { receivedAt: string }>(list: T[]): T[] {
+  return list.slice().sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+}
+
 /** Paged query: the server reports `total` so the UI can page a large folder. */
 export async function queryEmailsPage(q: EmailQuery = {}): Promise<EmailPage> {
   const session = await getSession();
@@ -351,7 +356,7 @@ export async function queryEmailsPage(q: EmailQuery = {}): Promise<EmailPage> {
   ]);
   const total = typeof queryRes[1]?.total === 'number' ? (queryRes[1].total as number) : (getRes[1].list ?? []).length;
   return {
-    emails: (getRes[1].list ?? []) as JmapEmail[],
+    emails: sortEmailsNewestFirst((getRes[1].list ?? []) as JmapEmail[]),
     total,
     position,
   };

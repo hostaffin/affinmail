@@ -523,9 +523,9 @@ pub async fn arc_settings(State(_state): State<AppState>) -> impl IntoResponse {
             "selector": "arc",
         },
         "note": if signing {
-            "ARC signing is configured in Rspamd (local.d/arc.conf); forwarded mail is sealed with selector arc."
+            "ARC signing is on (selector arc) and forwarded mail is ARC-sealed. Receivers can only verify the seal once the arc._domainkey TXT record is published in the domain's public DNS; internal .local domains have no public DNS, so their seals cannot be verified externally yet."
         } else {
-            "ARC verification is active in Rspamd, but ARC signing is not configured (no key in local.d/arc.conf), so forwarded mail is not ARC-sealed yet."
+            "ARC verification is active, but ARC signing is not configured yet, so forwarded mail is not ARC-sealed."
         },
     }))
 }

@@ -112,7 +112,7 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                       To: {[...m.to, ...m.cc, ...m.bcc].join(', ') || '(no recipients)'}
                     </div>
                   </div>
-                  <span className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-medium uppercase ${STATUS_STYLE[m.status] ?? STATUS_STYLE.cancelled}`}>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium uppercase ${STATUS_STYLE[m.status] ?? STATUS_STYLE.cancelled}`}>
                     {m.status}
                   </span>
                 </div>
@@ -139,14 +139,14 @@ export const ScheduledView: React.FC<ScheduledViewProps> = ({
                           <button
                             onClick={() => saveEdit(m)}
                             disabled={busyId === m.id || !isFuture(new Date(editValue))}
-                            className="h-10 w-10 flex items-center justify-center rounded-full text-[var(--success-text)] hover:bg-[var(--success-soft)] disabled:opacity-40"
+                            className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--success-text)] hover:bg-[var(--success-soft)] disabled:opacity-40"
                             title="Save new time" aria-label="Save new time"
                           >
                             <Check aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
                           </button>
                           <button
                             onClick={() => setEditingId(null)}
-                            className="h-10 w-10 flex items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
+                            className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)]"
                             title="Cancel edit" aria-label="Cancel edit"
                           >
                             <X aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />

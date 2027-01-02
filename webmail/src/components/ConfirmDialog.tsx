@@ -47,7 +47,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-labelledby="confirm-title"
         aria-describedby={description ? 'confirm-desc' : undefined}
       >
-        <h3 id="confirm-title" className="text-[15px] font-semibold leading-5 text-[var(--text)]">
+        <h3 id="confirm-title" className="text-sm font-semibold leading-5 text-[var(--text)]">
           {message}
         </h3>
         {description && (

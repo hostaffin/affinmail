@@ -1,25 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Bot, Check, Copy, Info, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
-  Bot,
-  Check,
-  Copy,
-  Key,
-  Plus,
-  RefreshCw,
-  Terminal,
-  Trash2,
-  AlertCircle,
-  Clock,
-  Sparkles,
-} from 'lucide-react';
-import {
+  McpScope,
   McpToken,
-  McpActivityLog,
+  createMcpToken,
   listMcpTokens,
-  generateMcpToken,
   revokeMcpToken,
-  listMcpActivityLogs,
-  clearMcpActivityLogs,
 } from '../../lib/clientSelfService';
 import { ConfirmDialog } from '../ConfirmDialog';
 
@@ -28,511 +14,289 @@ interface AiMcpSettingsProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
 }
 
-type AssistantTarget = 'claude' | 'gemini' | 'cursor';
+const inputClass =
+  'mt-1.5 w-full h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] outline-none transition-colors focus:border-[var(--primary)]';
+const labelClass = 'block text-[13px] font-medium text-[var(--text-secondary)]';
+
+const SCOPE_LABELS: Record<McpScope, { title: string; detail: string }> = {
+  'mcp:read': { title: 'Read mail', detail: 'Search and read messages' },
+  'mcp:write': { title: 'Write', detail: 'Draft and organise messages' },
+  'mcp:send': { title: 'Send mail', detail: 'Send messages as you' },
+};
 
 export const AiMcpSettings: React.FC<AiMcpSettingsProps> = ({ userEmail, onNotify }) => {
-  const [tokens, setTokens] = useState<McpToken[]>(() => listMcpTokens());
-  const [logs, setLogs] = useState<McpActivityLog[]>(() => listMcpActivityLogs());
+  const [tokens, setTokens] = useState<McpToken[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tokenName, setTokenName] = useState('');
+  const [scopes, setScopes] = useState<Record<McpScope, boolean>>({
+    'mcp:read': true,
+    'mcp:write': false,
+    'mcp:send': false,
+  });
+  const [creating, setCreating] = useState(false);
+  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
-  // Token form state
-  const [tokenName, setTokenName] = useState('');
-  const [scopeRead, setScopeRead] = useState(true);
-  const [scopeWrite, setScopeWrite] = useState(true);
-  const [scopeSend, setScopeSend] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-
-  // Newly minted token display
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  // AI Assistant Setup state
-  const [assistantTarget, setAssistantTarget] = useState<AssistantTarget>('claude');
-  const [selectedTokenId, setSelectedTokenId] = useState<string>(tokens[0]?.id ?? '');
-
-  const domain = userEmail.includes('@') ? userEmail.split('@')[1] : 'affinmail.com';
-  const mailHost = `mail.${domain}`;
-  const jmapUrl = typeof window !== 'undefined' ? `${window.location.origin}/jmap` : `https://${mailHost}/jmap`;
-  const adminApiUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/v1` : `https://${mailHost}/api/v1`;
-
-  const copyToClipboard = async (text: string, id: string, label = 'Copied to clipboard') => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      onNotify(label, 'success');
-      setTimeout(() => setCopiedId(null), 2500);
-    } catch {
-      onNotify('Failed to copy', 'error');
+      setTokens(await listMcpTokens(userEmail));
+      setLoadFailed(false);
+    } catch (err) {
+      setLoadFailed(true);
+      onNotify(err instanceof Error ? err.message : 'Could not load AI tokens', 'error');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [userEmail, onNotify]);
 
-  const handleGenerate = (e: React.FormEvent) => {
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tokenName.trim()) {
-      onNotify('Please enter a name for the MCP token', 'error');
+      onNotify('Enter a name for the token, for example "Claude Desktop"', 'error');
       return;
     }
-    const scopes: ('mcp:read' | 'mcp:write' | 'mcp:send')[] = [];
-    if (scopeRead) scopes.push('mcp:read');
-    if (scopeWrite) scopes.push('mcp:write');
-    if (scopeSend) scopes.push('mcp:send');
-
-    if (scopes.length === 0) {
-      onNotify('Select at least one scope', 'error');
+    const selected = (Object.keys(scopes) as McpScope[]).filter((s) => scopes[s]);
+    if (selected.length === 0) {
+      onNotify('Select at least one permission', 'error');
       return;
     }
-
-    setIsGenerating(true);
+    setCreating(true);
     try {
-      const { token, rawSecret } = generateMcpToken(tokenName.trim(), scopes);
-      setTokens(listMcpTokens());
+      const { token, rawSecret } = await createMcpToken(
+        userEmail,
+        tokenName.trim(),
+        selected
+      );
+      setTokens((prev) => [token, ...prev]);
       setCreatedSecret(rawSecret);
-      setSelectedTokenId(token.id);
       setTokenName('');
-      onNotify('MCP Token generated successfully', 'success');
-    } catch {
-      onNotify('Failed to generate token', 'error');
+      onNotify('AI token created', 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not create token', 'error');
     } finally {
-      setIsGenerating(false);
+      setCreating(false);
     }
   };
 
-  const handleRevoke = (id: string) => {
-    setConfirmRevokeId(id);
-  };
-
-  const doRevoke = (id: string) => {
-    revokeMcpToken(id);
-    setTokens(listMcpTokens());
-    if (selectedTokenId === id) {
-      setSelectedTokenId(tokens.find((t) => t.id !== id)?.id ?? '');
+  const doRevoke = async (id: string) => {
+    try {
+      await revokeMcpToken(userEmail, id);
+      setTokens((prev) => prev.filter((t) => t.id !== id));
+      onNotify('AI token revoked', 'info');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not revoke token', 'error');
     }
-    onNotify('MCP Token revoked', 'info');
   };
 
-  const handleClearLogs = () => {
-    clearMcpActivityLogs();
-    setLogs([]);
-    onNotify('Activity log cleared', 'info');
-  };
-
-
-  // Build snippet config
-  const activeToken = tokens.find((t) => t.id === selectedTokenId) ?? tokens[0];
-  const tokenSecretVal = activeToken ? (createdSecret && activeToken.id === tokens[0]?.id ? createdSecret : activeToken.token) : 'YOUR_MCP_TOKEN_HERE';
-
-  const getAssistantSnippet = (): { filename: string; snippet: string } => {
-    if (assistantTarget === 'claude') {
-      return {
-        filename: 'claude_desktop_config.json',
-        snippet: JSON.stringify(
-          {
-            mcpServers: {
-              affinmail: {
-                command: 'affinmail-mcp-server',
-                env: {
-                  AFFINMAIL_JMAP_URL: jmapUrl,
-                  AFFINMAIL_API_TOKEN: `${userEmail}:${tokenSecretVal}`,
-                  AFFINMAIL_ADMIN_API_URL: adminApiUrl,
-                  AFFINMAIL_AGENT_ID: 'claude-desktop',
-                },
-              },
-            },
-          },
-          null,
-          2
-        ),
-      };
+  const copySecret = async () => {
+    if (!createdSecret) return;
+    try {
+      await navigator.clipboard.writeText(createdSecret);
+      setCopied(true);
+      onNotify('Token copied', 'success');
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      onNotify('Could not copy. Select the token and copy it manually.', 'error');
     }
-
-    if (assistantTarget === 'cursor') {
-      return {
-        filename: '.cursor/mcp.json',
-        snippet: JSON.stringify(
-          {
-            mcpServers: {
-              affinmail: {
-                command: 'affinmail-mcp-server',
-                env: {
-                  AFFINMAIL_JMAP_URL: jmapUrl,
-                  AFFINMAIL_API_TOKEN: `${userEmail}:${tokenSecretVal}`,
-                  AFFINMAIL_AGENT_ID: 'cursor-ide',
-                },
-              },
-            },
-          },
-          null,
-          2
-        ),
-      };
-    }
-
-    // Gemini CLI
-    return {
-      filename: 'gemini-cli-mcp.json',
-      snippet: JSON.stringify(
-        {
-          mcpServers: {
-            affinmail: {
-              command: 'affinmail-mcp-server',
-              args: [],
-              env: {
-                AFFINMAIL_JMAP_URL: jmapUrl,
-                AFFINMAIL_API_TOKEN: `${userEmail}:${tokenSecretVal}`,
-                AFFINMAIL_AGENT_ID: 'gemini-cli',
-              },
-            },
-          },
-        },
-        null,
-        2
-      ),
-    };
   };
-
-  const currentSnippet = getAssistantSnippet();
-
-  const inputClass =
-    'mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]';
-  const labelClass = 'block text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)]';
 
   return (
-    <div className="max-w-3xl w-full space-y-6">
-      {/* Header */}
+    <div className="w-full max-w-2xl space-y-6">
       <div>
         <div className="flex items-center gap-2">
-          <Bot aria-hidden="true" className="w-5 h-5 text-[var(--accent)]" />
-          <h3 className="text-base font-semibold text-[var(--text)] dark:text-[var(--text)]">
-            AI & Model Context Protocol (MCP) Integration
-          </h3>
+          <Bot aria-hidden="true" className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-base font-semibold text-[var(--text)]">AI access tokens</h3>
         </div>
-        <p className="mt-1 text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-          Connect autonomous AI agents (Claude Desktop, Cursor, Gemini CLI) securely to your AffinMail mailbox using native MCP tool calls over JMAP.
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          Tokens let an AI assistant work with your mailbox through MCP, limited to
+          the permissions you choose. Only a hash of each token is stored.
         </p>
       </div>
 
-      {/* Generated Token Banner */}
+      <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+        <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+        <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          The AI/MCP endpoint is not available yet, so a token cannot connect to
+          anything today. Tokens you create now are stored securely with their
+          permissions and will work when the endpoint launches. There is no token
+          activity to show until then.
+        </p>
+      </div>
+
       {createdSecret && (
-        <div className="rounded-xl border border-[var(--accent-soft)] dark:border-[var(--accent)] bg-[var(--surface-muted)] dark:bg-[var(--accent)] p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
-              <Sparkles aria-hidden="true" className="w-4 h-4 text-[var(--accent)]" />
-              New MCP Token Generated
+        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] font-semibold text-[var(--text)]">
+              Your new AI token
             </span>
             <button
+              type="button"
               onClick={() => setCreatedSecret(null)}
-              className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:underline"
+              className="text-[13px] font-medium text-[var(--accent)] hover:underline"
             >
-              Dismiss
+              Done
             </button>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-            Copy this token now. For your security, this raw token will never be displayed in plain text again.
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            Copy it now. It is shown only once and cannot be seen again.
           </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded-lg bg-[var(--surface)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] font-mono text-xs text-[var(--text)] dark:text-[var(--text)] break-all select-all">
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 select-all break-all rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 font-mono text-[13px] text-[var(--text)]">
               {createdSecret}
             </code>
             <button
-              onClick={() => copyToClipboard(createdSecret, 'raw-new-secret', 'Token copied!')}
-              className="h-9 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
+              type="button"
+              onClick={copySecret}
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)]"
             >
-              {copiedId === 'raw-new-secret' ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
-              {copiedId === 'raw-new-secret' ? 'Copied' : 'Copy Token'}
+              {copied ? (
+                <Check aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Copy aria-hidden="true" className="h-4 w-4" />
+              )}
+              {copied ? 'Copied' : 'Copy token'}
             </button>
           </div>
         </div>
       )}
 
-      {/* 1. Generate MCP Token Form */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] flex items-center gap-2">
-          <Key aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
-          Generate New MCP Token
-        </h4>
-        <form onSubmit={handleGenerate} className="space-y-3">
+      <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h4 className="text-sm font-medium text-[var(--text)]">Create a token</h4>
+        <form onSubmit={handleGenerate} className="space-y-4">
           <label className={labelClass}>
-            Token Name / Description
+            Token name
             <input
               type="text"
-              placeholder="e.g., Claude Desktop Workstation, Cursor Agent"
+              placeholder="For example: Claude Desktop"
               value={tokenName}
+              maxLength={80}
               onChange={(e) => setTokenName(e.target.value)}
               className={inputClass}
             />
           </label>
-
-          <div>
-            <span className={labelClass}>Permissions & Scopes</span>
-            <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="flex items-center gap-2 text-xs text-[var(--text)] dark:text-[var(--text)] cursor-pointer">
+          <fieldset className="space-y-2">
+            <legend className="text-[13px] font-medium text-[var(--text-secondary)]">
+              Permissions
+            </legend>
+            {(Object.keys(SCOPE_LABELS) as McpScope[]).map((scope) => (
+              <label key={scope} className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
-                  checked={scopeRead}
-                  onChange={(e) => setScopeRead(e.target.checked)}
-                  className="checkbox checkbox-sm checkbox-primary"
+                  checked={scopes[scope]}
+                  onChange={(e) =>
+                    setScopes({ ...scopes, [scope]: e.target.checked })
+                  }
+                  className="checkbox checkbox-sm checkbox-primary mt-0.5"
                 />
-                <div>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">mcp:read</span>
-                  <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Search & read emails</p>
-                </div>
+                <span>
+                  <span className="block text-[13px] font-medium text-[var(--text)]">
+                    {SCOPE_LABELS[scope].title}
+                  </span>
+                  <span className="block text-[13px] text-[var(--text-secondary)]">
+                    {SCOPE_LABELS[scope].detail}
+                  </span>
+                </span>
               </label>
-
-              <label className="flex items-center gap-2 text-xs text-[var(--text)] dark:text-[var(--text)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={scopeWrite}
-                  onChange={(e) => setScopeWrite(e.target.checked)}
-                  className="checkbox checkbox-sm checkbox-primary"
-                />
-                <div>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">mcp:write</span>
-                  <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Create drafts & labels</p>
-                </div>
-              </label>
-
-              <label className="flex items-center gap-2 text-xs text-[var(--text)] dark:text-[var(--text)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={scopeSend}
-                  onChange={(e) => setScopeSend(e.target.checked)}
-                  className="checkbox checkbox-sm checkbox-primary"
-                />
-                <div>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">mcp:send</span>
-                  <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Send emails directly</p>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div className="pt-1">
-            <button
-              type="submit"
-              disabled={isGenerating}
-              className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-text)] text-[13px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
-            >
-              <Plus aria-hidden="true" className="w-4 h-4" />
-              {isGenerating ? 'Generating…' : 'Generate MCP Token'}
-            </button>
-          </div>
+            ))}
+          </fieldset>
+          <button
+            type="submit"
+            disabled={creating}
+            className="flex h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60"
+          >
+            {creating ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Plus aria-hidden="true" className="h-4 w-4" />
+            )}
+            {creating ? 'Creating…' : 'Create token'}
+          </button>
         </form>
       </div>
 
-      {/* 2. Active MCP Tokens List */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">
-            Active MCP Tokens ({tokens.length})
-          </h4>
-          <span className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-            Scoped Bearer access
-          </span>
-        </div>
-
-        {tokens.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] flex flex-col items-center gap-1.5">
-            <AlertCircle aria-hidden="true" className="w-5 h-5 opacity-40" />
-            No active MCP tokens. Generate one above to connect an AI client.
+      <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h4 className="text-sm font-medium text-[var(--text)]">
+          Active tokens ({tokens.length})
+        </h4>
+        {loading ? (
+          <p className="flex items-center gap-2 py-4 text-[13px] text-[var(--text-secondary)]">
+            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            Loading…
+          </p>
+        ) : loadFailed ? (
+          <div className="space-y-2 py-2">
+            <p className="text-[13px] text-[var(--danger-text)]">
+              AI tokens could not be loaded.
+            </p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="h-9 rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Try again
+            </button>
           </div>
+        ) : tokens.length === 0 ? (
+          <p className="py-4 text-[13px] text-[var(--text-secondary)]">
+            No AI tokens yet.
+          </p>
         ) : (
-          <div className="divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] border border-[var(--border)] dark:border-[var(--border)] rounded-lg overflow-hidden">
-            {tokens.map((token) => (
-              <div key={token.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-black/[0.02] dark:hover:bg-[var(--surface)]/[0.02] transition-colors">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)] truncate">
-                      {token.name}
+          <div className="overflow-hidden rounded-lg border border-[var(--border)]">
+            {tokens.map((t) => (
+              <div
+                key={t.id}
+                className="flex items-center justify-between gap-3 border-b border-[var(--border)] p-3 transition-colors last:border-b-0 hover:bg-[var(--surface-muted)]"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="truncate text-[13px] font-semibold text-[var(--text)]">
+                      {t.name}
                     </span>
-                    <span className="text-[10px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                      {new Date(token.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Created{' '}
+                      {new Date(t.createdAt).toLocaleDateString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <code className="text-[11px] font-mono text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                      {token.maskedToken}
-                    </code>
-                    {token.scopes.map((scope) => (
-                      <span
-                        key={scope}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--surface-muted)] text-[var(--accent)]"
-                      >
-                        {scope}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    <code className="font-mono">{t.tokenPrefix}…</code>
+                    {' · '}
+                    {t.scopes.map((s) => SCOPE_LABELS[s].title).join(', ')}
+                  </p>
                 </div>
-
-                <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto">
-                  <button
-                    onClick={() => copyToClipboard(token.token, `copy-${token.id}`, 'Token copied')}
-                    className="h-8 px-2.5 rounded-lg border border-[var(--border)] dark:border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5 flex items-center gap-1 transition-colors"
-                    title="Copy token" aria-label="Copy token"
-                  >
-                    {copiedId === `copy-${token.id}` ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
-                    <span>{copiedId === `copy-${token.id}` ? 'Copied' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() => handleRevoke(token.id)}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-1 transition-colors"
-                    title="Revoke token" aria-label="Revoke token"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Revoke</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRevokeId(t.id)}
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-[var(--danger-text)] transition-colors hover:bg-[var(--danger-soft)]"
+                  aria-label={`Revoke AI token ${t.name}`}
+                >
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                  Revoke
+                </button>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* 3. AI Assistant Setup */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-4 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)] flex items-center gap-2">
-            <Terminal aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
-            AI Assistant Setup
-          </h4>
-          <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">1-Click Copy Config</span>
-        </div>
-
-        {/* Tab selection */}
-        <div className="flex items-center gap-2 border-b border-[var(--border)] dark:border-[var(--border)] pb-2">
-          {(['claude', 'cursor', 'gemini'] as AssistantTarget[]).map((target) => (
-            <button
-              key={target}
-              onClick={() => setAssistantTarget(target)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                assistantTarget === target
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-[var(--surface)]/5'
-              }`}
-            >
-              {target === 'claude' ? 'Claude Desktop' : target === 'cursor' ? 'Cursor IDE' : 'Gemini CLI'}
-            </button>
-          ))}
-        </div>
-
-        {/* Active token selector for snippet */}
-        {tokens.length > 1 && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Populate with token:</span>
-            <select
-              aria-label="Populate with token"
-              value={selectedTokenId}
-              onChange={(e) => setSelectedTokenId(e.target.value)}
-              className="h-8 px-2 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-xs text-[var(--text)] dark:text-[var(--text)] outline-none min-w-0 max-w-xs"
-            >
-              {tokens.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.maskedToken})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Snippet box */}
-        <div className="relative rounded-lg bg-[var(--canvas)] dark:bg-[var(--canvas)] border border-[var(--border)] dark:border-[var(--border)] overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EEF2F6] dark:bg-[#1D1E20] border-b border-[var(--border)] dark:border-[var(--border)] text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)] font-mono">
-            <span>{currentSnippet.filename}</span>
-            <button
-              onClick={() => copyToClipboard(currentSnippet.snippet, 'snippet-box', 'Configuration copied')}
-              className="flex items-center gap-1 hover:text-[var(--text)] dark:hover:text-[var(--text)] transition-colors"
-            >
-              {copiedId === 'snippet-box' ? <Check aria-hidden="true" className="w-3.5 h-3.5 text-green-600" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
-              <span>{copiedId === 'snippet-box' ? 'Copied' : 'Copy JSON'}</span>
-            </button>
-          </div>
-          <pre className="p-3 font-mono text-xs text-[var(--text)] dark:text-[var(--text)] whitespace-pre-wrap break-words leading-relaxed">
-            {currentSnippet.snippet}
-          </pre>
-        </div>
-
-        <p className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-          {assistantTarget === 'claude'
-            ? 'Paste this config into %APPDATA%\\Claude\\claude_desktop_config.json on Windows, or ~/Library/Application Support/Claude/claude_desktop_config.json on macOS.'
-            : assistantTarget === 'cursor'
-            ? 'Paste this into your project root under .cursor/mcp.json or in Cursor Settings > Features > MCP.'
-            : 'Save this configuration file or pass the command arguments to Gemini CLI to bind AffinMail tools.'}
-        </p>
-      </div>
-
-      {/* 4. MCP Activity Log */}
-      <div className="rounded-xl border border-[var(--border)] dark:border-[var(--border)] p-4 space-y-3 bg-[var(--surface)] dark:bg-[var(--surface)]">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock aria-hidden="true" className="w-4 h-4 text-[var(--text-secondary)] dark:text-[var(--text-muted)]" />
-            <h4 className="text-sm font-medium text-[var(--text)] dark:text-[var(--text)]">
-              MCP Activity Log
-            </h4>
-          </div>
-          <div className="flex items-center gap-2">
-            {logs.length > 0 && (
-              <button
-                onClick={handleClearLogs}
-                className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 hover:underline"
-              >
-                Clear log
-              </button>
-            )}
-          </div>
-        </div>
-
-        {logs.length === 0 ? (
-          <div className="py-4 text-center text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-            No recent MCP tool calls recorded.
-          </div>
-        ) : (
-          <div className="overflow-hidden border border-[var(--border)] dark:border-[var(--border)] rounded-lg">
-            <div className="am-table-scroll"><table className="am-table-fit w-full text-left text-xs">
-              <thead className="bg-[var(--canvas)] dark:bg-[var(--canvas)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] border-b border-[var(--border)] dark:border-[var(--border)]">
-                <tr>
-                  <th className="py-2 px-3 font-medium">Timestamp</th>
-                  <th className="py-2 px-3 font-medium">Tool Name</th>
-                  <th className="py-2 px-3 font-medium">Status</th>
-                    <th className="py-2 px-3 font-medium hidden sm:table-cell">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--surface-muted)] dark:divide-[var(--border)] text-[var(--text)] dark:text-[var(--text)]">
-                {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-black/[0.02] dark:hover:bg-[var(--surface)]/[0.02]">
-                    <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                      {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                    </td>
-                    <td className="py-2 px-3 font-mono text-[11px] font-semibold text-[var(--accent)] break-all min-w-0">{log.tool}</td>
-                    <td className="py-2 px-3 text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
-                      <span
-                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                          log.status === 'success'
-                            ? 'bg-[var(--success-soft)] dark:bg-[var(--success-text)]/30 text-[var(--success-text)] dark:text-[var(--success)]'
-                            : 'bg-[var(--danger-soft)] dark:bg-[#5C1D18]/30 text-[var(--danger)] dark:text-[var(--danger)]'
-                        }`}
-                      >
-                        {log.status === 'success' ? 'Success' : 'Failed'}
-                      </span>
-                    </td>
-                    <td className="py-2 px-3 text-[var(--text-secondary)] dark:text-[var(--text-muted)] truncate max-w-xs hidden sm:table-cell" title={log.details}>
-                      {log.details || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          </div>
-        )}
-      </div>
-
       <ConfirmDialog
         open={confirmRevokeId !== null}
-        message="Are you sure you want to revoke this MCP token? Any AI assistant using it will lose access."
+        message="Revoke this AI token? Anything using it will lose access."
         actionText="Revoke"
         onConfirm={async () => {
           const id = confirmRevokeId;
           setConfirmRevokeId(null);
-          if (!id) return;
-          doRevoke(id);
+          if (id) await doRevoke(id);
         }}
         onCancel={() => setConfirmRevokeId(null)}
       />

@@ -40,7 +40,7 @@ interface ConversationViewProps {
 }
 
 const ICON_BTN =
-  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors';
+  'h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors';
 const MENU_ITEM =
   'w-full text-left px-4 py-2 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] transition-colors';
 const OUTLINED_BUTTON =
@@ -558,7 +558,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             </div>
             <button
               onClick={() => setShowReplyBox(false)}
-              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full text-[var(--text-secondary)] dark:text-[var(--text-muted)]"
+              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg text-[var(--text-secondary)] dark:text-[var(--text-muted)]"
               title="Close reply"
               aria-label="Close reply"
             >

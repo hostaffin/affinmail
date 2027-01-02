@@ -190,7 +190,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
           <div className="rounded-lg border border-[var(--border)] dark:border-[var(--border)] p-3 space-y-2 bg-[var(--canvas)] dark:bg-[var(--canvas)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">Incoming Mail (IMAP)</span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 993</span>
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 993</span>
             </div>
             <div className="text-xs space-y-1 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <div className="flex justify-between items-center">
@@ -228,7 +228,7 @@ export const ClientConfigSettings: React.FC<ClientConfigSettingsProps> = ({
           <div className="rounded-lg border border-[var(--border)] dark:border-[var(--border)] p-3 space-y-2 bg-[var(--canvas)] dark:bg-[var(--canvas)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text)] dark:text-[var(--text)]">Outgoing Mail (SMTP)</span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 465 / 587</span>
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-gmail-blue/10 text-gmail-blue dark:text-gmail-dark-blue-text font-bold">Port 465 / 587</span>
             </div>
             <div className="text-xs space-y-1 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
               <div className="flex justify-between items-center">

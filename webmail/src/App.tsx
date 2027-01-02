@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { formatBytes } from './lib/format';
 import { Columns2, X } from 'lucide-react';
 import { HeaderBar } from './components/HeaderBar';
 import { NavigationSidebar } from './components/NavigationSidebar';
@@ -105,12 +106,6 @@ function folderIdMap(list: JmapMailbox[]): Record<string, MailboxFolderId> {
 
 type AppView = 'mail' | 'calendar' | 'contacts' | 'settings' | 'import';
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-}
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -200,7 +195,14 @@ export const App: React.FC = () => {
 
   // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return (localStorage.getItem('affinmail_theme') as 'light' | 'dark') || 'light';
+    // Cookie first: cookies ignore the port, so the theme follows the
+    // user across webmail, Server Admin and Workspace Admin.
+    const cookie = document.cookie.match(/(?:^|; )affinmail_theme=(light|dark)/);
+    return (
+      (cookie?.[1] as 'light' | 'dark') ||
+      (localStorage.getItem('affinmail_theme') as 'light' | 'dark') ||
+      'light'
+    );
   });
 
   useEffect(() => {
@@ -211,6 +213,7 @@ export const App: React.FC = () => {
       document.documentElement.classList.remove('dark');
     }
     localStorage.setItem('affinmail_theme', theme);
+    document.cookie = `affinmail_theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
   }, [theme]);
 
   const toggleTheme = () => {

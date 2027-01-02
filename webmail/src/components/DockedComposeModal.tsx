@@ -576,7 +576,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
         <div className="flex items-center gap-1 shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
           <button
             onClick={() => setIsMinimized(!isMinimized)}
-            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
+            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors"
             title={isMinimized ? 'Expand' : 'Minimize'}
             aria-label={isMinimized ? 'Expand' : 'Minimize'}
           >
@@ -587,7 +587,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
               setIsMaximized(!isMaximized);
               setIsMinimized(false);
             }}
-            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors hidden sm:flex"
+            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors hidden sm:flex"
             title={isMaximized ? 'Restore' : 'Maximize'}
             aria-label={isMaximized ? 'Restore' : 'Maximize'}
           >
@@ -599,7 +599,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
           </button>
           <button
             onClick={handleClose}
-            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
+            className="p-1.5 h-10 w-10 min-h-10 sm:h-8 sm:w-8 sm:min-h-8 flex items-center justify-center hover:text-[var(--text)] dark:hover:text-[var(--text)] hover:bg-[var(--surface-muted)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors"
             title="Save & close" aria-label="Save & close"
           >
             <XIcon aria-hidden="true" className="w-4 h-4 stroke-[1.5]" />
@@ -858,7 +858,7 @@ export const DockedComposeModal: React.FC<DockedComposeModalProps> = ({
               onClick={() => {
                 setConfirmDiscard(true);
               }}
-              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-full transition-colors"
+              className="h-10 w-10 min-h-10 md:h-8 md:w-8 md:min-h-8 flex items-center justify-center shrink-0 text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--accent-soft)] dark:hover:bg-[var(--surface-muted)] rounded-lg transition-colors"
               title="Discard draft" aria-label="Discard draft"
             >
               <Trash2 className="w-4 h-4 stroke-[1.5]" />

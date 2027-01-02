@@ -485,7 +485,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onNotify }) => {
               <input
                 value={form.invitees}
                 onChange={(e) => setForm({ ...form, invitees: e.target.value })}
-                placeholder="bob@affinmail.local"
+                placeholder="bob@example.com"
                 className="mt-1 w-full h-9 px-3 rounded-lg border border-[var(--border)] dark:border-[var(--border)] bg-transparent text-sm text-[var(--text)] dark:text-[var(--text)] outline-none focus:border-[var(--primary)]"
               />
             </label>

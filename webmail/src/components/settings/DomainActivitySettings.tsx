@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/adminApi';
+import { formatBytes as fmtBytes } from '../../lib/format';
 
 interface DayStat {
   day: string;
@@ -44,12 +45,6 @@ interface DomainActivitySettingsProps {
   onNotify: (message: string, type?: 'error' | 'success' | 'info') => void;
 }
 
-function fmtBytes(bytes: number): string {
-  if (!bytes) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function dayLabel(day: string): string {
   // day is YYYY-MM-DD; render as e.g. "24 Nov" without timezone surprises.

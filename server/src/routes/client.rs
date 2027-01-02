@@ -1,7 +1,7 @@
 use crate::mail_imap;
 use crate::provision_db;
 use crate::state::AppState;
-use crate::types::{Alias, AppPassword, ErrorResponse, Mailbox, McpToken};
+use crate::types::{Alias, ErrorResponse, Mailbox};
 use axum::{
     extract::{Path, State},
     http::{header, HeaderMap, StatusCode},
@@ -45,29 +45,12 @@ pub struct CreateAliasPayload {
 }
 
 #[derive(Deserialize)]
-pub struct ForwardingPayload {
-    pub forward_to: Option<String>,
-    pub keep_copy: Option<bool>,
-}
-
-#[derive(Deserialize)]
 pub struct AutoresponderPayload {
     pub enabled: bool,
     pub subject: Option<String>,
     pub body: Option<String>,
     pub start_date: Option<String>,
     pub end_date: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub struct CreateAppPasswordPayload {
-    pub label: String,
-}
-
-#[derive(Deserialize)]
-pub struct CreateMcpTokenPayload {
-    pub name: String,
-    pub scopes: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -145,22 +128,53 @@ pub fn validate_password(
 
 // GET /api/v1/client/dashboard
 pub async fn client_dashboard(State(state): State<AppState>) -> impl IntoResponse {
+    // Storage comes from mail_users (the same source every panel reads):
+    // actual bytes in use, with allocated quota kept separate. The old
+    // in-memory sum reported rounded MB and drifted from the other panels.
+    if crate::provision_db::database_configured() {
+        if let Ok(client) = crate::provision_db::connect_db().await {
+            let _ = crate::provision_db::sync_mailbox_usage(&client).await;
+            if let Ok(row) = client
+                .query_one(
+                    "SELECT count(*)::bigint,
+                            coalesce(sum((case when quota_used_bytes > 0 then quota_used_bytes else quota_used_mb * 1048576 end)),0)::bigint,
+                            coalesce(sum(quota_mb),0)::bigint
+                     FROM mail_users",
+                    &[],
+                )
+                .await
+            {
+                let used_bytes: i64 = row.get(1);
+                let limit_mb: i64 = row.get(2);
+                return Json(json!({
+                    "status": "ok",
+                    "mailbox_count": row.get::<_, i64>(0),
+                    "storage_used_bytes": used_bytes,
+                    "storage_used_mb": used_bytes / 1_048_576,
+                    "storage_limit_bytes": limit_mb * 1_048_576,
+                    "storage_limit_mb": limit_mb,
+                    "emails_sent_today": null,
+                    "emails_received_today": null,
+                    "security_score_pct": null,
+                    "dns_verified": null
+                }));
+            }
+        }
+    }
     let mailboxes = state.mailboxes.read().unwrap();
-    let mbox_count = mailboxes.len();
-    let storage_used: i64 = mailboxes.values().map(|m| m.quota_used_mb).sum();
-    let storage_limit: i64 = mailboxes.values().map(|m| m.quota_limit_mb).sum();
-
-    // Note: emails_sent_today/emails_received_today require JMAP stats not available in
-    // in-memory state; billing panel should call webmail JMAP endpoint directly for live stats.
+    let storage_used_mb: i64 = mailboxes.values().map(|m| m.quota_used_mb).sum();
+    let storage_limit_mb: i64 = mailboxes.values().map(|m| m.quota_limit_mb).sum();
     Json(json!({
         "status": "ok",
-        "mailbox_count": mbox_count,
-        "storage_used_mb": storage_used,
-        "storage_limit_mb": storage_limit,
+        "mailbox_count": mailboxes.len(),
+        "storage_used_bytes": storage_used_mb * 1_048_576,
+        "storage_used_mb": storage_used_mb,
+        "storage_limit_bytes": storage_limit_mb * 1_048_576,
+        "storage_limit_mb": storage_limit_mb,
         "emails_sent_today": null,
         "emails_received_today": null,
-        "security_score_pct": 100,
-        "dns_verified": true
+        "security_score_pct": null,
+        "dns_verified": null
     }))
 }
 
@@ -350,6 +364,7 @@ pub async fn create_domain_mailbox(
         display_name: payload.display_name.unwrap_or_else(|| "User".to_string()),
         quota_limit_mb: payload.quota_mb.unwrap_or(5120),
         quota_used_mb: 0,
+        quota_used_bytes: 0,
         hourly_rate_limit: 200,
         is_active: true,
         is_suspended: false,
@@ -444,6 +459,25 @@ pub async fn delete_mailbox(
         };
         let db_id = id.strip_prefix("mb_").and_then(|s| s.parse::<i32>().ok());
         if let Some(did) = db_id {
+            // The workspace owner's mailbox cannot be deleted from the
+            // client surface; removing it would lock the owner out.
+            if let Ok(Some(mbox)) = crate::provision_db::get_mailbox(&client, did).await {
+                if let Some(domain_id) = mbox.domain_id {
+                    if let Some(owner) =
+                        crate::domain_panel::owner_email(&client, domain_id).await
+                    {
+                        if owner.eq_ignore_ascii_case(&mbox.email) {
+                            return Err((
+                                StatusCode::FORBIDDEN,
+                                Json(ErrorResponse::new(
+                                    403,
+                                    "The workspace owner mailbox cannot be deleted. Transfer ownership first, or ask a server admin.",
+                                )),
+                            ));
+                        }
+                    }
+                }
+            }
             match crate::provision_db::delete_mailbox(&client, did).await {
                 Ok(_) => {
                     return Ok(Json(json!({ "deleted": id })));
@@ -861,52 +895,7 @@ pub async fn delete_alias(
     }
 }
 
-// GET /api/v1/client/mailboxes/:id/forwarding
-pub async fn get_forwarding(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let mailboxes = state.mailboxes.read().unwrap();
-    match mailboxes.get(&id) {
-        Some(m) => Ok(Json(json!({
-            "forward_to": m.forward_to,
-            "keep_copy": m.forward_keep_copy
-        }))),
-        None => Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Mailbox not found")),
-        )),
-    }
-}
 
-// PUT /api/v1/client/mailboxes/:id/forwarding
-pub async fn update_forwarding(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Json(payload): Json<ForwardingPayload>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let mut mailboxes = state.mailboxes.write().unwrap();
-    let mbox = match mailboxes.get_mut(&id) {
-        Some(m) => m,
-        None => {
-            return Err((
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse::new(404, "Mailbox not found")),
-            ))
-        }
-    };
-
-    mbox.forward_to = payload.forward_to;
-    if let Some(keep) = payload.keep_copy {
-        mbox.forward_keep_copy = keep;
-    }
-
-    Ok(Json(json!({
-        "status": "success",
-        "forward_to": mbox.forward_to,
-        "keep_copy": mbox.forward_keep_copy
-    })))
-}
 
 // GET /api/v1/client/mailboxes/:id/autoresponder
 pub async fn get_autoresponder(
@@ -1219,145 +1208,12 @@ pub async fn client_mobileconfig(
     (headers, xml).into_response()
 }
 
-// POST /api/v1/client/mailboxes/:id/mcp/tokens
-pub async fn create_mcp_token(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Json(payload): Json<CreateMcpTokenPayload>,
-) -> impl IntoResponse {
-    let raw_token = format!("aff_mcp_{}", uuid::Uuid::new_v4().simple());
-    let token_id = format!("tid_{}", uuid::Uuid::new_v4().simple());
-    let scopes = payload.scopes.unwrap_or_else(|| vec!["mcp:read".to_string(), "mcp:write".to_string()]);
 
-    let token_entry = McpToken {
-        id: token_id.clone(),
-        mailbox_id: id,
-        token_hash: format!("sha256_{}", &raw_token[8..]),
-        token_prefix: "aff_mcp_".to_string(),
-        name: payload.name,
-        scopes,
-        created_at: chrono::Utc::now().to_rfc3339(),
-        expires_at: None,
-        last_used_at: None,
-    };
 
-    state.mcp_tokens.write().unwrap().insert(token_id, token_entry.clone());
 
-    (StatusCode::CREATED, Json(json!({
-        "token": raw_token,
-        "token_meta": token_entry
-    })))
-}
 
-// GET /api/v1/client/mailboxes/:id/mcp/tokens
-pub async fn list_mcp_tokens(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
-    let tokens = state.mcp_tokens.read().unwrap();
-    let list: Vec<McpToken> = tokens
-        .values()
-        .filter(|t| t.mailbox_id == id)
-        .cloned()
-        .collect();
-    Json(json!({ "tokens": list, "count": list.len() }))
-}
 
-// DELETE /api/v1/client/mailboxes/:id/mcp/tokens/:tid
-pub async fn revoke_mcp_token(
-    State(state): State<AppState>,
-    Path((id, tid)): Path<(String, String)>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let mut tokens = state.mcp_tokens.write().unwrap();
-    let owns = tokens
-        .get(&tid)
-        .map(|t| t.mailbox_id == id)
-        .unwrap_or(false);
-    if !owns {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "Token not found for this mailbox")),
-        ));
-    }
-    tokens.remove(&tid);
-    Ok(Json(json!({ "revoked": tid })))
-}
 
-// GET /api/v1/client/mailboxes/:id/mcp/activity
-pub async fn list_mcp_activity(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
-    let audit = state.mcp_audit.read().unwrap();
-    let list: Vec<crate::types::McpAuditEntry> = audit
-        .iter()
-        .filter(|e| e.mailbox_id == id)
-        .cloned()
-        .collect();
-    Json(json!({ "activity": list, "count": list.len() }))
-}
-
-// POST /api/v1/client/mailboxes/:id/app-passwords
-pub async fn create_app_password(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-    Json(payload): Json<CreateAppPasswordPayload>,
-) -> impl IntoResponse {
-    // Generate 16-char grouped app password: xxxx-xxxx-xxxx-xxxx
-    let u1 = uuid::Uuid::new_v4().simple().to_string();
-    let pwd = format!("{}-{}-{}-{}", &u1[0..4], &u1[4..8], &u1[8..12], &u1[12..16]);
-    let pid = format!("ap_{}", uuid::Uuid::new_v4().simple());
-
-    let entry = AppPassword {
-        id: pid.clone(),
-        mailbox_id: id,
-        label: payload.label,
-        password_hash: "bcrypt_hash_placeholder".to_string(),
-        created_at: chrono::Utc::now().to_rfc3339(),
-        last_used_at: None,
-    };
-
-    state.app_passwords.write().unwrap().insert(pid, entry.clone());
-
-    (StatusCode::CREATED, Json(json!({
-        "password": pwd,
-        "entry": entry
-    })))
-}
-
-// GET /api/v1/client/mailboxes/:id/app-passwords
-pub async fn list_app_passwords(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> impl IntoResponse {
-    let list = state.app_passwords.read().unwrap();
-    let res: Vec<AppPassword> = list
-        .values()
-        .filter(|p| p.mailbox_id == id)
-        .cloned()
-        .collect();
-    Json(json!({ "app_passwords": res, "count": res.len() }))
-}
-
-// DELETE /api/v1/client/mailboxes/:id/app-passwords/:pid
-pub async fn delete_app_password(
-    State(state): State<AppState>,
-    Path((id, pid)): Path<(String, String)>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let mut list = state.app_passwords.write().unwrap();
-    let owns = list
-        .get(&pid)
-        .map(|p| p.mailbox_id == id)
-        .unwrap_or(false);
-    if !owns {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse::new(404, "App password not found for this mailbox")),
-        ));
-    }
-    list.remove(&pid);
-    Ok(Json(json!({ "deleted": pid })))
-}
 
 /// Self-service domain activity: mail flow, delivery and reputation
 /// for the signed-in customer's own domain.
@@ -2859,66 +2715,5 @@ mod quarantine_tests {
         assert!(!admin_bearer_ok(&state, &headers));
     }
 
-    #[tokio::test]
-    async fn scoped_token_and_app_password_removal_rejects_foreign_mailbox() {
-        let state = AppState::new_for_tests();
-        state.mcp_tokens.write().unwrap().insert(
-            "tid_1".to_string(),
-            McpToken {
-                id: "tid_1".to_string(),
-                mailbox_id: "mb_owner".to_string(),
-                token_hash: "h".to_string(),
-                token_prefix: "aff_mcp_".to_string(),
-                name: "n".to_string(),
-                scopes: vec![],
-                created_at: String::new(),
-                expires_at: None,
-                last_used_at: None,
-            },
-        );
-        state.app_passwords.write().unwrap().insert(
-            "ap_1".to_string(),
-            AppPassword {
-                id: "ap_1".to_string(),
-                mailbox_id: "mb_owner".to_string(),
-                label: "l".to_string(),
-                password_hash: "h".to_string(),
-                created_at: String::new(),
-                last_used_at: None,
-            },
-        );
-
-        let res = revoke_mcp_token(
-            State(state.clone()),
-            Path(("mb_other".to_string(), "tid_1".to_string())),
-        )
-        .await;
-        assert!(matches!(res, Err((StatusCode::NOT_FOUND, _))));
-        assert!(state.mcp_tokens.read().unwrap().contains_key("tid_1"));
-
-        let res = delete_app_password(
-            State(state.clone()),
-            Path(("mb_other".to_string(), "ap_1".to_string())),
-        )
-        .await;
-        assert!(matches!(res, Err((StatusCode::NOT_FOUND, _))));
-        assert!(state.app_passwords.read().unwrap().contains_key("ap_1"));
-
-        let res = revoke_mcp_token(
-            State(state.clone()),
-            Path(("mb_owner".to_string(), "tid_1".to_string())),
-        )
-        .await;
-        assert!(res.is_ok());
-        assert!(!state.mcp_tokens.read().unwrap().contains_key("tid_1"));
-
-        let res = delete_app_password(
-            State(state.clone()),
-            Path(("mb_owner".to_string(), "ap_1".to_string())),
-        )
-        .await;
-        assert!(res.is_ok());
-        assert!(!state.app_passwords.read().unwrap().contains_key("ap_1"));
-    }
 }
 

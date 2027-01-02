@@ -64,6 +64,7 @@ import {
 } from './AuthSplit';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TablePager, usePagination } from '../lib/pagination';
+import { formatBytes as fmtBytes } from '../lib/format';
 import { useFocusTrap } from '../lib/useFocusTrap';
 import { storePasswordCredential } from '../lib/credentialStore';
 import { adminPathForTab, adminTabFromPath, cpsessFromPath } from '../lib/adminRoute';
@@ -263,12 +264,6 @@ interface IpPoolRow {
   warmupDay: number;
 }
 
-function fmtBytes(bytes: number): string {
-  if (!bytes || bytes < 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function pctOf(used: number, total: number): number {
   return total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
@@ -398,7 +393,7 @@ const LineChart: React.FC<{
       {gridVals.map((gv, i) => (
         <g key={i}>
           <line x1={PADL} x2={W - PADR} y1={y(gv)} y2={y(gv)} strokeWidth="1" className="stroke-[var(--border)] dark:stroke-[var(--border)]" />
-          <text x={PADL - 6} y={y(gv) + 3} textAnchor="end" className="fill-[var(--text-muted)] text-[7px]">
+          <text x={PADL - 6} y={y(gv) + 3} textAnchor="end" className="fill-[var(--text-muted)] text-[11px]">
             {formatY ? formatY(gv) : Math.round(gv)}
           </text>
         </g>
@@ -434,7 +429,7 @@ const LineChart: React.FC<{
                 x={x(i)}
                 y={H - 5}
                 textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}
-                className="fill-[var(--text-muted)] text-[7px]"
+                className="fill-[var(--text-muted)] text-[11px]"
               >
                 {lb}
               </text>
@@ -494,6 +489,13 @@ function last7Days(mailDaily: MailDay[]): MailDay[] {
     out.push(byDay.get(key) ?? { day: key, queued: 0, delivered: 0, failed: 0, deferred: 0, spam: 0, rate: null });
   }
   return out;
+}
+
+function localTimeLabel(ts: string): string {
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime())
+    ? ts.slice(11, 16)
+    : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 function dayLabel(day: string): string {
@@ -583,7 +585,7 @@ const AdminModal: React.FC<{
       >
         <div className="flex items-start justify-between gap-3 px-5 pt-5">
           <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold tracking-[-0.01em] break-words text-[var(--text)] dark:text-white">{title}</h3>
+            <h3 className="text-sm font-semibold tracking-[-0.01em] break-words text-[var(--text)] dark:text-white">{title}</h3>
             {description && <p className={`text-[13px] mt-1 break-words ${MUTED}`}>{description}</p>}
           </div>
           <button
@@ -818,6 +820,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [mailboxes, setMailboxes] = useState<MailboxRow[]>([]);
   const [mailboxFilter, setMailboxFilter] = useState('');
+  const [domainFilter, setDomainFilter] = useState('');
   const [ipPools, setIpPools] = useState<IpPoolRow[]>([]);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const [healthData, setHealthData] = useState<Health | null>(null);
@@ -2042,7 +2045,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const filteredForPager = mailboxFilter.trim()
     ? mailboxes.filter((mb) => mb.email.toLowerCase().includes(mailboxFilter.trim().toLowerCase()) || mb.domain.toLowerCase().includes(mailboxFilter.trim().toLowerCase()))
     : mailboxes;
-  const domainsPager = usePagination(domains);
+  const filteredDomains = domainFilter.trim()
+    ? domains.filter((d) => d.name.toLowerCase().includes(domainFilter.trim().toLowerCase()))
+    : domains;
+  const domainsPager = usePagination(filteredDomains, domainFilter);
   const mailboxesPager = usePagination(filteredForPager, mailboxFilter);
   const aliasesPager = usePagination(aliases);
   const apiKeysPager = usePagination(apiKeys);
@@ -2301,7 +2307,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-1" aria-label="Admin sections">
+      <nav className="am-sidebar-scroll flex-1 overflow-y-auto px-3 pb-4 pt-1" aria-label="Admin sections">
         {navGroups.map((group) => (
           <div key={group.label} className="mb-2">
             <p className="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
@@ -2429,7 +2435,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             >
               <Bell className="w-4 h-4" />
               {notifUnread > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--danger)] px-1 text-[9px] font-bold text-white tabular-nums">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--danger)] px-1 text-[11px] font-bold text-white tabular-nums">
                   {notifUnread}
                 </span>
               )}
@@ -2547,7 +2553,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {
                       label: t('navDomains'),
                       value: domains.length,
-                      sub: `${domains.filter((d) => d.dkimStatus === 'active').length} DKIM signed`,
+                      sub: `${domains.filter((d) => d.dkimStatus === 'active').length} with DKIM signing on`,
                       icon: <Globe className="w-3.5 h-3.5" />,
                     },
                     {
@@ -2557,9 +2563,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       icon: <Users className="w-3.5 h-3.5" />,
                     },
                     {
-                      label: 'Mailbox storage',
+                      label: 'Mailbox storage used',
                       value: storageUsed,
-                      sub: 'of allocated mailbox quota',
+                      sub: storage ? `of ${fmtBytes(storage.total_bytes)} allocated quota` : 'of allocated mailbox quota',
                       icon: <HardDrive className="w-3.5 h-3.5" />,
                     },
                     {
@@ -2606,7 +2612,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                       {[
                         { label: 'Memory', used: serverInfo.memory.usedBytes, total: serverInfo.memory.totalBytes },
-                        { label: 'Disk', used: serverInfo.disk.usedBytes, total: serverInfo.disk.totalBytes },
+                        { label: 'Server disk', used: serverInfo.disk.usedBytes, total: serverInfo.disk.totalBytes },
                       ].map((r) => {
                         const pct = r.total > 0 ? Math.min(100, Math.round((r.used / r.total) * 100)) : 0;
                         return (
@@ -2639,7 +2645,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   const totalFlow = days.reduce((a, d) => a + d.queued + d.delivered + d.failed, 0);
                   const rateDay = [...days].reverse().find((d) => d.rate !== null);
                   const queuePts = hist.queueSeries.map((p) => p.queue);
-                  const queueLabels = hist.queueSeries.map((p) => p.ts.slice(11, 16));
+                  const queueLabels = hist.queueSeries.map((p) => localTimeLabel(p.ts));
                   const svcNames = ['Mail stack', 'PostgreSQL', 'Redis'];
                   return (
                     <>
@@ -2647,6 +2653,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <SectionTitle inset>Mail flow — last 7 days</SectionTitle>
+                            <p className={`mt-1 text-[12px] ${MUTED}`}>Days are Asia/Dhaka time (UTC+6)</p>
                             <div className="mt-2">
                               <ChartLegend
                                 items={[
@@ -2687,7 +2694,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="grid gap-4 xl:grid-cols-2">
                         <div className={`${PANEL} p-5`}>
                           <SectionTitle inset>Delivery rate</SectionTitle>
-                          <p className={`mt-1 text-[12px] ${MUTED}`}>Delivered ÷ (delivered + failed), per day</p>
+                          <p className={`mt-1 text-[12px] ${MUTED}`}>Delivered ÷ (delivered + failed), per day · Asia/Dhaka time (UTC+6)</p>
                           <div className="mt-3">
                             {days.some((d) => d.rate !== null) ? (
                               <LineChart
@@ -2706,7 +2713,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className={`${PANEL} p-5`}>
                           <SectionTitle inset>IP reputation</SectionTitle>
                           <p className={`mt-1 text-[12px] ${MUTED}`}>
-                            Average pool score from DNSBL checks (Spamhaus, SpamCop, Barracuda), sampled every 5 minutes
+                            Average pool score from blocklist checks, sampled every 5 minutes
                           </p>
                           <div className="mt-3">
                             {hist.repSeries.length > 1 ? (
@@ -2714,7 +2721,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 height={120}
                                 yMax={100}
                                 formatY={(v) => `${Math.round(v)}`}
-                                xLabels={hist.repSeries.map((p) => p.ts.slice(11, 16))}
+                                xLabels={hist.repSeries.map((p) => dayLabel(p.ts))}
                                 series={[{ label: 'Reputation', color: 'var(--accent)', points: hist.repSeries.map((p) => p.score), area: true }]}
                               />
                             ) : (
@@ -2745,6 +2752,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="grid gap-4 xl:grid-cols-2">
                         <div className={`${PANEL} p-5`}>
                           <SectionTitle inset>Mail queue — last 24 hours</SectionTitle>
+                          <p className={`mt-1 text-[12px] ${MUTED}`}>Times in your local time</p>
                           <div className="mt-3">
                             {queuePts.length > 1 ? (
                               <LineChart
@@ -2762,12 +2770,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                         <div className={`${PANEL} p-5`}>
                           <SectionTitle inset>Service status — last 24 hours</SectionTitle>
+                          <p className={`mt-1 text-[12px] ${MUTED}`}>Times in your local time</p>
                           <div className="mt-3">
                             <LineChart
                               height={120}
                               yMax={100}
                               formatY={(v) => `${Math.round(v)}%`}
-                              xLabels={hist.queueSeries.slice(-48).map((p) => p.ts.slice(11, 16))}
+                              xLabels={hist.queueSeries.slice(-48).map((p) => localTimeLabel(p.ts))}
                               series={svcNames.map((name, si) => ({
                                 label: name,
                                 color: [
@@ -2921,8 +2930,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex items-baseline justify-between gap-2 text-[13px]">
                             <span className="font-medium text-[var(--text)] dark:text-[var(--text)]">Disk</span>
                             <span className={`${MUTED} tabular-nums`}>
-                              {fmtBytes(stats.server.diskTotal - stats.server.diskFree)} used ·{' '}
-                              {fmtBytes(stats.server.diskFree)} free of {fmtBytes(stats.server.diskTotal)}
+                              {serverInfo
+                                ? `${fmtBytes(serverInfo.disk.usedBytes)} used · ${fmtBytes(Math.max(0, serverInfo.disk.totalBytes - serverInfo.disk.usedBytes))} free of ${fmtBytes(serverInfo.disk.totalBytes)}`
+                                : `${fmtBytes(stats.server.diskTotal - stats.server.diskFree)} used · ${fmtBytes(stats.server.diskFree)} free of ${fmtBytes(stats.server.diskTotal)}`}
                             </span>
                           </div>
                         </div>
@@ -3080,7 +3090,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 />
 
                 <div className={`${PANEL} overflow-hidden`}>
-                  <SectionTitle actions={<span className={`text-[13px] tabular-nums ${MUTED}`}>{domains.length} domains</span>}>
+                  <SectionTitle
+                    actions={
+                      <span className="flex items-center gap-3">
+                        <span className={`hidden text-[13px] tabular-nums sm:inline ${MUTED}`}>
+                          {filteredDomains.length} of {domains.length} domains
+                        </span>
+                        <span className="relative">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                          <input
+                            type="search"
+                            value={domainFilter}
+                            onChange={(e) => setDomainFilter(e.target.value)}
+                            placeholder="Search domains"
+                            aria-label="Search domains"
+                            className={`${INPUT} h-9 w-40 pl-9 sm:w-56`}
+                          />
+                        </span>
+                      </span>
+                    }
+                  >
                     Domains
                   </SectionTitle>
                   <div>
@@ -3089,9 +3118,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <tr>
                           <th className={TH}>Domain</th>
                           <th className={`${TH} hidden sm:table-cell`}>Mailboxes</th>
-                          <th className={`${TH} hidden lg:table-cell`}>Disk used / limit</th>
+                          <th className={`${TH} hidden lg:table-cell`}>Storage used / allocated</th>
                           <th className={`${TH} hidden md:table-cell`}>Outbound IP</th>
-                          <th className={TH}>DKIM</th>
+                          <th className={TH}>DKIM signing</th>
                           <th className={`${TH} text-right`}>Actions</th>
                         </tr>
                       </thead>
@@ -3118,9 +3147,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </td>
                             <td className={TD}>
                               {dom.dkimStatus === 'active' ? (
-                                <span className={BADGE_OK}>Signed</span>
+                                <span className={BADGE_OK} title="Outgoing mail is DKIM-signed. Receivers verify it once the DNS TXT record is published.">Signing on</span>
                               ) : (
-                                <span className={BADGE_WARN}>Missing</span>
+                                <span className={BADGE_WARN} title="No DKIM signing key for this domain yet.">No key</span>
                               )}
                             </td>
                             <td className={T.actions}>
@@ -3135,7 +3164,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </button>
                                 <button
                                   onClick={() => setSelectedDnsDomain(dom.name)}
-                                  className={btn('ghost', 'xs')}
+                                  className={btn('outline', 'xs')}
                                 >
                                   Deliverability
                                 </button>
@@ -3145,7 +3174,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       .then(() => setShowAssignModal({ domain: dom.name, ip: '' }))
                                       .catch(fail);
                                   }}
-                                  className={`${btn('ghost', 'xs')} hidden sm:inline-flex`}
+                                  className={`${btn('outline', 'xs')} hidden sm:inline-flex`}
                                 >
                                   Assign IP
                                 </button>
@@ -3691,7 +3720,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       type="text"
                       value={trackQuery}
                       onChange={(e) => setTrackQuery(e.target.value)}
-                      placeholder="e.g. alice@affinmail.local"
+                      placeholder="e.g. alice@example.com"
                       aria-label="Delivery search query"
                       className={`${INPUT} font-mono sm:flex-1`}
                     />
@@ -4405,7 +4434,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <p className="truncate text-[15px] font-semibold text-[var(--text)] dark:text-white">
+                              <p className="truncate text-sm font-semibold text-[var(--text)] dark:text-white">
                                 {n.hostname}
                               </p>
                               {n.isLocal ? (
@@ -4465,7 +4494,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </div>
                           </>
                         ) : (
-                          <p className={`mt-4 rounded-[10px] bg-[var(--warning-soft)] px-3.5 py-3 text-[13px] text-[var(--warning-text)] dark:bg-[var(--warning-text)]/10 dark:text-[var(--warning)]`}>
+                          <p className={`mt-4 rounded-xl bg-[var(--warning-soft)] px-3.5 py-3 text-[13px] text-[var(--warning-text)] dark:bg-[var(--warning-text)]/10 dark:text-[var(--warning)]`}>
                             Health unknown — remote monitoring needs an SSH key or agent on this node,
                             which is not configured in this build.
                           </p>
@@ -4865,7 +4894,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               ) : k.dnsStatus === 'mismatch' ? (
                                 <span className={BADGE_BAD}>Mismatch</span>
                               ) : k.dnsStatus === 'missing' ? (
-                                <span className={BADGE_WARN}>Missing</span>
+                                <span className={BADGE_WARN}>Not published</span>
                               ) : (
                                 <span className={BADGE_NEUTRAL}>Unknown</span>
                               )}
@@ -4912,6 +4941,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                     {secMsg && <span className="text-[12px] text-[var(--text-muted)]">{secMsg}</span>}
                   </div>
+                  <p className="px-5 py-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                    Signing on means outgoing mail is signed with the key. Receivers can
+                    verify it only after the DNS TXT record is published — that is the
+                    DNS status column. Keys are listed per selector, so there can be
+                    more keys than domains.
+                  </p>
                   {secDkim?.note && (
                     <p className="border-t border-[var(--border)] px-5 py-3 text-[12px] leading-relaxed text-[var(--text-muted)]">
                       {secDkim.note}
@@ -5047,7 +5082,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {(secCerts?.certificates ?? []).map((c, i) => (
                         <div
                           key={`${c.listener}-${i}`}
-                          className="rounded-[10px] border border-[var(--border)] px-3.5 py-3"
+                          className="rounded-xl border border-[var(--border)] px-3.5 py-3"
                         >
                           <p className={`${CODE} text-[12px] font-medium ${T.primary}`}>
                             {c.listener}
@@ -5098,10 +5133,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           Spam: {String(secSpam?.spamCount ?? '—')} · Rejected: {String(secSpam?.rejected ?? '—')}
                         </span>
                         <span className={BADGE_NEUTRAL}>
-                          DNSBL checks: {String(secSpam?.dnsblCount ?? '—')}
+                          Blocklist checks: {String(secSpam?.dnsblCount ?? '—')}
                         </span>
                         <span className={BADGE_NEUTRAL}>
-                          Rspamd modules: {String(secSpam?.ruleCount ?? '—')}
+                          Spam filter rules: {String(secSpam?.ruleCount ?? '—')}
                         </span>
                         <span className={BADGE_NEUTRAL}>
                           Blocked IPs: {String(secBrute?.blockedIps ?? '—')}
@@ -5123,7 +5158,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ))}
                       </div>
                       {secSpam?.spamassassin && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border)] px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] px-4 py-3">
                           <div className="min-w-0">
                             <p className={`text-[13px] font-medium ${T.primary}`}>SpamAssassin</p>
                             <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
@@ -5154,22 +5189,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {secArc?.note && (
                         <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">{secArc.note}</p>
                       )}
-                      <details>
-                        <summary className="cursor-pointer text-[12px] font-medium text-[#175CD3]">
-                          Raw Rspamd / fail2ban / ARC settings
-                        </summary>
-                        <pre className="mt-2 max-h-[300px] overflow-y-auto rounded-[8px] bg-[var(--surface-muted)] p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
-                          {JSON.stringify(
-                            {
-                              spam: secSpam?.settings ?? null,
-                              security: secBrute?.settings ?? null,
-                              arc: secArc?.settings ?? null,
-                            },
-                            null,
-                            2,
-                          )}
-                        </pre>
-                      </details>
+                      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-xl border border-[var(--border)] px-4 py-3 text-[13px] sm:grid-cols-2">
+                        {[
+                          ['Spam filtering', secSpam?.live ? 'Live' : 'Unreachable'],
+                          ['SpamAssassin', secSpam?.spamassassin?.running ? 'Running' : secSpam?.spamassassin?.installed ? 'Not running' : 'Not installed'],
+                          ['Brute-force protection', secBrute?.settings?.mailJailConfigured ? 'Mail jail on' : 'No mail jail'],
+                          ['ARC verification', 'Active'],
+                          ['ARC signing', secArc?.settings?.signingConfigured ? 'On (selector arc)' : 'Not configured'],
+                          ['Blocked IPs', String(secBrute?.blockedIps ?? '—')],
+                        ].map(([label, value]) => (
+                          <div key={label} className="flex items-baseline justify-between gap-3">
+                            <dt className={MUTED}>{label}</dt>
+                            <dd className="font-medium text-[var(--text)]">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                   </div>
                 </div>
@@ -5859,7 +5893,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 autoFocus
               />
             </div>
-            <div className="rounded-[10px] bg-[var(--canvas)] px-3.5 py-3 text-[12px] dark:bg-[var(--surface)]/5">
+            <div className="rounded-xl bg-[var(--canvas)] px-3.5 py-3 text-[12px] dark:bg-[var(--surface)]/5">
               <p className={MUTED}>
                 Stored PTR: <span className={`${CODE} text-[var(--text)] dark:text-[var(--text)]`}>{rdnsEdit.info.rdns || '—'}</span>
               </p>
@@ -5932,7 +5966,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             ) : chk.published ? (
                               <span className={BADGE_OK}>Published</span>
                             ) : (
-                              <span className={BADGE_BAD}>Missing</span>
+                              <span className={BADGE_BAD}>Not published</span>
                             )}
                           </td>
                           <td className={T.cell}>

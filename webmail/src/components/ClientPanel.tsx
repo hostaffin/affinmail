@@ -24,6 +24,7 @@ import {
 import { apiFetch, listDomains, type Domain } from '../lib/adminApi';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TablePager, usePagination } from '../lib/pagination';
+import { formatBytes as fmtBytes, formatMb as fmtMb } from '../lib/format';
 
 /* ------------------------------------------------------------------ */
 /* Types mirroring server/src/routes/client.rs (flat JSON, snake_case) */
@@ -36,6 +37,7 @@ interface ClientMailbox {
   domain_name?: string;
   quota_limit_mb?: number;
   quota_used_mb?: number;
+  quota_used_bytes?: number;
   is_active?: boolean;
   is_suspended?: boolean;
   totp_enabled?: boolean;
@@ -148,18 +150,7 @@ function errMsg(e: unknown): string {
   return !m || m === '[object Object]' ? 'The server rejected the request' : m;
 }
 
-function fmtMb(mb?: number | null): string {
-  if (mb === null || mb === undefined) return '—';
-  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
-  return `${mb} MB`;
-}
 
-function fmtBytes(bytes?: number | null): string {
-  if (!bytes) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function fmtWhen(iso?: string | null): string {
   if (!iso) return '—';
@@ -278,6 +269,8 @@ interface DashboardData {
   mailbox_limit?: number | null;
   storage_used_mb?: number | null;
   storage_limit_mb?: number | null;
+  storage_used_bytes?: number | null;
+  storage_limit_bytes?: number | null;
   emails_sent_today?: number | null;
   daily_limit?: number | null;
   security_score_pct?: number | null;
@@ -315,7 +308,7 @@ function KpiCard({
         </span>
         <div className="min-w-0">
           <div className={label}>{lbl}</div>
-          <div className="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums text-[var(--text)] dark:text-[var(--text)]">
+          <div className="mt-0.5 text-2xl font-semibold leading-8 tabular-nums text-[var(--text)] dark:text-[var(--text)]">
             {value}
           </div>
           {sub && <div className="mt-0.5 text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">{sub}</div>}
@@ -393,9 +386,9 @@ const DashboardSection: React.FC<{
     };
   }, [primary]);
 
-  const used = data?.storage_used_mb ?? 0;
-  const limit = data?.storage_limit_mb ?? 0;
-  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const usedBytes = data?.storage_used_bytes ?? (data?.storage_used_mb ?? 0) * 1024 * 1024;
+  const limitBytes = data?.storage_limit_bytes ?? (data?.storage_limit_mb ?? 0) * 1024 * 1024;
+  const pct = limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0;
   const maxActivity = Math.max(1, ...activity.map((d) => Math.max(d.sent || 0, d.received || 0)));
   const dayLabel = (iso: string) => {
     const d = new Date(iso);
@@ -442,22 +435,29 @@ const DashboardSection: React.FC<{
               tint="bg-[var(--success-soft)] dark:bg-[var(--success-soft)]"
               iconColor="text-[var(--success-text)] dark:text-[var(--success)]"
               label="Storage used"
-              value={fmtMb(data?.storage_used_mb)}
-              sub={`of ${fmtMb(data?.storage_limit_mb)} total`}
+              value={fmtBytes(usedBytes)}
+              sub={`of ${fmtBytes(limitBytes)} allocated`}
             >
               <div className="mt-3 flex items-center gap-2">
                 <div className="h-2 flex-1 rounded-full bg-[var(--surface-muted)] dark:bg-[var(--surface)]/10">
                   <div
                     className="h-2 rounded-full bg-[var(--primary)]"
-                    style={{ width: `${pct}%` }}
+                    style={{ width: `${usedBytes > 0 ? Math.max(pct, 2) : 0}%` }}
                     role="progressbar"
-                    aria-valuenow={pct}
+                    aria-valuenow={Math.round(pct)}
                     aria-valuemin={0}
                     aria-valuemax={100}
                   />
                 </div>
-                <span className="text-xs font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)]">{pct}%</span>
+                <span className="text-xs font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)]">{pct.toFixed(pct > 0 && pct < 1 ? 2 : 0)}%</span>
               </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('mailboxes')}
+                className="mt-2 text-[13px] font-medium text-[var(--accent)] hover:underline"
+              >
+                View mailbox usage
+              </button>
             </KpiCard>
             <KpiCard
               icon={Send}
@@ -587,6 +587,14 @@ const MailboxSection: React.FC<{
   const [quotaMb, setQuotaMb] = useState('5120');
   const [resetId, setResetId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const generatePassword = () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#$%';
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+  };
   const [confirmDelete, setConfirmDelete] = useState<ClientMailbox | null>(null);
 
   useEffect(() => {
@@ -694,7 +702,8 @@ const MailboxSection: React.FC<{
         <div>
           <h3 className="text-xl font-semibold tracking-tight text-[var(--text)] dark:text-[var(--text)]">Mailboxes</h3>
           <p className="mt-1 text-[13px] text-[var(--text-muted)] dark:text-[var(--text-muted)]">
-            Create, edit and remove mailboxes on your domains.
+            Create, edit and remove mailboxes on your domains. The workspace
+            owner mailbox cannot be deleted here, so the owner is never locked out.
           </p>
         </div>
         <DomainSelect domains={domains} value={domain} onChange={setDomain} />
@@ -727,13 +736,25 @@ const MailboxSection: React.FC<{
           {!editing && (
             <label className="form-control" htmlFor="mb-password">
               <span className="label-text text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">Password</span>
-              <input id="mb-password" name="mb-password"
-                type="password"
-                className={inputCls}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Must satisfy the domain policy"
-              />
+              <span className="flex gap-2">
+                <input id="mb-password" name="mb-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className={inputCls}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Must satisfy the domain policy"
+                />
+                <button type="button" className={btnGhost} onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+                <button
+                  type="button"
+                  className={btnGhost}
+                  onClick={() => { setPassword(generatePassword()); setShowPassword(true); }}
+                >
+                  Generate
+                </button>
+              </span>
             </label>
           )}
           <label className="form-control" htmlFor="mb-quota">
@@ -760,7 +781,7 @@ const MailboxSection: React.FC<{
             <tr className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-muted)]">
               <th>Address</th>
               <th className="hidden sm:table-cell">Display name</th>
-              <th className="hidden sm:table-cell">Quota used</th>
+              <th className="hidden sm:table-cell">Storage used / allocated</th>
               <th className="hidden sm:table-cell">Status</th>
               <th className="hidden sm:table-cell">2FA</th>
               <th className="text-right">Actions</th>
@@ -787,7 +808,9 @@ const MailboxSection: React.FC<{
                   <td className="text-[13px] text-[var(--text)] dark:text-[var(--text)] break-all">{m.email}</td>
                   <td className="hidden sm:table-cell break-all">{m.display_name || '—'}</td>
                   <td className="hidden sm:table-cell tabular-nums">
-                    {fmtMb(m.quota_used_mb)} / {fmtMb(m.quota_limit_mb)}
+                    {fmtBytes(m.quota_used_bytes ?? (m.quota_used_mb ?? 0) * 1024 * 1024)} used
+                    {' / '}
+                    {fmtMb(m.quota_limit_mb)} allocated
                   </td>
                   <td className="hidden sm:table-cell">
                     {m.is_suspended ? (
@@ -826,13 +849,23 @@ const MailboxSection: React.FC<{
                       <div className="flex flex-wrap items-center gap-2 py-1">
                         <span className="min-w-0 text-xs break-all text-[var(--text-secondary)] dark:text-[var(--text-muted)]">New password for {m.email}:</span>
                         <input
-                          type="password"
+                          type={showNewPassword ? 'text' : 'password'}
                           aria-label={`New password for ${m.email}`}
                           className={`${inputCls} max-w-xs`}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Must satisfy the domain policy"
                         />
+                        <button type="button" className={btnGhost} onClick={() => setShowNewPassword(!showNewPassword)}>
+                          {showNewPassword ? 'Hide' : 'Show'}
+                        </button>
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() => { setNewPassword(generatePassword()); setShowNewPassword(true); }}
+                        >
+                          Generate
+                        </button>
                         <button onClick={() => void doResetPassword(m)} disabled={busy} className={btnPrimary}>
                           <Check aria-hidden="true" className="w-3.5 h-3.5 stroke-[1.5]" />
                           Save password
@@ -2318,11 +2351,11 @@ export const ClientPanel: React.FC<ClientPanelProps> = ({ userEmail, onNotify, o
             <Globe aria-hidden="true" className="h-5 w-5 stroke-[1.5] text-[var(--primary-text)]" />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold leading-5">Workspace Admin</div>
+            <div className="truncate text-sm font-semibold leading-5">Workspace Admin</div>
             <div className="text-[11px] leading-4 text-[var(--primary-text)]/50">AffinMail self-service</div>
           </div>
         </div>
-        <div className="mt-6 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--primary-text)]/40">
+        <div className="mt-6 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--primary-text)]/40">
           Manage
         </div>
         <div className="mt-2 flex flex-col gap-1">

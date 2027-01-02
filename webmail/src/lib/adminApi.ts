@@ -259,10 +259,51 @@ export const deleteDomain = (domain: string) =>
 export const getDomainDns = (domain: string) =>
   apiFetch<DnsResult>(`/domains/${encodeURIComponent(domain)}/dns`);
 
-export const listMailboxes = (domain?: string) =>
-  apiFetch<{ mailboxes: Mailbox[]; count: number }>(
+/**
+ * Normalize a backend mailbox row (snake_case: domain_name,
+ * quota_limit_mb, quota_used_bytes/quota_used_mb, is_active) onto the
+ * camelCase Mailbox contract. Without this the panels read undefined
+ * fields and storage showed a false 0 B.
+ */
+export function normalizeMailbox(raw: Record<string, unknown>): Mailbox {
+  const num = (v: unknown): number => {
+    const n = typeof v === 'string' ? Number(v) : (v as number);
+    return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+  };
+  const email = (raw.email as string) ?? '';
+  const usedBytes =
+    raw.quota_used_bytes != null || raw.quotaUsedBytes != null
+      ? num(raw.quota_used_bytes ?? raw.quotaUsedBytes)
+      : num(raw.quota_used_mb ?? raw.quotaUsedMb) * 1024 * 1024;
+  return {
+    id: (raw.id as string) ?? email,
+    email,
+    displayName: (raw.display_name as string) ?? (raw.displayName as string) ?? '',
+    quotaLimitMb: num(raw.quota_limit_mb ?? raw.quotaLimitMb),
+    quotaUsedBytes: usedBytes,
+    hourlyRateLimit: num(raw.hourly_rate_limit ?? raw.hourlyRateLimit),
+    outboundRoute: (raw.outbound_route as string) ?? (raw.outboundRoute as string) ?? 'direct',
+    status:
+      (raw.status as string) ??
+      (raw.is_suspended ? 'suspended' : raw.is_active === false ? 'disabled' : 'active'),
+    domain:
+      (raw.domain_name as string) ??
+      (raw.domain as string) ??
+      (email.includes('@') ? email.split('@')[1] : null),
+    stalwartAccountId: (raw.stalwart_account_id as string) ?? null,
+    createdAt: (raw.created_at as string) ?? (raw.createdAt as string) ?? '',
+  };
+}
+
+export const listMailboxes = async (
+  domain?: string
+): Promise<{ mailboxes: Mailbox[]; count: number }> => {
+  const r = await apiFetch<{ mailboxes?: Record<string, unknown>[]; count?: number }>(
     domain ? `/mailboxes?domain=${encodeURIComponent(domain)}` : '/mailboxes'
   );
+  const mailboxes = Array.isArray(r?.mailboxes) ? r.mailboxes.map(normalizeMailbox) : [];
+  return { mailboxes, count: r?.count ?? mailboxes.length };
+};
 
 export const createMailbox = (body: {
   email: string;

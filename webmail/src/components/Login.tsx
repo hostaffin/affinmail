@@ -78,7 +78,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
               aria-describedby={error ? 'webmail-login-error' : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@affinmail.local"
+              placeholder="you@example.com"
               className={authInputClass}
             />
           </div>

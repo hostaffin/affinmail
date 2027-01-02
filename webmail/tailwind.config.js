@@ -26,6 +26,32 @@ export default {
           },
         },
       },
+      // One type scale for all three panels (docs/DESIGN.md section 2):
+      // 11/12/13/14/16/20/24 only. lg/xl/2xl/3xl are pinned to the scale
+      // so a stray class cannot introduce 18px or 30px.
+      fontSize: {
+        xs: ['12px', { lineHeight: '1.45' }],
+        sm: ['14px', { lineHeight: '1.55' }],
+        base: ['16px', { lineHeight: '1.5' }],
+        lg: ['16px', { lineHeight: '1.5' }],
+        xl: ['20px', { lineHeight: '1.3' }],
+        '2xl': ['24px', { lineHeight: '1.25' }],
+        '3xl': ['24px', { lineHeight: '1.25' }],
+      },
+      // One radius scale (docs/DESIGN.md section 3): badge/chip 6,
+      // input/button/nav 8, card/modal 12. `full` stays for avatars,
+      // status dots, progress bars and the compose FAB only.
+      borderRadius: {
+        none: '0',
+        sm: '4px',
+        DEFAULT: '6px',
+        md: '6px',
+        lg: '8px',
+        xl: '12px',
+        '2xl': '12px',
+        '3xl': '12px',
+        full: '9999px',
+      },
       fontFamily: {
         sans: [
           '-apple-system',
@@ -66,6 +92,10 @@ export default {
           "success": "#065F46",
           "warning": "#92400E",
           "error": "#DC2626",
+          "--rounded-box": "12px",
+          "--rounded-btn": "8px",
+          "--rounded-badge": "6px",
+          "--tab-radius": "8px",
         },
         dark: {
           "primary": "#FAFAFA",
@@ -81,6 +111,10 @@ export default {
           "success": "#81C995",
           "warning": "#FDD663",
           "error": "#F28B82",
+          "--rounded-box": "12px",
+          "--rounded-btn": "8px",
+          "--rounded-badge": "6px",
+          "--tab-radius": "8px",
         },
       },
     ],

@@ -546,11 +546,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onNotify, userEmail,
           </form>
         )}
 
-        {section === 'forwarding' && <ForwardingSettings onNotify={onNotify} />}
+        {section === 'forwarding' && <ForwardingSettings userEmail={userEmail} onNotify={onNotify} />}
 
         {section === 'spam' && <SpamSettings userEmail={userEmail} onNotify={onNotify} />}
 
-        {section === 'app_passwords' && <AppPasswordsSettings onNotify={onNotify} />}
+        {section === 'app_passwords' && <AppPasswordsSettings userEmail={userEmail} onNotify={onNotify} />}
 
         {section === 'client_setup' && <ClientConfigSettings userEmail={userEmail} onNotify={onNotify} />}
 

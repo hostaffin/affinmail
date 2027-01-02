@@ -10,7 +10,7 @@
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="apple-touch-icon" href="/favicon.png?v=4">
 <meta name="theme-color" content="#18181B">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('affinmail_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
+<script>try{var m=document.cookie.match(/(?:^|; )affinmail_theme=(light|dark)/);document.documentElement.dataset.theme=(m&&m[1])||localStorage.getItem('affinmail_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <style>
 :root{
   --ink:var(--text); --ink-soft:var(--text-secondary); --muted:var(--text-secondary); --muted-2:var(--text-muted);
@@ -78,13 +78,13 @@ button,input{font:inherit;color:inherit}
 .login .brand{display:flex;align-items:center;gap:12px}
 .brand-logo{width:34px;height:34px;flex:none;display:block;user-select:none}
 .brand-name{font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--text);line-height:1.3}
-.brand-sub{font-size:11.5px;font-weight:500;color:var(--text-muted);line-height:1.4}
+.brand-sub{font-size:12px;font-weight:500;color:var(--text-muted);line-height:1.4}
 .login-center{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 0}
 .login-card{width:min(360px,100%)}
-.login h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0;font-weight:600;color:var(--text)}
+.login h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin:0;font-weight:600;color:var(--text)}
 .login .lead{margin:6px 0 32px;color:var(--text-secondary);font-size:13px;line-height:1.5}
 .login .field{margin-bottom:16px}
-.login label{display:block;font-size:11.5px;font-weight:500;line-height:1.4;color:var(--text);margin-bottom:6px;cursor:pointer}
+.login label{display:block;font-size:12px;font-weight:500;line-height:1.4;color:var(--text);margin-bottom:6px;cursor:pointer}
 .login .field-wrap{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;background:var(--surface);
   border:1px solid var(--border);border-radius:8px;transition:border-color .15s,box-shadow .15s}
 .login :focus,.login :focus-visible{outline:none!important}
@@ -126,11 +126,11 @@ button,input{font:inherit;color:inherit}
 .login-rings .r3{width:240px;height:240px;border-color:var(--brand-pane-border)}
 .login-pills{position:relative;display:flex;gap:12px;flex-wrap:wrap}
 .login-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--brand-pane-border);
-  border-radius:999px;padding:8px 12px;font-size:12px;font-weight:500;line-height:1;color:var(--brand-text)}
+  border-radius:6px;padding:8px 12px;font-size:12px;font-weight:500;line-height:1;color:var(--brand-text)}
 .login-pill.dim{color:var(--brand-text-dim)}
 .login-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--success)}
 .login-quote{position:relative;max-width:480px;margin:0}
-.login-quote blockquote{margin:0;font-size:26px;line-height:1.35;color:#fff}
+.login-quote blockquote{margin:0;font-size:24px;line-height:1.35;color:#fff}
 .login-quote figcaption{margin-top:24px;display:flex;align-items:center;gap:12px}
 .login-avatar{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;
   border:1px solid var(--brand-pane-border);background:var(--brand-surface);font-size:12px;font-weight:600;color:var(--brand-text)}
@@ -156,7 +156,7 @@ input::placeholder{color:var(--muted-2)}
 input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--focus-ring)}
 
 /* ---------- buttons: square, flat ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13.5px;font-weight:500;
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:500;
   height:36px;padding:0 14px;border-radius:6px;border:1px solid transparent;cursor:pointer;white-space:nowrap;
   transition:background-color var(--motion-fast) var(--ease-out),border-color var(--motion-fast) var(--ease-out),color var(--motion-fast) var(--ease-out),transform var(--motion-fast) var(--ease-out);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .btn:active:not(:disabled),.nav-item:active,.menu-btn:active{transform:scale(.98)}
@@ -180,7 +180,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0
 
 /* ---------- impersonation banner (admin SSO) ---------- */
 .sso-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:8px 26px;background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--warn);font-size:12.5px}
+  padding:8px 26px;background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--warn);font-size:13px}
 .sso-banner .sso-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sso-banner button{flex:none}
 .cell-actions .btn+.btn{margin-left:6px}
@@ -215,7 +215,7 @@ input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0
 .topbar .sub{font-size:13px;color:var(--muted);margin:2px 0 0}
 .topbar-sp{flex:1}
 .domain-chip{display:inline-flex;align-items:center;gap:7px;padding:2px 0;
-  color:var(--ink-soft);font-family:var(--mono);font-size:12.5px;max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  color:var(--ink-soft);font-family:var(--mono);font-size:13px;max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .domain-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
 
 .views{width:100%;max-width:1120px;margin:0 auto;padding:24px 32px 64px;animation:rise var(--motion-base) var(--ease-out) both}
@@ -294,7 +294,7 @@ tbody tr:last-child td{border-bottom:none}
 .reveal strong{display:block;font-size:11px;color:var(--ink-soft);margin-bottom:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .reveal-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 code.key{flex:1;min-width:0;flex-basis:min(200px,100%);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;
-  font-family:var(--mono);font-size:12.5px;word-break:break-all;color:var(--ink);overflow-wrap:anywhere}
+  font-family:var(--mono);font-size:13px;word-break:break-all;color:var(--ink);overflow-wrap:anywhere}
 .dkim-lbl{flex:none;width:44px;font-size:11px;font-weight:600;color:var(--ink-soft);letter-spacing:.08em;text-transform:uppercase}
 
 /* dialog */
@@ -353,14 +353,14 @@ body{overflow-x:hidden}
   .stat:first-child{border-top:0}
   .stat{padding:16px}
   .hero{padding:0 0 16px}
-  .hero-domain{font-size:22px}
+  .hero-domain{font-size:20px}
   .hero-owner{text-align:left}
   .pad{padding:16px}
   .table-head{padding:14px 16px 10px;flex-wrap:wrap}
   .card-head{flex-wrap:wrap}
   .topbar{flex-wrap:nowrap;align-items:center}
   .topbar .sub{display:none}
-  .topbar h1{font-size:18px}
+  .topbar h1{font-size:16px}
   .dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:12px 12px 0 0}
   .dialog-actions{flex-direction:column-reverse}
   .dialog-actions .btn{width:100%;height:40px}
@@ -405,7 +405,7 @@ body{overflow-x:hidden}
       </div>
     </div>
     <footer class="login-foot">
-      <span>© 2026 AffinMail</span>
+      <span id="footYear">© AffinMail</span>
     </footer>
   </section>
   <aside class="login-brand-pane" aria-hidden="true">
@@ -518,8 +518,9 @@ body{overflow-x:hidden}
           </article>
           <article class="card stat">
             <span class="stat-ico"><svg class="icon lg" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
-            <b id="statStorage">–</b><span class="lbl">Storage</span>
+            <b id="statStorage">–</b><span class="lbl">Storage used / allocated</span>
             <span class="usage-bar" aria-hidden="true"><span id="storageBar"></span></span>
+            <button class="stat-link" data-view="mailboxes">View mailbox usage</button>
           </article>
         </div>
         <div class="card pad setup-card">
@@ -539,8 +540,8 @@ body{overflow-x:hidden}
             <div><h3 class="card-title">Add a mailbox</h3><p class="card-desc">Create a new address on this domain and set its password.</p></div>
           </div>
           <form id="mbForm" class="inline-form">
-            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" autocomplete="off" placeholder="name@your-domain.com" required></div>
-            <div class="field"><label for="mbPassword">Password</label><input id="mbPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required></div>
+            <div class="field"><label for="mbEmail">Email address</label><input id="mbEmail" type="email" autocomplete="off" placeholder="name@example.com" required></div>
+            <div class="field"><label for="mbPassword">Password</label><span style="display:flex;gap:8px"><input id="mbPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required><button class="btn btn-ghost" type="button" data-pw-toggle="mbPassword">Show</button><button class="btn btn-ghost" type="button" data-pw-generate="mbPassword">Generate</button></span></div>
             <button class="btn btn-primary" id="mbCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create mailbox
             </button>
@@ -550,7 +551,7 @@ body{overflow-x:hidden}
         <div class="card">
           <div class="table-head"><h3 class="card-title">Mailboxes</h3><span class="count-tag" id="mbCount">0</span></div>
           <div class="table-wrap" id="mbWrap">
-            <table><thead><tr><th>Email</th><th>Quota</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="mbBody"></tbody></table>
+            <table><thead><tr><th>Email</th><th>Storage used</th><th>Allocated</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="mbBody"></tbody></table>
           </div>
           <nav class="pager hidden" id="mbPager" aria-label="Mailboxes pagination"></nav>
           <div class="empty hidden" id="mbEmpty">
@@ -569,7 +570,7 @@ body{overflow-x:hidden}
           </div>
           <form id="alForm" class="inline-form">
             <div class="field"><label for="alSource">Source address</label><input id="alSource" type="email" autocomplete="off" placeholder="alias@example.com" required></div>
-            <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" autocomplete="off" placeholder="real@anywhere" required></div>
+            <div class="field"><label for="alDest">Destination</label><input id="alDest" type="email" autocomplete="off" placeholder="name@example.com" required></div>
             <button class="btn btn-primary" id="alCreate" type="submit">
               <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Create alias
             </button>
@@ -733,7 +734,7 @@ body{overflow-x:hidden}
     <p class="sub" id="pwWho">Set a new password for this mailbox.</p>
     <div class="field">
       <label for="pwInput">New password</label>
-      <input id="pwInput" type="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password">
+      <span style="display:flex;gap:8px"><input id="pwInput" type="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password"><button class="btn btn-ghost" type="button" data-pw-toggle="pwInput">Show</button><button class="btn btn-ghost" type="button" data-pw-generate="pwInput">Generate</button></span>
     </div>
     <div class="msg" id="pwMsg" role="status" aria-live="polite"></div>
     <div class="dialog-actions">
@@ -801,7 +802,7 @@ body{overflow-x:hidden}
     n = Number(n) || 0;
     var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
+    return (i === 0 ? n : n.toFixed(1)) + ' ' + u[i];
   }
 
   /* ---------- navigation ---------- */
@@ -925,13 +926,15 @@ body{overflow-x:hidden}
     $('mbBody').innerHTML = pageSlice('mb', list).map(function (m) {
       var status = m.active ? '<span class="tag tag-ok">Active</span>' : '<span class="tag tag-warn">Suspended</span>';
       return '<tr><td class="cell-email">' + esc(m.email) + '</td>'
-        + '<td class="cell-mono">' + (m.quota_mb >= 1024 ? (m.quota_mb/1024).toFixed(m.quota_mb%1024===0?0:1) + ' GB' : esc(m.quota_mb) + ' MB') + '</td>'
+        + '<td class="cell-mono">' + fmtBytes(m.quota_used_bytes != null ? m.quota_used_bytes : (m.quota_used_mb || 0) * 1048576) + '</td>'
+        + '<td class="cell-mono">' + fmtBytes((m.quota_mb || 0) * 1048576) + '</td>'
         + '<td>' + status + '</td>'
         + '<td class="cell-actions"><button class="btn btn-sm btn-ghost" data-action="open-webmail" data-id="' + esc(m.id) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg> Open webmail</button>'
         + '<button class="btn btn-sm btn-ghost" data-action="reset" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
         + '<svg class="icon sm" viewBox="0 0 24 24"><rect x="3" y="9" width="12" height="6"/><rect x="6" y="11" width="2" height="2"/><path d="M15 12h6M18 12v3M21 12v2"/></svg> Reset password</button>'
-        + (ownerEmail && m.email.toLowerCase() === ownerEmail.toLowerCase() ? '' :
+        + (ownerEmail && m.email.toLowerCase() === ownerEmail.toLowerCase()
+          ? '<span class="muted" title="The workspace owner mailbox cannot be deleted, so the owner is never locked out.">Owner — cannot delete</span>' :
           '<button class="btn btn-sm btn-danger" data-action="del-mailbox" data-id="' + esc(m.id) + '" data-email="' + esc(m.email) + '">'
           + '<svg class="icon sm" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7v13h12V7"/><path d="M10 11v6M14 11v6"/></svg> Delete</button>')
         + '</td></tr>';
@@ -980,7 +983,7 @@ body{overflow-x:hidden}
     $('statOwner').textContent = ov.email;
     ownerEmail = ov.email || '';
     var pct = (pu.storage_limit_bytes > 0) ? Math.min(100, (pu.storage_used_bytes / pu.storage_limit_bytes) * 100) : 0;
-    $('storageBar').style.width = pct + '%';
+    $('storageBar').style.width = (pu.storage_used_bytes > 0 ? Math.max(pct, 2) : 0) + '%';
     $('setupKeys').textContent = ((res[3].api_keys || []).length) + ' active';
     api('/domain/dkim').then(function (d) {
       var on = d && (d.configured || d.enabled || d.selector || d.public_key);
@@ -1374,11 +1377,27 @@ body{overflow-x:hidden}
   boot();
 })();
 
-  /* theme: shared key with webmail/admin, defaults to system preference */
+  document.addEventListener('click', function(e){
+    var t=e.target.closest && e.target.closest('[data-pw-toggle],[data-pw-generate]');
+    if(!t) return;
+    var id=t.getAttribute('data-pw-toggle')||t.getAttribute('data-pw-generate');
+    var input=document.getElementById(id); if(!input) return;
+    if(t.hasAttribute('data-pw-toggle')){
+      input.type=input.type==='password'?'text':'password';
+      t.textContent=input.type==='password'?'Show':'Hide';
+    } else {
+      var chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#$%';
+      var bytes=new Uint8Array(16); crypto.getRandomValues(bytes);
+      input.value=Array.from(bytes,function(b){return chars[b%chars.length]}).join('');
+      input.type='text';
+    }
+  });
+  var _fy=document.getElementById('footYear'); if(_fy) _fy.textContent='\u00A9 '+new Date().getFullYear()+' AffinMail';
+  /* theme: cookie shared across panels/ports + localStorage, defaults to system */
   var _tb=document.getElementById('themeBtn'); if(_tb) _tb.addEventListener('click', function(){
     var next=document.documentElement.dataset.theme==='dark'?'light':'dark';
     document.documentElement.dataset.theme=next;
-    try{ localStorage.setItem('affinmail_theme', next); }catch(e){}
+    try{ localStorage.setItem('affinmail_theme', next); document.cookie='affinmail_theme='+next+'; path=/; max-age=31536000; SameSite=Lax'; }catch(e){}
   });
 </script>
 </body>

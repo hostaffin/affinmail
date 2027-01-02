@@ -50,11 +50,8 @@ export async function getServerInfo(): Promise<ServerInfo | null> {
   return parseServerInfo(await apiFetch('/admin/server-info'));
 }
 
-export function formatBytes(bytes: number): string {
-  if (!bytes) return '\u2014';
-  const gb = bytes / 1024 ** 3;
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
-}
+// Shared formatter: disk/memory read the same as mailbox storage.
+export { formatBytes } from './format';
 
 export function formatUptime(seconds: number): string {
   if (!seconds) return '\u2014';
