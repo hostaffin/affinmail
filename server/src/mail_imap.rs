@@ -1,7 +1,8 @@
 // mail_imap.rs — Batch 3 plumbing: IMAP (Dovecot) + SMTP submission (Postfix)
-// for the Postfix/Dovecot/Rspamd stack. Per-request sessions: connect, LOGIN
-// with the mailbox credentials supplied by the caller, do the work, logout.
-// Blocking imap/native-tls calls are wrapped in spawn_blocking.
+// for the Postfix/Dovecot/Rspamd stack. IMAP sessions are pooled per mailbox
+// (see `checkout`): a Dovecot LOGIN runs bcrypt (~60ms here, far more under
+// load) and the webmail's first load used to pay it ~15 times. Blocking
+// imap/native-tls calls are wrapped in spawn_blocking.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -36,14 +37,6 @@ struct SessionGuard(Option<ImapSession>);
 impl SessionGuard {
     fn new(s: ImapSession) -> Self {
         SessionGuard(Some(s))
-    }
-    fn select_valid(&mut self, folder: &str) -> Result<(), String> {
-        if !imap_mailbox_ok(folder) {
-            return Err("imap: invalid mailbox name".to_string());
-        }
-        self.0.as_mut().expect("session present").select(folder)
-            .map(|_| ())
-            .map_err(|e| format!("imap select: {e}"))
     }
 }
 
@@ -107,6 +100,169 @@ fn connect(email: &str, password: &str) -> Result<ImapSession, String> {
         .login(email, password)
         .map_err(|(e, _)| format!("imap login: {e}"))?;
     Ok(s)
+}
+
+// ---------- IMAP session pool ----------
+//
+// One authenticated session per mailbox, reused across requests. The entry
+// is keyed by email and stores only a SHA-256 of the password that logged
+// in, never the password itself. Safety bounds:
+// - a pooled session is re-LOGINed after POOL_MAX_AGE, so a password change
+//   takes effect within that window even for the old password;
+// - a request whose password hash differs must LOGIN fresh (and only
+//   replaces the pooled session when that login succeeds, so a wrong
+//   password cannot evict the legitimate session);
+// - an idle session is NOOP-checked before reuse and reconnected on failure
+//   (Dovecot drops idle connections);
+// - the pool is capped; the least-recently-used idle entry is evicted.
+// Operations on one mailbox serialise on the entry lock. They are short
+// local round trips once the LOGIN is gone, so this is still far faster
+// than parallel logins, and it keeps folder selection state coherent.
+const POOL_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(180);
+const POOL_NOOP_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+const POOL_CAP: usize = 64;
+
+struct PooledEntry {
+    pw_hash: [u8; 32],
+    session: Option<SessionGuard>,
+    logged_in_at: std::time::Instant,
+    last_used: std::time::Instant,
+}
+
+type PoolMap = std::collections::HashMap<String, std::sync::Arc<std::sync::Mutex<PooledEntry>>>;
+
+fn pool() -> &'static std::sync::Mutex<PoolMap> {
+    static POOL: std::sync::OnceLock<std::sync::Mutex<PoolMap>> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+fn pw_hash(password: &str) -> [u8; 32] {
+    let digest = ring::digest::digest(&ring::digest::SHA256, password.as_bytes());
+    let mut out = [0u8; 32];
+    out.copy_from_slice(digest.as_ref());
+    out
+}
+
+/// A checked-out pooled session. Derefs to the IMAP session; on drop the
+/// session returns to the pool (it is NOT logged out).
+struct PooledSession {
+    // Field order matters: `guard` must drop before `_entry` so the lock
+    // is released while the Arc still keeps the entry alive.
+    guard: std::mem::ManuallyDrop<std::sync::MutexGuard<'static, PooledEntry>>,
+    _entry: std::sync::Arc<std::sync::Mutex<PooledEntry>>,
+}
+
+impl PooledSession {
+    fn select_valid(&mut self, folder: &str) -> Result<(), String> {
+        if !imap_mailbox_ok(folder) {
+            return Err("imap: invalid mailbox name".to_string());
+        }
+        self.guard
+            .session
+            .as_mut()
+            .expect("session present")
+            .select(folder)
+            .map(|_| ())
+            .map_err(|e| format!("imap select: {e}"))
+    }
+}
+
+impl std::ops::Deref for PooledSession {
+    type Target = ImapSession;
+    fn deref(&self) -> &Self::Target {
+        self.guard
+            .session
+            .as_ref()
+            .expect("session present")
+    }
+}
+
+impl std::ops::DerefMut for PooledSession {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.guard
+            .session
+            .as_mut()
+            .expect("session present")
+    }
+}
+
+impl Drop for PooledSession {
+    fn drop(&mut self) {
+        self.guard.last_used = std::time::Instant::now();
+        // SAFETY: the guard borrows the entry kept alive by `_entry`, which
+        // drops after this; the transmuted 'static lifetime never escapes.
+        unsafe { std::mem::ManuallyDrop::drop(&mut self.guard) }
+    }
+}
+
+fn checkout(email: &str, password: &str) -> Result<PooledSession, String> {
+    let hash = pw_hash(password);
+    let entry = {
+        let mut map = pool().lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= POOL_CAP && !map.contains_key(email) {
+            // Evict the least-recently-used entry we can lock right now.
+            let mut oldest: Option<(String, std::time::Instant)> = None;
+            for (k, v) in map.iter() {
+                if let Ok(g) = v.try_lock() {
+                    if oldest.as_ref().map(|(_, t)| g.last_used < *t).unwrap_or(true) {
+                        oldest = Some((k.clone(), g.last_used));
+                    }
+                }
+            }
+            if let Some((k, _)) = oldest {
+                map.remove(&k);
+            }
+        }
+        map.entry(email.to_string())
+            .or_insert_with(|| {
+                std::sync::Arc::new(std::sync::Mutex::new(PooledEntry {
+                    pw_hash: [0u8; 32],
+                    session: None,
+                    logged_in_at: std::time::Instant::now(),
+                    last_used: std::time::Instant::now(),
+                }))
+            })
+            .clone()
+    };
+    // SAFETY: see Drop — the Arc in PooledSession keeps the entry alive for
+    // exactly the guard's lifetime.
+    let mut guard: std::sync::MutexGuard<'static, PooledEntry> = unsafe {
+        std::mem::transmute(entry.lock().unwrap_or_else(|e| e.into_inner()))
+    };
+    let now = std::time::Instant::now();
+    let reusable = guard.session.is_some()
+        && guard.pw_hash == hash
+        && now.duration_since(guard.logged_in_at) < POOL_MAX_AGE;
+    if reusable {
+        if now.duration_since(guard.last_used) >= POOL_NOOP_AFTER {
+            let alive = guard
+                .session
+                .as_mut()
+                .map(|s| s.noop().is_ok())
+                .unwrap_or(false);
+            if !alive {
+                guard.session = None;
+            }
+        }
+        if guard.session.is_some() {
+            guard.last_used = now;
+            return Ok(PooledSession {
+                guard: std::mem::ManuallyDrop::new(guard),
+                _entry: entry,
+            });
+        }
+    }
+    // Fresh LOGIN. On failure keep any existing pooled session untouched:
+    // a wrong password must not evict the legitimate one.
+    let session = connect(email, password)?;
+    guard.session = Some(SessionGuard::new(session));
+    guard.pw_hash = hash;
+    guard.logged_in_at = now;
+    guard.last_used = now;
+    Ok(PooledSession {
+        guard: std::mem::ManuallyDrop::new(guard),
+        _entry: entry,
+    })
 }
 
 fn role_for(name: &str) -> &'static str {
@@ -375,7 +531,7 @@ fn header_field(headers: &[u8], field: &str) -> String {
 // ---------- blocking implementations ----------
 
 fn list_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     let names = s
         .list(Some(""), Some("*"))
         .map_err(|e| format!("imap list: {e}"))?;
@@ -425,7 +581,7 @@ fn folder_entries(
 }
 
 fn ensure_standard_folders_b(email: &str, password: &str) -> Result<Vec<FolderEntry>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     let existing = {
         let names = s
             .list(Some(""), Some("*"))
@@ -450,7 +606,7 @@ fn list_messages_b(
     limit: usize,
     offset: usize,
 ) -> Result<Vec<MessageSummary>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let mut uids: Vec<u32> = s
         .uid_search("ALL")
@@ -499,7 +655,7 @@ fn fetch_message_b(
     folder: &str,
     uid: u32,
 ) -> Result<Vec<u8>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(UID BODY.PEEK[])")
@@ -593,7 +749,7 @@ fn search_fields_b(
     fields: &[SearchField],
     keyword: Option<&str>,
 ) -> Result<Vec<u32>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let criteria = build_search_criteria(fields, keyword);
     let mut uids: Vec<u32> = s
@@ -619,7 +775,7 @@ fn search_fields_multi_b(
     fields: &[SearchField],
     keyword: Option<&str>,
 ) -> Result<Vec<(String, Vec<u32>)>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     let folders = match folders {
         Some(f) => f,
         None => {
@@ -650,7 +806,7 @@ fn search_fields_multi_b(
 /// True when a message with this Message-ID already exists in any folder,
 /// checked over one IMAP session (import dedup).
 fn message_id_exists_b(email: &str, password: &str, message_id: &str) -> Result<bool, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     let names = s
         .list(Some(""), Some("*"))
         .map_err(|e| format!("imap list: {e}"))?;
@@ -664,19 +820,36 @@ fn message_id_exists_b(email: &str, password: &str, message_id: &str) -> Result<
     Ok(false)
 }
 
-/// Fetch raw message + flags for many ids over ONE IMAP session, grouped
+/// One fetched message: raw bytes (full, or the first LIST_FETCH_BYTES in
+/// list mode), flags, and the true RFC822 size so callers can tell whether
+/// list-mode bytes were truncated.
+pub struct FetchedMessage {
+    pub raw: Vec<u8>,
+    pub flags: Vec<String>,
+    pub size: u32,
+}
+
+/// List-mode partial fetch cap. Headers + preview + attachment metadata of
+/// ordinary mail fit easily; a multi-MB attachment no longer crosses IMAP
+/// just to render a list row.
+pub const LIST_FETCH_BYTES: u32 = 32768;
+
+/// Fetch raw message + flags for many ids over ONE pooled session, grouped
 /// by folder with a single UID FETCH per folder. Result order matches
 /// `ids`; a missing/unfetchable message yields None at its position.
+/// `full=false` is Email/get list mode: partial fetch, no body transfer
+/// for large messages.
 fn fetch_messages_b(
     email: &str,
     password: &str,
     ids: &[(String, u32)],
-) -> Result<Vec<Option<(Vec<u8>, Vec<String>)>>, String> {
-    let mut out: Vec<Option<(Vec<u8>, Vec<String>)>> = ids.iter().map(|_| None).collect();
+    full: bool,
+) -> Result<Vec<Option<FetchedMessage>>, String> {
+    let mut out: Vec<Option<FetchedMessage>> = ids.iter().map(|_| None).collect();
     if ids.is_empty() {
         return Ok(out);
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     // Group positions by folder, keeping first-seen folder order.
     let mut folders: Vec<String> = Vec::new();
     for (folder, _) in ids {
@@ -699,7 +872,12 @@ fn fetch_messages_b(
             .map(|&i| ids[i].1.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let fetches = match s.uid_fetch(&set, "(UID FLAGS BODY.PEEK[])") {
+        let query = if full {
+            "(UID FLAGS RFC822.SIZE BODY.PEEK[])".to_string()
+        } else {
+            format!("(UID FLAGS RFC822.SIZE BODY.PEEK[]<0.{LIST_FETCH_BYTES}>)")
+        };
+        let fetches = match s.uid_fetch(&set, &query) {
             Ok(f) => f,
             Err(_) => continue,
         };
@@ -708,14 +886,64 @@ fn fetch_messages_b(
                 continue;
             };
             let flags: Vec<String> = fetch.flags().iter().map(flag_name).collect();
+            let size = fetch.size.unwrap_or(body.len() as u32);
             for &i in &positions {
                 if ids[i].1 == uid {
-                    out[i] = Some((body.to_vec(), flags.clone()));
+                    out[i] = Some(FetchedMessage {
+                        raw: body.to_vec(),
+                        flags: flags.clone(),
+                        size,
+                    });
                 }
             }
         }
     }
     Ok(out)
+}
+
+
+
+/// Parse `* STATUS "INBOX" (MESSAGES 30 UNSEEN 30)` into (total, unseen).
+fn parse_status_counts(text: &str) -> Option<(u64, u64)> {
+    let grab = |key: &str| -> Option<u64> {
+        let at = text.find(key)? + key.len();
+        text[at..]
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse()
+            .ok()
+    };
+    Some((grab("MESSAGES")?, grab("UNSEEN")?))
+}
+
+/// (total, unseen) for one folder via STATUS — no SELECT, no SEARCH scans.
+/// Falls back to SELECT + SEARCH when STATUS is refused (e.g. some servers
+/// reject STATUS on the currently selected mailbox).
+fn folder_counts_on(s: &mut PooledSession, folder: &str) -> (u64, u64) {
+    if imap_mailbox_ok(folder) {
+        // Raw STATUS + own parse: the imap crate routes STATUS replies to
+        // its unsolicited channel and leaves Mailbox.exists at 0.
+        let quoted = folder.replace('\\', "\\\\").replace('"', "\\\"");
+        if let Ok(raw) =
+            s.run_command_and_read_response(format!("STATUS \"{quoted}\" (MESSAGES UNSEEN)"))
+        {
+            if let Some(counts) = parse_status_counts(&String::from_utf8_lossy(&raw)) {
+                return counts;
+            }
+        }
+    }
+    if s.select_valid(folder).is_ok() {
+        let total = s.uid_search("ALL").map(|set| set.len() as u64).unwrap_or(0);
+        let unseen = s
+            .uid_search("UNSEEN")
+            .map(|set| set.len() as u64)
+            .unwrap_or(0);
+        (total, unseen)
+    } else {
+        (0, 0)
+    }
 }
 
 /// (total, unseen) for many folders over ONE IMAP session (Mailbox/get).
@@ -724,22 +952,75 @@ fn folder_counts_multi_b(
     password: &str,
     folders: &[String],
 ) -> Result<Vec<(u64, u64)>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
-    let mut out = Vec::with_capacity(folders.len());
-    for folder in folders {
-        let counts = if s.select_valid(folder).is_ok() {
-            let total = s.uid_search("ALL").map(|set| set.len() as u64).unwrap_or(0);
-            let unseen = s
-                .uid_search("UNSEEN")
-                .map(|set| set.len() as u64)
-                .unwrap_or(0);
-            (total, unseen)
-        } else {
-            (0, 0)
-        };
-        out.push(counts);
+    let mut s = checkout(email, password)?;
+    Ok(folders.iter().map(|f| folder_counts_on(&mut s, f)).collect())
+}
+
+
+/// Mailbox/get in ONE checkout: list folders, create missing standard
+/// folders, then STATUS counts for each. The old path paid three LOGINs
+/// (auth verify, ensure, counts) plus two SEARCHes per folder.
+fn mailbox_list_with_counts_b(
+    email: &str,
+    password: &str,
+) -> Result<Vec<(FolderEntry, u64, u64)>, String> {
+    let mut s = checkout(email, password)?;
+    let list = |s: &mut PooledSession| -> Result<Vec<FolderEntry>, String> {
+        let names = s
+            .list(Some(""), Some("*"))
+            .map_err(|e| format!("imap list: {e}"))?;
+        Ok(folder_entries(&names))
+    };
+    let mut folders = list(&mut s)?;
+    let missing = missing_standard_folders(&folders);
+    if !missing.is_empty() {
+        for folder in missing {
+            let _ = s.create(folder);
+        }
+        folders = list(&mut s)?;
     }
-    Ok(out)
+    Ok(folders
+        .into_iter()
+        .map(|f| {
+            let (total, unseen) = folder_counts_on(&mut s, &f.name);
+            (f, total, unseen)
+        })
+        .collect())
+}
+
+/// Quota used bytes in ONE checkout: sum RFC822.SIZE over every folder.
+/// The old path paid a LOGIN per folder (auth + list + one per folder),
+/// which made Quota/get the slowest call in the first webmail load.
+fn total_size_all_b(email: &str, password: &str) -> Result<u64, String> {
+    let mut s = checkout(email, password)?;
+    let names = s
+        .list(Some(""), Some("*"))
+        .map_err(|e| format!("imap list: {e}"))?;
+    let folders = folder_entries(&names);
+    let mut used: u64 = 0;
+    for f in folders {
+        if s.select_valid(&f.name).is_err() {
+            continue;
+        }
+        let uids: Vec<u32> = match s.uid_search("ALL") {
+            Ok(set) => set.into_iter().collect(),
+            Err(_) => continue,
+        };
+        if uids.is_empty() {
+            continue;
+        }
+        let set = uids
+            .iter()
+            .map(|u| u.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        if let Ok(fetches) = s.uid_fetch(&set, "(RFC822.SIZE)") {
+            used = used.saturating_add(
+                fetches.iter().filter_map(|f| f.size).map(|v| v as u64).sum::<u64>(),
+            );
+        }
+    }
+    Ok(used)
 }
 
 fn search_b(
@@ -760,7 +1041,7 @@ fn search_b(
 }
 
 fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u64), String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let total = s
         .uid_search("ALL")
@@ -777,7 +1058,7 @@ fn folder_counts_b(email: &str, password: &str, folder: &str) -> Result<(u64, u6
 // large folder does not transfer megabytes of header data, and no artificial
 // 100k cap undercounts big mailboxes.
 fn folder_total_size_b(email: &str, password: &str, folder: &str) -> Result<u64, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let uids: Vec<u32> = s
         .uid_search("ALL")
@@ -803,7 +1084,7 @@ fn folder_total_size_b(email: &str, password: &str, folder: &str) -> Result<u64,
 }
 
 fn fetch_flags_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<Vec<String>, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(FLAGS)")
@@ -865,7 +1146,7 @@ fn append_full_b(
         return Err("imap: invalid mailbox name".to_string());
     }
     let message_id = extract_message_id(content);
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     match append_and_find_uid(&mut s, folder, content, message_id.as_deref(), flags, date_rfc3339) {
         Ok(uid) => Ok(uid),
         Err(e) => {
@@ -935,7 +1216,7 @@ fn create_folder_b(email: &str, password: &str, folder: &str) -> Result<(), Stri
     if !imap_mailbox_ok(folder) {
         return Err("imap: invalid mailbox name".to_string());
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.create(folder)
         .map_err(|e| format!("imap create: {e}"))?;
     Ok(())
@@ -963,7 +1244,7 @@ fn set_flag_b(
     if !imap_flag_ok(flag) {
         return Err("imap: invalid flag".to_string());
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let op = if add { "+FLAGS" } else { "-FLAGS" };
     s.uid_store(uid.to_string(), format!("{op} ({flag})"))
@@ -972,7 +1253,7 @@ fn set_flag_b(
 }
 
 fn delete_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<(), String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     s.uid_store(uid.to_string(), "+FLAGS (\\Deleted)")
         .map_err(|e| format!("imap store: {e}"))?;
@@ -995,7 +1276,7 @@ fn move_message_b(
     if !imap_mailbox_ok(from_folder) || !imap_mailbox_ok(to_folder) {
         return Err("imap: invalid mailbox name".to_string());
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(from_folder)?;
     s.uid_mv(uid.to_string(), to_folder)
         .map_err(|e| format!("imap move: {e}"))?;
@@ -1004,7 +1285,7 @@ fn move_message_b(
 
 // Check whether uid exists in folder without downloading the message.
 fn message_exists_b(email: &str, password: &str, folder: &str, uid: u32) -> Result<bool, String> {
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.select_valid(folder)?;
     let fetches = s
         .uid_fetch(uid.to_string(), "(UID)")
@@ -1273,13 +1554,15 @@ pub async fn search_fields_multi(
     .map_err(|e| format!("join: {e}"))?
 }
 
-/// Fetch many messages (raw + flags) on one IMAP session, order preserved.
+/// Fetch many messages (raw + flags) on one pooled session, order
+/// preserved. `full=false` partial-fetches for Email/get list mode.
 pub async fn fetch_messages(
     email: String,
     password: String,
     ids: Vec<(String, u32)>,
-) -> Result<Vec<Option<(Vec<u8>, Vec<String>)>>, String> {
-    task::spawn_blocking(move || fetch_messages_b(&email, &password, &ids))
+    full: bool,
+) -> Result<Vec<Option<FetchedMessage>>, String> {
+    task::spawn_blocking(move || fetch_messages_b(&email, &password, &ids, full))
         .await
         .map_err(|e| format!("join: {e}"))?
 }
@@ -1291,6 +1574,24 @@ pub async fn folder_counts_multi(
     folders: Vec<String>,
 ) -> Result<Vec<(u64, u64)>, String> {
     task::spawn_blocking(move || folder_counts_multi_b(&email, &password, &folders))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+
+/// Mailbox/get data (folders + counts) in one pooled checkout.
+pub async fn mailbox_list_with_counts(
+    email: String,
+    password: String,
+) -> Result<Vec<(FolderEntry, u64, u64)>, String> {
+    task::spawn_blocking(move || mailbox_list_with_counts_b(&email, &password))
+        .await
+        .map_err(|e| format!("join: {e}"))?
+}
+
+/// Total mailbox size across all folders in one pooled checkout (Quota/get).
+pub async fn total_size_all(email: String, password: String) -> Result<u64, String> {
+    task::spawn_blocking(move || total_size_all_b(&email, &password))
         .await
         .map_err(|e| format!("join: {e}"))?
 }
@@ -1325,7 +1626,7 @@ fn rename_folder_b(
     if !imap_mailbox_ok(from) || !imap_mailbox_ok(to) {
         return Err("imap: invalid mailbox name".to_string());
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.rename(from, to).map_err(|e| format!("imap rename: {e}"))?;
     Ok(())
 }
@@ -1334,7 +1635,7 @@ fn delete_folder_b(email: &str, password: &str, folder: &str) -> Result<(), Stri
     if !imap_mailbox_ok(folder) {
         return Err("imap: invalid mailbox name".to_string());
     }
-    let mut s = SessionGuard::new(connect(email, password)?);
+    let mut s = checkout(email, password)?;
     s.delete(folder).map_err(|e| format!("imap delete: {e}"))?;
     Ok(())
 }
@@ -1471,6 +1772,16 @@ mod search_tests {
 
     fn f(key: &str, value: &str) -> SearchField {
         SearchField { key: key.to_string(), value: value.to_string() }
+    }
+
+
+    #[test]
+    fn parses_status_counts() {
+        assert_eq!(
+            parse_status_counts("* STATUS \"INBOX\" (MESSAGES 30 UNSEEN 7)\r\n"),
+            Some((30, 7))
+        );
+        assert_eq!(parse_status_counts("* OK done"), None);
     }
 
     #[test]

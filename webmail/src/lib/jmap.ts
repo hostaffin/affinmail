@@ -93,6 +93,7 @@ export class JmapError extends Error {
 
 let cachedSession: JmapSession | null = null;
 let cachedIdentityId: string | null = null;
+let sessionInFlight: Promise<JmapSession> | null = null;
 
 function encodeBasic(email: string, password: string): string {
   const bytes = new TextEncoder().encode(`${email}:${password}`);
@@ -133,6 +134,7 @@ export function logout(): void {
   sessionStorage.removeItem(AUTH_KEY);
   cachedSession = null;
   cachedIdentityId = null;
+  sessionInFlight = null;
 }
 
 /** Use session URLs only when same-origin; otherwise fall back to the same path locally/proxied. */
@@ -157,14 +159,23 @@ function parseResponses(payload: any): any[] {
 
 export async function getSession(): Promise<JmapSession> {
   if (cachedSession) return cachedSession;
-  const res = await fetch('/jmap/session', {
-    headers: { Authorization: authHeader(), Accept: 'application/json' },
-  });
-  if (!res.ok) {
-    throw new JmapError(res.status === 401 ? 'Invalid email or password' : `Session failed (${res.status})`, res.status);
+  // Concurrent first-load callers share one /jmap/session round trip
+  // instead of each paying a fresh auth check.
+  if (!sessionInFlight) {
+    sessionInFlight = (async () => {
+      const res = await fetch('/jmap/session', {
+        headers: { Authorization: authHeader(), Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        throw new JmapError(res.status === 401 ? 'Invalid email or password' : `Session failed (${res.status})`, res.status);
+      }
+      cachedSession = (await res.json()) as JmapSession;
+      return cachedSession;
+    })().finally(() => {
+      sessionInFlight = null;
+    });
   }
-  cachedSession = (await res.json()) as JmapSession;
-  return cachedSession;
+  return sessionInFlight;
 }
 
 export async function login(email: string, password: string, remember = false): Promise<JmapSession> {

@@ -329,27 +329,14 @@ pub async fn jmap(State(state): State<AppState>, headers: HeaderMap, body: Bytes
 }
 
 async fn mailbox_get(email: &str, password: &str, _args: &Value) -> Value {
-    // Ensure the standard role folders exist so the webmail can resolve the
-    // Drafts/Sent mailbox ids on a fresh account (and the counts are truthful).
-    // Fall back to a plain list if the account cannot create folders.
-    let folders = match mail_imap::ensure_standard_folders(email.to_string(), password.to_string())
+    // One pooled checkout: list + ensure standard role folders + STATUS
+    // counts. The old path paid a LOGIN for auth verify, one for ensure
+    // and one for counts, plus two SEARCHes per folder.
+    let rows = mail_imap::mailbox_list_with_counts(email.to_string(), password.to_string())
         .await
-    {
-        Ok(f) => f,
-        Err(_) => mail_imap::list_folders(email.to_string(), password.to_string())
-            .await
-            .unwrap_or_default(),
-    };
-
-    // Counts for every folder over ONE IMAP session: a login costs
-    // ~0.3-0.4s, so one connection per folder made Mailbox/get alone
-    // take ~2.6s on a near-empty mailbox.
-    let names: Vec<String> = folders.iter().map(|f| f.name.clone()).collect();
-    let counts = mail_imap::folder_counts_multi(email.to_string(), password.to_string(), names)
-        .await
-        .unwrap_or_else(|_| vec![(0u64, 0u64); folders.len()]);
-    let mut list = Vec::with_capacity(folders.len());
-    for (f, (total, unseen)) in folders.into_iter().zip(counts) {
+        .unwrap_or_default();
+    let mut list = Vec::with_capacity(rows.len());
+    for (f, total, unseen) in rows {
         let role = if f.role == "other" {
             Value::Null
         } else {
@@ -600,7 +587,20 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
         }
         parsed_ids.push(parsed);
     }
-    let fetched = mail_imap::fetch_messages(email.to_string(), password.to_string(), fetch_ids)
+    // Properties-aware: the list view asks for preview/hasAttachment but no
+    // body, so partial-fetch and omit bodyValues (they duplicated the full
+    // text+html body into every list row). Thread/open asks for bodyValues
+    // and still gets the full message. No `properties` = JMAP default (all).
+    let properties: Option<Vec<String>> = args.get("properties").and_then(|v| v.as_array()).map(|arr| {
+        arr.iter().filter_map(|v| v.as_str().map(|x| x.to_string())).collect()
+    });
+    let wants_body = match &properties {
+        None => true,
+        Some(props) => props.iter().any(|p| matches!(p.as_str(), "bodyValues" | "textBody" | "htmlBody"))
+            || args.get("fetchTextBodyValues").and_then(|v| v.as_bool()).unwrap_or(false)
+            || args.get("fetchHTMLBodyValues").and_then(|v| v.as_bool()).unwrap_or(false),
+    };
+    let fetched = mail_imap::fetch_messages(email.to_string(), password.to_string(), fetch_ids, wants_body)
         .await
         .unwrap_or_default();
     let mut fetched_iter = fetched.into_iter();
@@ -612,12 +612,30 @@ async fn email_get(email: &str, password: &str, args: &Value) -> Value {
             not_found.push(id);
             continue;
         };
-        let Some(Some((rfc822, flags))) = fetched_iter.next() else {
+        let Some(Some(msg)) = fetched_iter.next() else {
             not_found.push(id);
             continue;
         };
-        match parse_rfc822_to_jmap(&rfc822, &folder, uid, &flags) {
-            Some(e) => list.push(e),
+        let truncated = (msg.raw.len() as u64) < msg.size as u64;
+        match parse_rfc822_to_jmap(&msg.raw, &folder, uid, &msg.flags, wants_body) {
+            Some(mut e) => {
+                // Partial fetch may cut before the attachment part; a
+                // truncated multipart/mixed message still has its paperclip.
+                if truncated
+                    && e.get("hasAttachment").and_then(|v| v.as_bool()) == Some(false)
+                    && String::from_utf8_lossy(&msg.raw)
+                        .to_ascii_lowercase()
+                        .contains("multipart/mixed")
+                {
+                    e["hasAttachment"] = json!(true);
+                }
+                if let Some(props) = &properties {
+                    if let Some(obj) = e.as_object_mut() {
+                        obj.retain(|k, _| k == "id" || k == "threadId" || props.iter().any(|p| p == k));
+                    }
+                }
+                list.push(e);
+            }
             None => not_found.push(id),
         }
     }
@@ -1007,7 +1025,7 @@ fn attachments_to_json(parsed: &mail_parser::Message<'_>, folder: &str, uid: u32
     Value::Array(list)
 }
 
-fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) -> Option<Value> {
+fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String], include_body: bool) -> Option<Value> {
     let parsed = match MessageParser::default().parse(raw) {
         Some(m) => m,
         None => return None,
@@ -1087,7 +1105,7 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
     let mut mailbox_ids = serde_json::Map::new();
     mailbox_ids.insert(folder.to_string(), json!(true));
 
-    Some(json!({
+    let mut email = json!({
         "id": id,
         "threadId": id,
         "subject": subject,
@@ -1101,18 +1119,23 @@ fn parse_rfc822_to_jmap(raw: &[u8], folder: &str, uid: u32, flags: &[String]) ->
         "hasAttachment": has_attachment,
         "attachments": attachments_value,
         "authResults": auth_results,
-        "bodyValues": Value::Object(body_values),
-        "textBody": if !text_body.is_empty() {
+    });
+    if include_body {
+        // Only when the caller asked for bodies (thread/open view). List
+        // mode omits these instead of duplicating text+html per row.
+        email["bodyValues"] = Value::Object(body_values);
+        email["textBody"] = if !text_body.is_empty() {
             json!([{ "partId": "text", "type": "text/plain" }])
         } else {
             json!([])
-        },
-        "htmlBody": if !html_body.is_empty() {
+        };
+        email["htmlBody"] = if !html_body.is_empty() {
             json!([{ "partId": "html", "type": "text/html" }])
         } else {
             json!([])
-        },
-    }))
+        };
+    }
+    Some(email)
 }
 
 /// Decoded bytes of a MIME part, whichever variant the parser produced.
@@ -1175,6 +1198,106 @@ fn addr_list_from_value(arr: Option<&Value>) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+
+/// Domain part of an address for the Message-ID right-hand side. A bare
+/// `<uuid>` Message-ID (no @domain) is a classic spam-filter signal
+/// (SpamAssassin MSGID_NO_HOST / Rspamd MID_RHS_NOT_FQDN), so every
+/// generated message carries `<uuid@sender-domain>`.
+fn message_id_domain(from_email: &str) -> String {
+    let domain = from_email
+        .rsplit('@')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('>')
+        .to_ascii_lowercase();
+    let valid = domain.contains('.')
+        && domain.len() <= 253
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    if valid {
+        domain
+    } else {
+        "affinmail.local".to_string()
+    }
+}
+
+/// Quoted-printable encode (RFC 2045) with 76-column soft breaks. Text
+/// attachments sent base64 look like obfuscated payloads to spam filters
+/// and hide their content from scanners; 7bit/QP keeps them readable.
+fn quoted_printable_encode(data: &[u8]) -> String {
+    let mut out = String::new();
+    let mut col = 0usize;
+    let push = |out: &mut String, col: &mut usize, token: &str| {
+        if *col + token.len() > 75 {
+            out.push_str("=\r\n");
+            *col = 0;
+        }
+        out.push_str(token);
+        *col += token.len();
+    };
+    let mut i = 0usize;
+    while i < data.len() {
+        let b = data[i];
+        if b == b'\r' && data.get(i + 1) == Some(&b'\n') {
+            out.push_str("\r\n");
+            col = 0;
+            i += 2;
+            continue;
+        }
+        if b == b'\n' {
+            out.push_str("\r\n");
+            col = 0;
+            i += 1;
+            continue;
+        }
+        // Trailing space/tab before a line break must be encoded.
+        let at_line_end = matches!(data.get(i + 1), None | Some(b'\n') | Some(b'\r'));
+        if (33..=60).contains(&b) || (62..=126).contains(&b) || ((b == b' ' || b == b'\t') && !at_line_end) {
+            push(&mut out, &mut col, &(b as char).to_string());
+        } else {
+            push(&mut out, &mut col, &format!("={b:02X}"));
+        }
+        i += 1;
+    }
+    out
+}
+
+/// True when the bytes are clean 7bit text: printable ASCII plus tab/CR/LF,
+/// no line over 76 chars (longer lines go quoted-printable with soft
+/// breaks), no trailing whitespace on a line.
+fn is_7bit_text(data: &[u8]) -> bool {
+    if data.iter().any(|&b| !(b == b'\t' || b == b'\r' || b == b'\n' || (32..=126).contains(&b))) {
+        return false;
+    }
+    data.split(|&b| b == b'\n').all(|line| {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        line.len() <= 76 && !line.ends_with(b" ") && !line.ends_with(b"\t")
+    })
+}
+
+/// (Content-Transfer-Encoding, encoded body) for one attachment. Text
+/// attachments go 7bit or quoted-printable; everything else base64.
+fn attachment_encoding(ctype: &str, data: &[u8]) -> (&'static str, String) {
+    let is_text = ctype.to_ascii_lowercase().starts_with("text/");
+    if is_text && is_7bit_text(data) {
+        // Normalise to CRLF line endings for the wire.
+        let text = String::from_utf8_lossy(data).replace("\r\n", "\n").replace('\n', "\r\n");
+        return ("7bit", text);
+    }
+    if is_text && std::str::from_utf8(data).is_ok() && !data.contains(&0) {
+        return ("quoted-printable", quoted_printable_encode(data));
+    }
+    let b64 = base64::engine::general_purpose::STANDARD.encode(data);
+    let mut wrapped = String::new();
+    for chunk in b64.as_bytes().chunks(76) {
+        wrapped.push_str(std::str::from_utf8(chunk).unwrap_or(""));
+        wrapped.push_str("\r\n");
+    }
+    ("base64", wrapped)
 }
 
 fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
@@ -1241,17 +1364,13 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
     }
     headers.push_str(&format!("Subject: {}\r\n", sanitize_header(&subject)));
     headers.push_str(&format!("Date: {}\r\n", Utc::now().to_rfc2822()));
-    headers.push_str(&format!("Message-ID: <{}>\r\n", uuid::Uuid::new_v4()));
+    headers.push_str(&format!(
+        "Message-ID: <{}@{}>\r\n",
+        uuid::Uuid::new_v4(),
+        message_id_domain(from_email)
+    ));
     headers.push_str("MIME-Version: 1.0\r\n");
 
-    let wrap76 = |b64: &str| -> String {
-        let mut out = String::new();
-        for chunk in b64.as_bytes().chunks(76) {
-            out.push_str(std::str::from_utf8(chunk).unwrap_or(""));
-            out.push_str("\r\n");
-        }
-        out
-    };
     let quote_name = |n: &str| n.replace('\\', "\\\\").replace('"', "\\\"");
 
     if atts.is_empty() {
@@ -1306,14 +1425,18 @@ fn build_rfc822_from_jmap(obj: &Value, from_email: &str) -> Vec<u8> {
     }
 
     for att in &atts {
-        let b64 = base64::engine::general_purpose::STANDARD.encode(&att.data);
+        let (encoding, body) = attachment_encoding(&att.ctype, &att.data);
         out.push_str(&format!("--{mixed_boundary}\r\n"));
         out.push_str(&format!(
-            "Content-Type: {}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{}\"\r\n\r\n",
+            "Content-Type: {}\r\nContent-Transfer-Encoding: {}\r\nContent-Disposition: attachment; filename=\"{}\"\r\n\r\n",
             att.ctype,
+            encoding,
             quote_name(&att.name),
         ));
-        out.push_str(&wrap76(&b64));
+        out.push_str(&body);
+        if !body.ends_with("\r\n") {
+            out.push_str("\r\n");
+        }
     }
     out.push_str(&format!("--{mixed_boundary}--\r\n"));
     out.into_bytes()
@@ -1581,12 +1704,11 @@ async fn email_submission_set(email: &str, password: &str, args: &Value) -> Valu
 async fn quota_get(email: &str, password: &str, _args: &Value) -> Value {
     let quota_mb = mailbox_quota_mb(email).await;
     let hard_limit = if quota_mb > 0 { quota_mb * 1024 * 1024 } else { 0 };
-    let mut used: u64 = 0;
-    let folders = mail_imap::list_folders(email.to_string(), password.to_string()).await.unwrap_or_default();
-    for f in folders {
-        let size = mail_imap::folder_total_size(email.to_string(), password.to_string(), f.name.clone()).await.unwrap_or(0);
-        used = used.saturating_add(size);
-    }
+    // One pooled checkout for every folder (was a LOGIN per folder, which
+    // made Quota/get the slowest call in the first webmail load).
+    let used: u64 = mail_imap::total_size_all(email.to_string(), password.to_string())
+        .await
+        .unwrap_or(0);
     let limit = if hard_limit > 0 { hard_limit as i64 } else { 0 };
     let free = if hard_limit > 0 { (hard_limit as u64).saturating_sub(used) as i64 } else { 0 };
     json!({
@@ -2919,8 +3041,34 @@ mod tests {
         let text = String::from_utf8(build_rfc822_from_jmap(&obj, "me@x.local")).unwrap();
         assert!(text.contains("multipart/mixed"));
         assert!(text.contains("filename=\"a.txt\""));
-        assert!(text.contains(&base64::engine::general_purpose::STANDARD.encode(b"data")));
-        assert!(text.contains("Message-ID: <"));
+        // Text attachments are 7bit, not base64 (spam-filter friendly), and
+        // the Message-ID carries the sender domain.
+        assert!(text.contains("Content-Transfer-Encoding: 7bit"));
+        assert!(text.contains("data"));
+        assert!(text.contains("@x.local>"));
+    }
+
+
+    #[test]
+    fn attachment_encoding_text_vs_binary() {
+        assert_eq!(attachment_encoding("text/plain", b"hello\nworld\n").0, "7bit");
+        let (enc, body) = attachment_encoding("text/plain; charset=utf-8", "caf\u{e9} notes\n".as_bytes());
+        assert_eq!(enc, "quoted-printable");
+        assert!(body.contains("caf=C3=A9"), "{body}");
+        assert_eq!(attachment_encoding("application/pdf", b"%PDF\x00\x01").0, "base64");
+        assert_eq!(attachment_encoding("text/plain", b"a\x00b").0, "base64");
+        // Long line forces QP soft breaks, never a >76 column line.
+        let (enc, body) = attachment_encoding("text/plain", &vec![b'x'; 500]);
+        assert_eq!(enc, "quoted-printable");
+        assert!(body.lines().all(|l| l.len() <= 76));
+    }
+
+    #[test]
+    fn message_id_domain_from_sender() {
+        assert_eq!(message_id_domain("user@demo.local"), "demo.local");
+        assert_eq!(message_id_domain("User@Example.COM"), "example.com");
+        assert_eq!(message_id_domain("broken"), "affinmail.local");
+        assert_eq!(message_id_domain("a@nodot"), "affinmail.local");
     }
 
     #[test]
@@ -3077,7 +3225,8 @@ mod tests {
         let text = String::from_utf8(raw).unwrap();
         assert!(text.contains("multipart/mixed"));
         assert!(text.contains("Content-Disposition: attachment; filename=\"note.txt\""));
-        assert!(text.contains("Content-Transfer-Encoding: base64"));
+        // Text attachment: 7bit, not base64.
+        assert!(text.contains("Content-Transfer-Encoding: 7bit"));
         // Round-trip through the parser: the attachment must be listed.
         let parsed = MessageParser::default().parse(text.as_bytes()).unwrap();
         assert_eq!(parsed.attachment_count(), 1);
@@ -3166,7 +3315,7 @@ Content-Disposition: attachment; filename=\"doc.pdf\"\r\n\
 \r\n\
 JVBERi0xLjQK\r\n\
 --b--\r\n";
-        let out = parse_rfc822_to_jmap(raw, "INBOX", 7, &[]).unwrap();
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 7, &[], true).unwrap();
         assert_eq!(out["authResults"]["spf"]["result"], "pass");
         assert_eq!(out["authResults"]["spf"]["domain"], "example.com");
         assert_eq!(out["authResults"]["dkim"]["keyBits"], 2048);
@@ -3188,7 +3337,7 @@ Subject: x\r\n\
 Date: Fri, 1 Dec 2026 10:00:00 +0000\r\n\
 \r\n\
 body\r\n";
-        let out = parse_rfc822_to_jmap(raw, "INBOX", 1, &[]).unwrap();
+        let out = parse_rfc822_to_jmap(raw, "INBOX", 1, &[], true).unwrap();
         assert_eq!(out["authResults"], Value::Null);
         assert_eq!(out["attachments"].as_array().unwrap().len(), 0);
     }

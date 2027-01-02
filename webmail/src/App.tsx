@@ -427,11 +427,23 @@ export const App: React.FC = () => {
   );
 
   const mailboxesRef = useRef<JmapMailbox[]>([]);
+  const mailboxesInFlightRef = useRef<Promise<JmapMailbox[]> | null>(null);
   const loadMailboxes = useCallback(async () => {
-    const list = await listMailboxes();
-    mailboxesRef.current = list;
-    setMailboxes(list);
-    return list;
+    // Dedupe concurrent callers (initial load + first refresh fire
+    // together): they share one Mailbox/get instead of paying it twice.
+    // The in-flight promise clears on settle, so later refreshes are fresh.
+    if (!mailboxesInFlightRef.current) {
+      mailboxesInFlightRef.current = listMailboxes()
+        .then((list) => {
+          mailboxesRef.current = list;
+          setMailboxes(list);
+          return list;
+        })
+        .finally(() => {
+          mailboxesInFlightRef.current = null;
+        });
+    }
+    return mailboxesInFlightRef.current;
   }, []);
 
   // Initial session load
@@ -452,21 +464,25 @@ export const App: React.FC = () => {
           displayName: email.split('@')[0],
           domain: email.split('@')[1] ?? '',
         });
+        // Quota is a sidebar nicety: fetch it in the background so the
+        // splash never waits on it.
+        void getQuota()
+          .then((q) => {
+            if (cancelled || !q) return;
+            setQuota({
+              usedBytes: q.usedBytes,
+              limitBytes: q.limitBytes,
+              usedFormatted: formatBytes(q.usedBytes),
+              limitFormatted: formatBytes(q.limitBytes),
+              percent: q.limitBytes > 0 ? Math.min(100, (q.usedBytes / q.limitBytes) * 100) : 0,
+              maxAttachmentSizeMb: 25,
+              outboundRoute: 'direct',
+              assignedIp: undefined,
+              isDedicatedIp: false,
+            });
+          })
+          .catch(() => null);
         await loadMailboxes();
-        const q = await getQuota();
-        if (!cancelled && q) {
-          setQuota({
-            usedBytes: q.usedBytes,
-            limitBytes: q.limitBytes,
-            usedFormatted: formatBytes(q.usedBytes),
-            limitFormatted: formatBytes(q.limitBytes),
-            percent: q.limitBytes > 0 ? Math.min(100, (q.usedBytes / q.limitBytes) * 100) : 0,
-            maxAttachmentSizeMb: 25,
-            outboundRoute: 'direct',
-            assignedIp: undefined,
-            isDedicatedIp: false,
-          });
-        }
       } catch (err) {
         if (!cancelled) {
           addToast(err instanceof Error ? err.message : 'Could not load mailbox', 'error');

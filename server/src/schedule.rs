@@ -179,7 +179,21 @@ pub fn build_rfc822(sender: &str, to: &[String], cc: &[String], subject: &str, b
     }
     headers.push_str(&format!("Subject: {}\r\n", clean(subject)));
     headers.push_str(&format!("Date: {}\r\n", Utc::now().to_rfc2822()));
-    headers.push_str(&format!("Message-ID: <{}@affinmail>\r\n", uuid::Uuid::new_v4()));
+    let mid_domain = sender
+        .rsplit('@')
+        .next()
+        .map(|d| d.trim().trim_end_matches('>').to_ascii_lowercase())
+        .filter(|d| {
+            d.contains('.')
+                && d.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        })
+        .unwrap_or_else(|| "affinmail.local".to_string());
+    headers.push_str(&format!(
+        "Message-ID: <{}@{}>\r\n",
+        uuid::Uuid::new_v4(),
+        mid_domain
+    ));
     headers.push_str("MIME-Version: 1.0\r\n");
 
     match html.filter(|h| !h.trim().is_empty()) {
